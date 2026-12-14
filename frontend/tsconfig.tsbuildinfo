@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/api/client.ts","./src/components/uiprimitives.tsx","./src/pages/playercomparepage.tsx","./src/pages/scoutingradarpage.tsx","./src/pages/squadanalysispage.tsx","./src/types/scout.ts"],"version":"5.7.3"}

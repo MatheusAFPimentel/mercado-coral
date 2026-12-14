@@ -1,0 +1,30 @@
+# Environments
+.env
+*.env.local
+
+# Java / Maven
+backend-java/target/
+backend-java/.mvn/
+*.class
+*.jar
+*.war
+*.log
+
+# Python
+etl-python/.venv/
+etl-python/__pycache__/
+etl-python/**/__pycache__/
+etl-python/.pytest_cache/
+*.pyc
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

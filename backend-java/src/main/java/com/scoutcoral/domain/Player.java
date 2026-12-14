@@ -1,0 +1,59 @@
+package com.scoutcoral.domain;
+
+import jakarta.persistence.*;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "players")
+public class Player {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "external_id", unique = true, length = 64)
+    private String externalId;
+
+    @Column(nullable = false, length = 140)
+    private String name;
+
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
+
+    @Column(nullable = false, length = 80)
+    private String nationality;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "primary_position", nullable = false, length = 10)
+    private Position primaryPosition;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "secondary_position", length = 10)
+    private Position secondaryPosition;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preferred_foot", length = 10)
+    private Foot preferredFoot;
+
+    @Column(name = "height_cm")
+    private Integer heightCm;
+
+    @Column(name = "photo_url", length = 500)
+    private String photoUrl;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    public Long getId() { return id; }
+    public String getExternalId() { return externalId; }
+    public String getName() { return name; }
+    public LocalDate getBirthDate() { return birthDate; }
+    public String getNationality() { return nationality; }
+    public Position getPrimaryPosition() { return primaryPosition; }
+    public Position getSecondaryPosition() { return secondaryPosition; }
+    public Foot getPreferredFoot() { return preferredFoot; }
+    public Integer getHeightCm() { return heightCm; }
+    public String getPhotoUrl() { return photoUrl; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+}

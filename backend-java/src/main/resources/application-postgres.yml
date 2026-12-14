@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:scoutcoral}
+    driver-class-name: org.postgresql.Driver
+    username: ${POSTGRES_USER:scoutcoral}
+    password: ${POSTGRES_PASSWORD:scoutcoral_dev}
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
