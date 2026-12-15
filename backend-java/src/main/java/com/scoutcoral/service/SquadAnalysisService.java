@@ -16,6 +16,9 @@ public class SquadAnalysisService {
 
     public static final String FOCUS_CLUB_EXTERNAL_ID = "club-sta";
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
+    private static final int PROVEN_PREV_SEASON_MINUTES_THRESHOLD = 1500;
+    private static final double STARTER_RATE_THRESHOLD = 0.70;
+    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
 
     private final ClubRepository clubRepository;
     private final PlayerStintRepository stintRepository;
@@ -134,10 +137,22 @@ public class SquadAnalysisService {
         List<SquadPlayerDto> playersWithStats = players.stream()
                 .filter(SquadPlayerDto::hasOfficialStats)
                 .toList();
+        int withoutStats = total - playersWithStats.size();
 
-        int reliable = (int) playersWithStats.stream()
-                .filter(p -> p.minutesPct() != null && p.minutesPct() >= RELIABLE_MINUTES_THRESHOLD)
-                .count();
+        List<SquadPlayerDto> reliableCurrentPlayers = playersWithStats.stream()
+                .filter(this::isReliableCurrent)
+                .sorted(Comparator.comparing(SquadPlayerDto::minutesPct, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+
+        List<SquadPlayerDto> provenHistoryPlayers = playersWithStats.stream()
+                .filter(this::isProvenHistoryWithLow2026)
+                .sorted(Comparator.comparing(SquadPlayerDto::prevSeasonMinutes, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(SquadPlayerDto::minutesPct, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+
+        int reliableCurrent = reliableCurrentPlayers.size();
+        int provenHistoryWithLow2026 = provenHistoryPlayers.size();
+        int reliable = reliableCurrent + provenHistoryWithLow2026;
 
         OptionalDouble avgMinOpt = playersWithStats.stream()
                 .map(SquadPlayerDto::minutesPct)
@@ -159,10 +174,35 @@ public class SquadAnalysisService {
                 severity = Priority.MEDIUM;
                 diagnosis = total + " atletas listados no setor; aguardando sincronização de estatísticas oficiais (API-Football) para avaliar minutagem.";
             }
-        } else if (reliable == 0) {
+        } else if (reliableCurrent == 0 && provenHistoryWithLow2026 > 0) {
+            SquadPlayerDto lead = provenHistoryPlayers.get(0);
+            int prevYear = lead.prevSeasonYear() != null ? lead.prevSeasonYear() : 2025;
+            severity = Priority.MEDIUM;
+            diagnosis = String.format(
+                    PT_BR,
+                    "%s tem histórico de titular (%dJ · %,d min em %d), mas jogou pouco em 2026 (%dJ · %.1f%%). Validar ritmo físico%s",
+                    lead.name(),
+                    lead.prevSeasonMatches(),
+                    lead.prevSeasonMinutes(),
+                    prevYear,
+                    lead.matchesPlayed(),
+                    lead.minutesPct(),
+                    withoutStatsSuffix(withoutStats)
+            );
+        } else if (reliableCurrent == 0) {
+            SquadPlayerDto best2026 = playersWithStats.stream()
+                    .max(Comparator.comparing(SquadPlayerDto::minutesPct, Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .orElse(playersWithStats.get(0));
             severity = Priority.HIGH;
-            diagnosis = "Sem titular consolidado (>=45% min) nesta posição.";
+            diagnosis = String.format(
+                    PT_BR,
+                    "Nenhum atleta com minutagem consolidada em 2025–2026 (melhor em 2026: %s com %.1f%%)%s",
+                    best2026.name(),
+                    best2026.minutesPct() != null ? best2026.minutesPct() : 0.0,
+                    withoutStatsSuffix(withoutStats)
+            );
         } else {
+            SquadPlayerDto leadCurrent = reliableCurrentPlayers.get(0);
             double secondBestMinutes = playersWithStats.stream()
                     .map(SquadPlayerDto::minutesPct)
                     .filter(Objects::nonNull)
@@ -174,14 +214,46 @@ public class SquadAnalysisService {
             if (reliable == 1) {
                 if (total < 2 || expiring >= 1 || (avgAge != null && avgAge >= 30.0) || secondBestMinutes < 30.0) {
                     severity = Priority.HIGH;
-                    diagnosis = "Dependência de 1 jogador confiável; reposição curta (<30% min) ou contrato expirando.";
+                    diagnosis = String.format(
+                            PT_BR,
+                            "Dependência de 1 titular consolidado (%s · %.1f%% min em 2026); reposição curta ou contrato expirando%s",
+                            leadCurrent.name(),
+                            leadCurrent.minutesPct(),
+                            withoutStatsSuffix(withoutStats)
+                    );
                 } else {
                     severity = Priority.MEDIUM;
-                    diagnosis = "Apenas 1 jogador acima de 45% de minutagem; monitorar reposição imediata.";
+                    diagnosis = String.format(
+                            PT_BR,
+                            "Apenas 1 titular consolidado (%s · %.1f%% min em 2026); monitorar reposição imediata%s",
+                            leadCurrent.name(),
+                            leadCurrent.minutesPct(),
+                            withoutStatsSuffix(withoutStats)
+                    );
                 }
             } else if ((avgAge != null && avgAge >= 30.5) || expiring >= 2) {
                 severity = Priority.MEDIUM;
-                diagnosis = "Setor envelhecido ou com contratos vencendo na temporada.";
+                diagnosis = String.format(
+                        PT_BR,
+                        "%d atletas confiáveis no setor, mas com média etária elevada ou contratos vencendo%s",
+                        reliable,
+                        withoutStatsSuffix(withoutStats)
+                );
+            } else if (provenHistoryWithLow2026 > 0) {
+                String currentLabel = reliableCurrent == 1
+                        ? "1 titular em 2026"
+                        : reliableCurrent + " titulares em 2026";
+                String historyLabel = provenHistoryWithLow2026 == 1
+                        ? "1 com histórico comprovado em 2025"
+                        : provenHistoryWithLow2026 + " com histórico comprovado em 2025";
+                severity = Priority.LOW;
+                diagnosis = String.format(
+                        PT_BR,
+                        "Setor equilibrado (%s + %s)%s",
+                        currentLabel,
+                        historyLabel,
+                        withoutStatsSuffix(withoutStats)
+                );
             } else {
                 severity = Priority.LOW;
                 diagnosis = "Setor equilibrado em minutagem e reposição.";
@@ -199,5 +271,27 @@ public class SquadAnalysisService {
                 severity,
                 diagnosis
         );
+    }
+
+    private boolean isReliableCurrent(SquadPlayerDto player) {
+        return player.minutesPct() != null && player.minutesPct() >= RELIABLE_MINUTES_THRESHOLD;
+    }
+
+    private boolean isProvenHistoryWithLow2026(SquadPlayerDto player) {
+        if (isReliableCurrent(player)) {
+            return false;
+        }
+        if (player.prevSeasonMinutes() == null || player.prevSeasonMinutes() < PROVEN_PREV_SEASON_MINUTES_THRESHOLD) {
+            return false;
+        }
+        if (player.matchesPlayed() == null || player.matchesPlayed() <= 0 || player.matchesStarted() == null) {
+            return false;
+        }
+        double starterRate = (double) player.matchesStarted() / player.matchesPlayed();
+        return starterRate >= STARTER_RATE_THRESHOLD;
+    }
+
+    private String withoutStatsSuffix(int withoutStats) {
+        return withoutStats > 0 ? "; " + withoutStats + " sem stats 2026." : ".";
     }
 }

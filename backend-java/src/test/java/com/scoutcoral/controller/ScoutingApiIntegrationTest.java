@@ -79,6 +79,14 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.averageAge").isNumber())
                 .andExpect(jsonPath("$.officialStatsCount").value(7))
                 .andExpect(jsonPath("$.positionGaps", hasSize(7)))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("MEDIUM")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].diagnosis", contains(allOf(
+                        containsString("Matheus Albino"),
+                        containsString("2025"),
+                        not(containsString("Sem titular consolidado"))
+                ))))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].gapSeverity", contains("LOW")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].reliablePlayers", contains(2)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'MEI')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.configuredNeeds", hasSize(greaterThanOrEqualTo(2))))
@@ -101,17 +109,26 @@ class ScoutingApiIntegrationTest {
                 assertThat(p.get("age").isNull()).isFalse();
                 assertThat(p.get("minutesPct").isNull()).isFalse();
                 assertThat(p.get("goalsPer90").isNull()).isFalse();
+                assertThat(p.get("prevSeasonYear").asInt()).isEqualTo(2025);
+                assertThat(p.get("prevSeasonMatches").asInt()).isGreaterThan(0);
+                assertThat(p.get("prevSeasonMinutes").asInt()).isGreaterThan(0);
                 withReal2026Stats++;
             } else {
                 assertThat(p.get("age").isNull()).isTrue();
                 assertThat(p.get("minutesPct").isNull()).isTrue();
                 assertThat(p.get("goalsPer90").isNull()).isTrue();
+                assertThat(p.get("prevSeasonYear").isNull()).isTrue();
+                assertThat(p.get("prevSeasonMatches").isNull()).isTrue();
+                assertThat(p.get("prevSeasonMinutes").isNull()).isTrue();
                 withoutStats++;
             }
 
             if ("Matheus Albino".equals(p.get("name").asText())) {
                 assertThat(p.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
                 assertThat(p.get("dataSource").asText()).isEqualTo("Santa Cruz FC Oficial");
+                assertThat(p.get("prevSeasonYear").asInt()).isEqualTo(2025);
+                assertThat(p.get("prevSeasonMatches").asInt()).isEqualTo(55);
+                assertThat(p.get("prevSeasonMinutes").asInt()).isEqualTo(5072);
                 officialRosterCount++;
             } else {
                 assertThat(p.get("dataConfidence").asText()).isEqualTo("NEWS_RUMOR");

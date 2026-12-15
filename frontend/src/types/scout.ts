@@ -129,6 +129,9 @@ export interface SquadPlayer {
   assistsPer90: number | null;
   cardsPer90: number | null;
   consistencyScore: number | null;
+  prevSeasonYear?: number | null;
+  prevSeasonMatches?: number | null;
+  prevSeasonMinutes?: number | null;
   dataConfidence: DataConfidence;
   dataSource: string | null;
   sourceNote: string | null;

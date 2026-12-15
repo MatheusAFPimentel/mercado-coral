@@ -127,6 +127,9 @@ public final class PlayerMetricsMapper {
                 hasOfficialStats ? summary.getAssistsPer90().doubleValue() : null,
                 hasOfficialStats ? summary.getCardsPer90().doubleValue() : null,
                 hasOfficialStats ? summary.getConsistencyScore().doubleValue() : null,
+                hasOfficialStats ? summary.getPrevSeasonYear() : null,
+                hasOfficialStats ? summary.getPrevSeasonMatches() : null,
+                hasOfficialStats ? summary.getPrevSeasonMinutes() : null,
                 resolveConfidence(stint, p),
                 resolveDataSource(stint, p),
                 resolveSourceNote(stint, p)

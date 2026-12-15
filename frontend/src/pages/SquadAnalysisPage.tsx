@@ -281,9 +281,49 @@ export function SquadAnalysisPage({
           aria-labelledby="squad-tab-gaps"
           className="space-y-3"
         >
-          <p className="text-xs text-slate-600">
-            Diagnóstico calculado a partir de minutagem real (&ge;45%), idade média e vencimento contratual.
-          </p>
+          <div
+            role="note"
+            aria-label="Como o Raio-X classifica cada setor"
+            className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3"
+          >
+            <p className="text-xs font-semibold text-slate-800">
+              Como o Raio-X classifica cada setor
+            </p>
+            <ul className="mt-2 grid gap-2 text-xs leading-relaxed text-slate-600 md:grid-cols-3 md:gap-4">
+              <li className="flex items-start gap-2">
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="font-semibold text-slate-800">Titular consolidado:</strong>{" "}
+                  &ge; 45% dos minutos em 2026 <strong>ou</strong> histórico forte em 2025 (&ge;
+                  1.500 min) com titularidade em 2026.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="font-semibold text-slate-800">Atenção:</strong> titular vindo
+                  de poucos minutos em 2026 (validar ritmo/lesão), setor envelhecido ou atletas
+                  ainda sem stats.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="font-semibold text-slate-800">Carência Alta:</strong> nenhum
+                  atleta com minutagem consolidada em 2025–2026 ou falta de reposição.
+                </span>
+              </li>
+            </ul>
+          </div>
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {analysis.positionGaps.map((gap) => {
@@ -489,6 +529,15 @@ export function SquadAnalysisPage({
                           <MinutesBar
                             pct={player.hasOfficialStats ? player.minutesPct : null}
                           />
+                          {player.prevSeasonMinutes != null && player.prevSeasonYear != null && (
+                            <div className="mt-1 whitespace-nowrap text-[11px] tabular-nums text-slate-600">
+                              Hist. {player.prevSeasonYear}:{" "}
+                              {player.prevSeasonMatches != null
+                                ? `${player.prevSeasonMatches}J · `
+                                : ""}
+                              {player.prevSeasonMinutes.toLocaleString("pt-BR")}&apos;
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-slate-700">
                           {player.hasOfficialStats && player.matchesPlayed !== null

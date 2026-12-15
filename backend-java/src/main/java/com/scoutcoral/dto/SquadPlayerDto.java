@@ -32,6 +32,9 @@ public record SquadPlayerDto(
         Double assistsPer90,
         Double cardsPer90,
         Double consistencyScore,
+        Integer prevSeasonYear,
+        Integer prevSeasonMatches,
+        Integer prevSeasonMinutes,
         DataConfidence dataConfidence,
         String dataSource,
         String sourceNote
