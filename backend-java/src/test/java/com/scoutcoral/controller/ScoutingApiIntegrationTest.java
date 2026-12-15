@@ -347,4 +347,94 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Recurso não encontrado"));
     }
+
+    @Test
+    void shouldSupportYouthUpsideProfileAndExposeRoleTagDeltasAndRiskAlerts() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", "1")
+                        .param("profile", "YOUTH_UPSIDE")
+                        .param("maxSalaryTier", "4")
+                        .param("maxAge", "30")
+                        .param("minMinutesPct", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile").value("YOUTH_UPSIDE"))
+                .andExpect(jsonPath("$.recommendations", hasSize(greaterThan(0))))
+                .andExpect(jsonPath("$.recommendations[0].breakdown.profile").value("YOUTH_UPSIDE"))
+                .andExpect(jsonPath("$.recommendations[0].breakdown.ageMaxWeight").value(30.0))
+                .andExpect(jsonPath("$.recommendations[0].squadRoleTag", is(in(new String[]{"STARTER", "CONTENDER", "DEPTH"}))))
+                .andExpect(jsonPath("$.recommendations[0].breakdown.riskAlerts").isArray())
+                .andReturn();
+
+        JsonNode recs = objectMapper.readTree(result.getResponse().getContentAsString()).get("recommendations");
+        for (JsonNode rec : recs) {
+            JsonNode b = rec.get("breakdown");
+            double sum = Math.round((b.get("minutesScore").asDouble()
+                    + b.get("productionScore").asDouble()
+                    + b.get("ageScore").asDouble()
+                    + b.get("availabilityScore").asDouble()
+                    + b.get("budgetFitScore").asDouble()
+                    + b.get("squadFitAdjustment").asDouble()) * 100.0) / 100.0;
+            double clamped = Math.max(0.0, Math.min(100.0, sum));
+            assertThat(rec.get("fitScore").asDouble()).isEqualTo(clamped);
+        }
+    }
+
+    @Test
+    void shouldFilterPreContractOnlyAndCompetitionName() throws Exception {
+        MvcResult preContractResult = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", "1")
+                        .param("preContractOnly", "true")
+                        .param("maxSalaryTier", "5")
+                        .param("maxAge", "40")
+                        .param("minMinutesPct", "0"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode preContractRecs = objectMapper.readTree(preContractResult.getResponse().getContentAsString())
+                .get("recommendations");
+        assertThat(preContractRecs.size()).isGreaterThan(0);
+        for (JsonNode rec : preContractRecs) {
+            assertThat(rec.get("preContractEligible").asBoolean()).isTrue();
+        }
+
+        MvcResult compResult = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", "1")
+                        .param("competitionName", "Série B")
+                        .param("maxSalaryTier", "5")
+                        .param("maxAge", "40")
+                        .param("minMinutesPct", "0"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode compRecs = objectMapper.readTree(compResult.getResponse().getContentAsString())
+                .get("recommendations");
+        assertThat(compRecs.size()).isGreaterThan(0);
+        for (JsonNode rec : compRecs) {
+            assertThat(rec.get("competitionName").asText()).containsIgnoringCase("Série B");
+        }
+    }
+
+    @Test
+    void shouldSupportProfileInPlayerComparisonAndRejectInvalidProfileWithoutLeakage() throws Exception {
+        mockMvc.perform(get("/api/v1/players/16/compare")
+                        .param("clubId", "1")
+                        .param("profile", "WIN_NOW"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidate.breakdown.profile").value("WIN_NOW"))
+                .andExpect(jsonPath("$.candidate.breakdown.minutesMaxWeight").value(40.0))
+                .andExpect(jsonPath("$.candidate.squadRoleTag").isNotEmpty())
+                .andExpect(jsonPath("$.candidate.benchmarkPlayerName").isNotEmpty());
+
+        String invalidProfileBody = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", "1")
+                        .param("profile", "INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Parâmetro inválido"))
+                .andExpect(jsonPath("$.detail").value("Parâmetro inválido: profile"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(invalidProfileBody).doesNotContain("com.scoutcoral");
+        assertThat(invalidProfileBody).doesNotContain("java.lang");
+        assertThat(invalidProfileBody).doesNotContain("org.springframework");
+    }
 }

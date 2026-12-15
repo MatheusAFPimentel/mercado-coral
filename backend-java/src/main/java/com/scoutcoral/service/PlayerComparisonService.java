@@ -3,6 +3,8 @@ package com.scoutcoral.service;
 import com.scoutcoral.domain.Club;
 import com.scoutcoral.domain.PlayerSeasonSummary;
 import com.scoutcoral.domain.PlayerStint;
+import com.scoutcoral.domain.Position;
+import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.domain.ScoutingShortlist;
 import com.scoutcoral.domain.ShortlistStatus;
 import com.scoutcoral.dto.PlayerComparisonResponse;
@@ -14,9 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class PlayerComparisonService {
@@ -42,7 +42,11 @@ public class PlayerComparisonService {
     }
 
     @Transactional(readOnly = true)
-    public PlayerComparisonResponse compareWithClubSquad(Long candidatePlayerId, Long targetClubId) {
+    public PlayerComparisonResponse compareWithClubSquad(
+            Long candidatePlayerId,
+            Long targetClubId,
+            ScoutingProfile profile
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -50,8 +54,22 @@ public class PlayerComparisonService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Jogador não encontrado com id: " + candidatePlayerId));
 
+        Position targetPosition = candidateStint.getPlayer().getPrimaryPosition();
+        List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(targetClubId);
+        List<PlayerStint> incumbentStints = clubSquadStints.stream()
+                .filter(stint -> !stint.getPlayer().getId().equals(candidatePlayerId))
+                .filter(stint -> stint.getPlayer().getPrimaryPosition() == targetPosition
+                        || stint.getPlayer().getSecondaryPosition() == targetPosition)
+                .toList();
+
+        // Fetch only summaries for the candidate and the incumbents in the same position
+        Set<Long> relevantPlayerIds = new HashSet<>();
+        relevantPlayerIds.add(candidatePlayerId);
+        for (PlayerStint stint : incumbentStints) {
+            relevantPlayerIds.add(stint.getPlayer().getId());
+        }
         Map<String, PlayerSeasonSummary> summaryIndex =
-                PlayerMetricsMapper.indexSummaries(summaryRepository.findAllCurrentSummaries());
+                PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByPlayerIdIn(relevantPlayerIds));
 
         LocalDate today = LocalDate.now();
         ScoutingShortlist existingShortlist = shortlistRepository.findByClubId(targetClubId).stream()
@@ -67,20 +85,26 @@ public class PlayerComparisonService {
                 candidateStint.getSeason().getId()
         ));
 
+        int targetClubTier = recommendationService.resolveTargetClubTier(targetClub, clubSquadStints);
+        ScoutingRecommendationService.SectorContext sectorContext = recommendationService.buildSectorContext(
+                targetPosition, clubSquadStints, summaryIndex, candidatePlayerId, today
+        );
+        ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
+
         RecommendedPlayerDto candidateDto = recommendationService.evaluateCandidate(
                 candidateStint,
                 candidateSummary,
-                candidateStint.getPlayer().getPrimaryPosition(),
+                targetPosition,
                 Math.min(5, targetClub.getBudgetTier() + 1),
                 29,
+                effectiveProfile,
+                targetClubTier,
+                sectorContext,
                 status,
                 today
         );
 
-        List<SquadPlayerDto> incumbents = stintRepository.findCurrentSquadByClubId(targetClubId).stream()
-                .filter(stint -> !stint.getPlayer().getId().equals(candidatePlayerId))
-                .filter(stint -> stint.getPlayer().getPrimaryPosition() == candidateDto.primaryPosition()
-                        || stint.getPlayer().getSecondaryPosition() == candidateDto.primaryPosition())
+        List<SquadPlayerDto> incumbents = incumbentStints.stream()
                 .map(stint -> PlayerMetricsMapper.toSquadPlayerDto(
                         stint,
                         summaryIndex.get(PlayerMetricsMapper.summaryKey(

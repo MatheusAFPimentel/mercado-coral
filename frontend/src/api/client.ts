@@ -6,6 +6,7 @@ import type {
   Foot,
   PlayerComparisonResponse,
   Position,
+  ScoutingProfile,
   ScoutingRecommendationResponse,
   ShortlistItem,
   ShortlistStatus,
@@ -99,6 +100,9 @@ export const scoutApi = {
       minMinutesPct?: number;
       availability?: AvailabilityStatus | "";
       preferredFoot?: Foot | "";
+      profile?: ScoutingProfile;
+      preContractOnly?: boolean;
+      competitionName?: string;
       limit?: number;
     },
     signal?: AbortSignal
@@ -112,6 +116,9 @@ export const scoutApi = {
       query.set("minMinutesPct", String(params.minMinutesPct));
     if (params.availability) query.set("availability", params.availability);
     if (params.preferredFoot) query.set("preferredFoot", params.preferredFoot);
+    if (params.profile) query.set("profile", params.profile);
+    if (params.preContractOnly) query.set("preContractOnly", "true");
+    if (params.competitionName) query.set("competitionName", params.competitionName);
     if (params.limit !== undefined) query.set("limit", String(params.limit));
 
     return request<ScoutingRecommendationResponse>(
@@ -120,10 +127,13 @@ export const scoutApi = {
     );
   },
 
-  comparePlayer: (playerId: number, clubId: number) =>
-    request<PlayerComparisonResponse>(
-      `/players/${playerId}/compare?clubId=${clubId}`
-    ),
+  comparePlayer: (playerId: number, clubId: number, profile?: ScoutingProfile) => {
+    const query = new URLSearchParams({ clubId: String(clubId) });
+    if (profile) query.set("profile", profile);
+    return request<PlayerComparisonResponse>(
+      `/players/${playerId}/compare?${query.toString()}`
+    );
+  },
 
   listShortlist: (clubId: number, signal?: AbortSignal) =>
     request<ShortlistItem[]>(`/scouting/shortlists?clubId=${clubId}`, { signal }),

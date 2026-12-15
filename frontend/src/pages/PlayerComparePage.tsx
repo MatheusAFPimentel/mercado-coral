@@ -1,23 +1,41 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Printer,
+  Shield,
+  ShieldCheck,
+} from "lucide-react";
 import { scoutApi } from "../api/client";
 import type {
   ClubNeed,
   PlayerComparisonResponse,
+  ScoutingProfile,
   ShortlistStatus,
+} from "../types/scout";
+import {
+  SCOUTING_PROFILE_META,
+  SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
 import {
   AvailabilityBadge,
   Card,
+  DeltaPill,
   FitScoreBadge,
   FootBadge,
   MinutesBar,
+  PreContractBadge,
   SalaryTierPips,
+  ScoreBarRow,
+  SquadRoleBadge,
 } from "../components/UiPrimitives";
 
 interface Props {
   clubId: number;
   playerId: number;
+  profile: ScoutingProfile;
+  onProfileChange: (profile: ScoutingProfile) => void;
   configuredNeeds: ClubNeed[];
   backLabel: string;
   onBack: () => void;
@@ -25,9 +43,13 @@ interface Props {
   onNotify: (message: string) => void;
 }
 
+const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "VALUE_MARKET", "YOUTH_UPSIDE"];
+
 export function PlayerComparePage({
   clubId,
   playerId,
+  profile,
+  onProfileChange,
   configuredNeeds,
   backLabel,
   onBack,
@@ -41,6 +63,7 @@ export function PlayerComparePage({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const feedbackTimerRef = useRef<number | null>(null);
+  const hydratedTargetRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -52,14 +75,18 @@ export function PlayerComparePage({
 
   useEffect(() => {
     let active = true;
+    const targetKey = `${clubId}::${playerId}`;
     setError(null);
     scoutApi
-      .comparePlayer(playerId, clubId)
+      .comparePlayer(playerId, clubId, profile)
       .then((res) => {
         if (!active) return;
         setComparison(res);
-        setStatus(res.candidate.shortlistStatus ?? "WATCHING");
-        setNotes(res.existingAnalystNotes ?? "");
+        if (hydratedTargetRef.current !== targetKey) {
+          hydratedTargetRef.current = targetKey;
+          setStatus(res.candidate.shortlistStatus ?? "WATCHING");
+          setNotes(res.existingAnalystNotes ?? "");
+        }
       })
       .catch((err: Error) => {
         if (active) setError(err.message);
@@ -67,7 +94,7 @@ export function PlayerComparePage({
     return () => {
       active = false;
     };
-  }, [playerId, clubId]);
+  }, [playerId, clubId, profile]);
 
   async function handleSave() {
     if (!comparison) return;
@@ -118,7 +145,7 @@ export function PlayerComparePage({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+          className="no-print inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" /> {backLabel}
         </button>
@@ -134,25 +161,82 @@ export function PlayerComparePage({
   }
 
   const { candidate, incumbentPlayersInPosition, targetClub } = comparison;
+  const benchmark = incumbentPlayersInPosition[0] ?? null;
+  const adj = candidate.breakdown.squadFitAdjustment;
+  const activeProfileMeta = SCOUTING_PROFILE_META[candidate.breakdown.profile];
 
   return (
-    <div className="space-y-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-      >
-        <ArrowLeft className="h-4 w-4" /> {backLabel}
-      </button>
+    <div className="space-y-5">
+      {/* Print-only Executive Dossier Header */}
+      <div className="print-only border-b-2 border-red-600 pb-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 text-white">
+              <Shield className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="text-base font-bold text-slate-900">
+                ScoutCoral — Dossiê Executivo de Contratação
+              </div>
+              <div className="text-xs text-slate-600">
+                Clube-alvo: <strong>{targetClub.name}</strong> ({targetClub.state}) · Perfil:{" "}
+                <strong>{activeProfileMeta.label}</strong>
+              </div>
+            </div>
+          </div>
+          <div className="text-right text-xs text-slate-500">
+            <div>Temporada 2027</div>
+            <div>Emitido em {new Date().toLocaleDateString("pt-BR")}</div>
+          </div>
+        </div>
+      </div>
 
-      {/* Candidate Header + Score Breakdown */}
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4">
+      {/* Screen-only Top Actions */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+        >
+          <ArrowLeft className="h-4 w-4" /> {backLabel}
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+            Perfil:
+            <select
+              aria-label="Perfil de avaliação"
+              value={profile}
+              onChange={(e) => onProfileChange(e.target.value as ScoutingProfile)}
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-red-600 focus:outline-none"
+            >
+              {PROFILES.map((p) => (
+                <option key={p} value={p}>
+                  {SCOUTING_PROFILE_META[p].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Exportar Dossiê (PDF)
+          </button>
+        </div>
+      </div>
+
+      {/* Candidate Header + Proportional FitScore Bars */}
+      <Card className="print-avoid-break p-5 sm:p-6">
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="flex items-start gap-4 lg:col-span-7">
             <FitScoreBadge score={candidate.fitScore} />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{candidate.name}</h2>
+                <SquadRoleBadge role={candidate.squadRoleTag} />
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
                   {candidate.primaryPosition}
                 </span>
@@ -163,65 +247,112 @@ export function PlayerComparePage({
                 )}
                 <FootBadge foot={candidate.preferredFoot} />
                 <AvailabilityBadge status={candidate.availabilityStatus} />
+                <PreContractBadge
+                  monthsRemaining={candidate.contractMonthsRemaining}
+                  availabilityStatus={candidate.availabilityStatus}
+                  preContractEligible={candidate.preContractEligible}
+                />
               </div>
-              <p className="mt-1 text-sm text-slate-600">
-                {candidate.currentClubName} ({candidate.competitionName}) · {candidate.age} anos
+              <p className="mt-1.5 text-sm text-slate-600">
+                <strong>{candidate.currentClubName}</strong> ({candidate.competitionName}) ·{" "}
+                <span className="tabular-nums">{candidate.age} anos</span>
                 {candidate.heightCm ? ` · ${candidate.heightCm} cm` : ""}
+                {candidate.contractUntil ? ` · Contrato até ${candidate.contractUntil}` : ""}
               </p>
-              <p className="mt-2 text-xs text-slate-500">{candidate.breakdown.explanation}</p>
+              <p className="mt-2 text-xs text-slate-600">
+                <strong>Resumo técnico:</strong> {candidate.breakdown.explanation}
+              </p>
+
+              {/* Squad Fit Adjustment Badge */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  Perfil: {activeProfileMeta.label}
+                </span>
+                {adj !== 0 && (
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      adj > 0
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "border-rose-200 bg-rose-50 text-rose-800"
+                    }`}
+                  >
+                    {adj > 0
+                      ? `+${adj.toFixed(1)} pts encaixe no elenco`
+                      : `${adj.toFixed(1)} pts ajuste de posição`}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* 5-Axis Fit Breakdown (responsive grid prevents mobile label collision) */}
-          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 text-center tabular-nums sm:grid-cols-5">
-            <div>
-              <div className="text-[11px] text-slate-500">Minutagem</div>
-              <div className="text-sm font-bold text-slate-900">
-                {candidate.breakdown.minutesScore.toFixed(1)}
-                <span className="text-[10px] font-normal text-slate-400">/35</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">Produção</div>
-              <div className="text-sm font-bold text-slate-900">
-                {candidate.breakdown.productionScore.toFixed(1)}
-                <span className="text-[10px] font-normal text-slate-400">/25</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">Idade</div>
-              <div className="text-sm font-bold text-slate-900">
-                {candidate.breakdown.ageScore.toFixed(1)}
-                <span className="text-[10px] font-normal text-slate-400">/15</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">Contrato</div>
-              <div className="text-sm font-bold text-slate-900">
-                {candidate.breakdown.availabilityScore.toFixed(1)}
-                <span className="text-[10px] font-normal text-slate-400">/15</span>
-              </div>
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <div className="text-[11px] text-slate-500">Orçamento</div>
-              <div className="text-sm font-bold text-slate-900">
-                {candidate.breakdown.budgetFitScore.toFixed(1)}
-                <span className="text-[10px] font-normal text-slate-400">/10</span>
-              </div>
-            </div>
+          {/* Proportional 5-Pillar Bars */}
+          <div className="space-y-2.5 rounded-2xl bg-slate-50 p-4 lg:col-span-5">
+            <ScoreBarRow
+              label="Minutagem em Campo"
+              score={candidate.breakdown.minutesScore}
+              maxWeight={candidate.breakdown.minutesMaxWeight}
+            />
+            <ScoreBarRow
+              label="Produção na Função"
+              score={candidate.breakdown.productionScore}
+              maxWeight={candidate.breakdown.productionMaxWeight}
+            />
+            <ScoreBarRow
+              label="Faixa Etária"
+              score={candidate.breakdown.ageScore}
+              maxWeight={candidate.breakdown.ageMaxWeight}
+            />
+            <ScoreBarRow
+              label="Situação Contratual"
+              score={candidate.breakdown.availabilityScore}
+              maxWeight={candidate.breakdown.availabilityMaxWeight}
+            />
+            <ScoreBarRow
+              label="Encaixe no Orçamento"
+              score={candidate.breakdown.budgetFitScore}
+              maxWeight={candidate.breakdown.budgetMaxWeight}
+            />
           </div>
         </div>
       </Card>
 
+      {/* Risk Alerts for the Board */}
+      <Card className="print-avoid-break p-4 sm:p-5">
+        <h3 className="text-sm font-semibold text-slate-900">
+          Alertas de Risco para a Diretoria
+        </h3>
+        {candidate.breakdown.riskAlerts.length === 0 ? (
+          <div className="mt-2.5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            Sem alertas críticos identificados nos dados atuais.
+          </div>
+        ) : (
+          <ul className="mt-2.5 space-y-2">
+            {candidate.breakdown.riskAlerts.map((alert) => (
+              <li
+                key={alert}
+                className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
+              >
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>{alert}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       {/* Side-by-Side Comparison Table */}
-      <Card className="overflow-hidden">
+      <Card className="print-avoid-break overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-4">
           <h3 className="text-base font-semibold text-slate-900">
             Comparativo Direto — {candidate.name} vs. Elenco do {targetClub.name} (
             {candidate.primaryPosition})
           </h3>
           <p className="text-xs text-slate-500">
-            Números normalizados por 90 minutos na temporada 2027.
+            Números normalizados por 90 minutos na temporada 2027
+            {benchmark
+              ? ` · Diferenças na linha do alvo comparadas com ${benchmark.name} (titular de referência).`
+              : "."}
           </p>
         </div>
 
@@ -255,21 +386,77 @@ export function PlayerComparePage({
                   </span>
                 </td>
                 <td className="px-3 py-3 text-slate-700">{candidate.currentClubShortName}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{candidate.age}</td>
+                <td className="px-3 py-3 text-right tabular-nums">
+                  <div>{candidate.age}</div>
+                  {benchmark && (
+                    <div className="mt-0.5">
+                      <DeltaPill
+                        value={candidate.age - benchmark.age}
+                        suffix="a"
+                        invertGood
+                      />
+                    </div>
+                  )}
+                </td>
                 <td className="px-3 py-3">
                   <MinutesBar pct={candidate.minutesPct} />
+                  {benchmark && (
+                    <div className="mt-1">
+                      <DeltaPill
+                        value={candidate.minutesPct - benchmark.minutesPct}
+                        suffix="%"
+                      />
+                    </div>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {candidate.goalsPer90.toFixed(2)}
+                  <div>{candidate.goalsPer90.toFixed(2)}</div>
+                  {benchmark && (
+                    <div className="mt-0.5">
+                      <DeltaPill
+                        value={candidate.goalsPer90 - benchmark.goalsPer90}
+                        suffix=""
+                        decimals={2}
+                      />
+                    </div>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {candidate.assistsPer90.toFixed(2)}
+                  <div>{candidate.assistsPer90.toFixed(2)}</div>
+                  {benchmark && (
+                    <div className="mt-0.5">
+                      <DeltaPill
+                        value={candidate.assistsPer90 - benchmark.assistsPer90}
+                        suffix=""
+                        decimals={2}
+                      />
+                    </div>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {candidate.cardsPer90.toFixed(2)}
+                  <div>{candidate.cardsPer90.toFixed(2)}</div>
+                  {benchmark && (
+                    <div className="mt-0.5">
+                      <DeltaPill
+                        value={candidate.cardsPer90 - benchmark.cardsPer90}
+                        suffix=""
+                        decimals={2}
+                        invertGood
+                      />
+                    </div>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
-                  {candidate.consistencyScore.toFixed(1)}
+                  <div>{candidate.consistencyScore.toFixed(1)}</div>
+                  {benchmark && (
+                    <div className="mt-0.5">
+                      <DeltaPill
+                        value={candidate.consistencyScore - benchmark.consistencyScore}
+                        suffix=""
+                        decimals={1}
+                      />
+                    </div>
+                  )}
                 </td>
                 <td className="px-3 py-3">
                   <SalaryTierPips tier={candidate.salaryTierEstimate} />
@@ -284,7 +471,7 @@ export function PlayerComparePage({
                   </td>
                 </tr>
               ) : (
-                incumbentPlayersInPosition.map((inc) => {
+                incumbentPlayersInPosition.map((inc, idx) => {
                   const isSecondary =
                     inc.primaryPosition !== candidate.primaryPosition &&
                     inc.secondaryPosition === candidate.primaryPosition;
@@ -293,7 +480,7 @@ export function PlayerComparePage({
                       <td className="px-3 py-3 font-medium text-slate-900">
                         {inc.name}{" "}
                         <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                          ELENCO
+                          {idx === 0 ? "TITULAR REF." : "ELENCO"}
                         </span>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
@@ -335,8 +522,22 @@ export function PlayerComparePage({
         </div>
       </Card>
 
-      {/* Shortlist Action Panel */}
-      <Card className="p-5">
+      {/* Print-only Analyst Verdict Summary */}
+      <Card className="print-only print-avoid-break p-4">
+        <h3 className="text-sm font-semibold text-slate-900">
+          Parecer do Departamento de Futebol
+        </h3>
+        <p className="mt-1 text-xs text-slate-700">
+          <strong>Status:</strong> {SHORTLIST_STATUS_LABELS[status]}
+        </p>
+        <p className="mt-1 text-xs text-slate-700">
+          <strong>Observações:</strong>{" "}
+          {notes.trim() || candidate.breakdown.explanation || "Sem observações registradas."}
+        </p>
+      </Card>
+
+      {/* Screen-only Shortlist Action Panel */}
+      <Card className="no-print p-5">
         <h3 className="text-base font-semibold text-slate-900">
           Decisão do Departamento de Futebol
         </h3>

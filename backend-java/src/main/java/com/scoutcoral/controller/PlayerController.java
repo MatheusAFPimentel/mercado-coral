@@ -1,5 +1,6 @@
 package com.scoutcoral.controller;
 
+import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.PlayerComparisonResponse;
 import com.scoutcoral.service.PlayerComparisonService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,8 +25,9 @@ public class PlayerController {
     @Operation(summary = "Compara o candidato contra os jogadores da mesma posição no clube-alvo")
     public PlayerComparisonResponse compareWithSquad(
             @PathVariable @Positive Long playerId,
-            @RequestParam @Positive Long clubId
+            @RequestParam @Positive Long clubId,
+            @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile
     ) {
-        return comparisonService.compareWithClubSquad(playerId, clubId);
+        return comparisonService.compareWithClubSquad(playerId, clubId, profile);
     }
 }

@@ -1,7 +1,9 @@
 package com.scoutcoral.service;
 
 import com.scoutcoral.domain.AvailabilityStatus;
+import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.Position;
+import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.ScoreBreakdownDto;
 import org.springframework.stereotype.Component;
 
@@ -10,16 +12,19 @@ import java.util.List;
 
 /**
  * Computes a transparent 0-100 FitScore balancing real playing time, positional output,
- * age profile, contractual availability, and budget tier fit.
+ * age profile, contractual availability, budget tier fit, and squad complementarity.
  */
 @Component
 public class FitScoreCalculator {
+
+    public static final int MIN_RELIABLE_SAMPLE_MINUTES = 450;
 
     public record FitScoreInput(
             Position position,
             int age,
             int maxAge,
             double minutesPct,
+            int totalMinutes,
             double goalsPer90,
             double assistsPer90,
             double cardsPer90,
@@ -27,53 +32,97 @@ public class FitScoreCalculator {
             AvailabilityStatus availabilityStatus,
             int salaryTierEstimate,
             int maxSalaryTier,
-            int competitionTier
+            int candidateCompTier,
+            int targetClubTier,
+            ScoutingProfile profile,
+            boolean isSecondaryPositionMatch,
+            Double sectorAvgAge,
+            boolean sectorHasLeftFooted,
+            Foot preferredFoot,
+            Double deltaProduction
     ) {}
 
     public record FitScoreResult(double totalScore, ScoreBreakdownDto breakdown) {}
 
     public FitScoreResult calculate(FitScoreInput in) {
-        double minutesScore = scoreMinutes(in.minutesPct());
-        double productionScore = scoreProduction(
+        ScoutingProfile profile = in.profile() != null ? in.profile() : ScoutingProfile.BALANCED;
+        List<String> riskAlerts = new ArrayList<>();
+
+        double minutesRatio = scoreMinutesRatio(in.minutesPct());
+        double minutesScore = round2(minutesRatio * profile.getMinutesWeight());
+
+        double baseProd25 = calculateBaseProductionScore(
                 in.position(), in.goalsPer90(), in.assistsPer90(), in.cardsPer90(), in.consistencyScore()
         );
-        double ageScore = scoreAge(in.age(), in.maxAge());
-        double availabilityScore = in.availabilityStatus().getFitPoints();
-        double budgetFitScore = scoreBudgetFit(in.salaryTierEstimate(), in.maxSalaryTier(), in.competitionTier());
+        double sampleConfidence = 1.0;
+        if (in.totalMinutes() < MIN_RELIABLE_SAMPLE_MINUTES) {
+            sampleConfidence = Math.min(1.0, Math.max(0, in.totalMinutes()) / (double) MIN_RELIABLE_SAMPLE_MINUTES);
+            riskAlerts.add("Poucos minutos na temporada (< 450 min) — números por 90 min podem enganar.");
+        }
 
-        double total = clamp(minutesScore + productionScore + ageScore + availabilityScore + budgetFitScore, 0.0, 100.0);
-        String explanation = buildExplanation(in, minutesScore, productionScore, budgetFitScore);
+        double tierFactor = computeTierTransitionFactor(in.candidateCompTier(), in.targetClubTier());
+        if (in.candidateCompTier() > in.targetClubTier()) {
+            riskAlerts.add("Números feitos em divisão abaixo — validar adaptação.");
+        }
+
+        double adjustedProdRatio = clamp((baseProd25 * sampleConfidence * tierFactor) / 25.0, 0.0, 1.0);
+        double productionScore = round2(adjustedProdRatio * profile.getProductionWeight());
+
+        double ageRatio = scoreAgeRatio(in.age(), in.maxAge(), profile);
+        double ageScore = round2(ageRatio * profile.getAgeWeight());
+
+        double availabilityRatio = clamp(in.availabilityStatus().getFitPoints() / 15.0, 0.0, 1.0);
+        double availabilityScore = round2(availabilityRatio * profile.getAvailabilityWeight());
+        if (in.availabilityStatus() == AvailabilityStatus.ACTIVE) {
+            riskAlerts.add("Contrato vigente — exige negociação com o clube atual.");
+        }
+
+        double budgetRatio = scoreBudgetFit10(in.salaryTierEstimate(), in.maxSalaryTier(), in.candidateCompTier()) / 10.0;
+        double budgetFitScore = round2(budgetRatio * profile.getBudgetWeight());
+
+        double squadFitAdjustment = computeSquadFitAdjustment(in, riskAlerts);
+
+        // Sum already-rounded components to guarantee exact total == sum(breakdown) without 0.01 drift
+        double totalScore = round2(clamp(
+                minutesScore + productionScore + ageScore + availabilityScore + budgetFitScore + squadFitAdjustment,
+                0.0,
+                100.0
+        ));
+
+        String explanation = buildExplanation(in, minutesScore, productionScore, budgetFitScore, squadFitAdjustment, profile);
 
         return new FitScoreResult(
-                round2(total),
+                totalScore,
                 new ScoreBreakdownDto(
-                        round2(minutesScore),
-                        round2(productionScore),
-                        round2(ageScore),
-                        round2(availabilityScore),
-                        round2(budgetFitScore),
+                        minutesScore,
+                        productionScore,
+                        ageScore,
+                        availabilityScore,
+                        budgetFitScore,
+                        squadFitAdjustment,
+                        profile.getMinutesWeight(),
+                        profile.getProductionWeight(),
+                        profile.getAgeWeight(),
+                        profile.getAvailabilityWeight(),
+                        profile.getBudgetWeight(),
+                        profile,
+                        List.copyOf(riskAlerts),
                         explanation
                 )
         );
     }
 
-    private double scoreMinutes(double minutesPct) {
-        // 0-35 pts: heavily penalizes low-minute "DVD trap" players below 30%
-        double clamped = clamp(minutesPct, 0.0, 100.0);
-        if (clamped < 30.0) {
-            return (clamped / 30.0) * 10.0;
-        }
-        return 10.0 + ((clamped - 30.0) / 70.0) * 25.0;
-    }
-
-    private double scoreProduction(
+    /**
+     * Pure 0-25 positional production score before profile weight scaling.
+     * Shared with services to compare candidate production against the club's benchmark incumbent.
+     */
+    public double calculateBaseProductionScore(
             Position position,
             double goalsPer90,
             double assistsPer90,
             double cardsPer90,
             double consistencyScore
     ) {
-        // 0-25 pts weighted by tactical role
         double normalizedConsistency = clamp(consistencyScore / 100.0, 0.0, 1.0);
         double disciplineBonus = clamp(1.0 - (cardsPer90 / 1.2), 0.0, 1.0);
 
@@ -87,16 +136,71 @@ public class FitScoreCalculator {
         };
     }
 
-    private double scoreAge(int age, int maxAge) {
-        // 0-15 pts: full points within target age ceiling, smooth decay above it
-        if (age <= maxAge) {
-            return 15.0;
-        }
-        int over = age - maxAge;
-        return clamp(15.0 - (over * 2.5), 0.0, 15.0);
+    public double calculateAdjustedProduction25(
+            Position position,
+            int totalMinutes,
+            double goalsPer90,
+            double assistsPer90,
+            double cardsPer90,
+            double consistencyScore,
+            int candidateCompTier,
+            int targetClubTier
+    ) {
+        double base = calculateBaseProductionScore(position, goalsPer90, assistsPer90, cardsPer90, consistencyScore);
+        double sampleConfidence = totalMinutes < MIN_RELIABLE_SAMPLE_MINUTES
+                ? Math.min(1.0, Math.max(0, totalMinutes) / (double) MIN_RELIABLE_SAMPLE_MINUTES)
+                : 1.0;
+        double tierFactor = computeTierTransitionFactor(candidateCompTier, targetClubTier);
+        return round2(base * sampleConfidence * tierFactor);
     }
 
-    private double scoreBudgetFit(int salaryTier, int maxSalaryTier, int competitionTier) {
+    private double computeTierTransitionFactor(int candidateCompTier, int targetClubTier) {
+        int gap = candidateCompTier - targetClubTier;
+        if (gap == 1) {
+            return 0.88;
+        }
+        if (gap >= 2) {
+            return 0.78;
+        }
+        return 1.0;
+    }
+
+    private double scoreMinutesRatio(double minutesPct) {
+        // Heavily penalizes low-minute "DVD trap" players below 30%
+        double clamped = clamp(minutesPct, 0.0, 100.0);
+        double pts35 = clamped < 30.0
+                ? (clamped / 30.0) * 10.0
+                : 10.0 + ((clamped - 30.0) / 70.0) * 25.0;
+        return clamp(pts35 / 35.0, 0.0, 1.0);
+    }
+
+    private double scoreAgeRatio(int age, int maxAge, ScoutingProfile profile) {
+        if (profile == ScoutingProfile.YOUTH_UPSIDE) {
+            if (age <= 23) {
+                return 1.0;
+            }
+            if (age <= maxAge) {
+                int span = Math.max(1, maxAge - 23);
+                double progress = (double) (age - 23) / span;
+                return clamp(1.0 - progress * 0.45, 0.55, 1.0);
+            }
+            int over = age - maxAge;
+            return clamp(0.55 - (over * (2.5 / 15.0)), 0.0, 1.0);
+        }
+
+        if (age <= 25 && age <= maxAge) {
+            return 1.0;
+        }
+        if (age <= maxAge) {
+            int span = Math.max(1, maxAge - 25);
+            double progress = (double) (age - 25) / span;
+            return clamp(1.0 - progress * 0.12, 0.88, 1.0);
+        }
+        int over = age - maxAge;
+        return clamp(0.88 - (over * (2.5 / 15.0)), 0.0, 1.0);
+    }
+
+    private double scoreBudgetFit10(int salaryTier, int maxSalaryTier, int competitionTier) {
         // 0-10 pts: rewards players inside club budget ceiling, especially proven in Série B (tier 2)
         if (salaryTier > maxSalaryTier) {
             int gap = salaryTier - maxSalaryTier;
@@ -107,11 +211,35 @@ public class FitScoreCalculator {
         return clamp(base + compBonus, 0.0, 10.0);
     }
 
+    private double computeSquadFitAdjustment(FitScoreInput in, List<String> riskAlerts) {
+        double adj = 0.0;
+        if (in.sectorAvgAge() != null && in.sectorAvgAge() >= 30.0 && in.age() <= 25) {
+            adj += 3.0;
+        }
+        boolean leftFootValuablePosition =
+                in.position() == Position.ZAG || in.position() == Position.LAT || in.position() == Position.PON;
+        if (leftFootValuablePosition
+                && !in.sectorHasLeftFooted()
+                && (in.preferredFoot() == Foot.LEFT || in.preferredFoot() == Foot.BOTH)) {
+            adj += 3.0;
+        }
+        if (in.deltaProduction() != null && in.deltaProduction() >= 2.5) {
+            adj += 3.0;
+        }
+        if (in.isSecondaryPositionMatch()) {
+            adj -= 4.0;
+            riskAlerts.add("Atua aqui como posição secundária — validar encaixe tático.");
+        }
+        return round2(clamp(adj, -6.0, 6.0));
+    }
+
     private String buildExplanation(
             FitScoreInput in,
             double minutesScore,
             double productionScore,
-            double budgetFitScore
+            double budgetFitScore,
+            double squadFitAdjustment,
+            ScoutingProfile profile
     ) {
         List<String> notes = new ArrayList<>();
         if (in.minutesPct() >= 65.0) {
@@ -119,7 +247,7 @@ public class FitScoreCalculator {
         } else if (in.minutesPct() < 35.0) {
             notes.add("alerta de baixa minutagem (" + Math.round(in.minutesPct()) + "%)");
         }
-        if (productionScore >= 18.0) {
+        if (productionScore >= profile.getProductionWeight() * 0.72) {
             notes.add("forte entrega na função");
         }
         if (in.availabilityStatus() == AvailabilityStatus.FREE_AGENT) {
@@ -127,10 +255,15 @@ public class FitScoreCalculator {
         } else if (in.availabilityStatus() == AvailabilityStatus.EXPIRING) {
             notes.add("contrato perto do fim");
         }
-        if (budgetFitScore < 5.0) {
+        if (budgetFitScore < profile.getBudgetWeight() * 0.5) {
             notes.add("acima do teto salarial");
         }
-        if (notes.isEmpty() && minutesScore >= 15.0) {
+        if (squadFitAdjustment >= 3.0) {
+            notes.add("bom encaixe no elenco atual");
+        } else if (squadFitAdjustment <= -3.0) {
+            notes.add("atua como posição secundária");
+        }
+        if (notes.isEmpty() && minutesScore >= profile.getMinutesWeight() * 0.42) {
             notes.add("perfil equilibrado dentro do orçamento");
         }
         return String.join(" · ", notes);
@@ -140,7 +273,7 @@ public class FitScoreCalculator {
         return Math.max(min, Math.min(max, val));
     }
 
-    private static double round2(double val) {
+    public static double round2(double val) {
         return Math.round(val * 100.0) / 100.0;
     }
 }

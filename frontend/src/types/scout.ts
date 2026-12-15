@@ -3,6 +3,8 @@ export type AvailabilityStatus = "ACTIVE" | "LOAN" | "EXPIRING" | "FREE_AGENT";
 export type Priority = "HIGH" | "MEDIUM" | "LOW";
 export type ShortlistStatus = "SUGGESTED" | "WATCHING" | "CONTACTED" | "DISCARDED";
 export type Foot = "RIGHT" | "LEFT" | "BOTH";
+export type ScoutingProfile = "BALANCED" | "WIN_NOW" | "VALUE_MARKET" | "YOUTH_UPSIDE";
+export type SquadRoleTag = "STARTER" | "CONTENDER" | "DEPTH";
 
 export const POSITION_LABELS: Record<Position, string> = {
   GOL: "Goleiro",
@@ -25,6 +27,38 @@ export const SHORTLIST_STATUS_LABELS: Record<ShortlistStatus, string> = {
   WATCHING: "Observando",
   CONTACTED: "Contatado",
   DISCARDED: "Descartado",
+};
+
+export const SQUAD_ROLE_LABELS: Record<SquadRoleTag, string> = {
+  STARTER: "Chega para ser Titular",
+  CONTENDER: "Disputa Posição",
+  DEPTH: "Aposta / Composição",
+};
+
+export const SCOUTING_PROFILE_META: Record<
+  ScoutingProfile,
+  { label: string; shortLabel: string; description: string }
+> = {
+  BALANCED: {
+    label: "Equilibrado",
+    shortLabel: "Equilibrado",
+    description: "Equilíbrio entre minutos em campo, entrega, idade e custo",
+  },
+  WIN_NOW: {
+    label: "Titular Imediato",
+    shortLabel: "Titular Imediato",
+    description: "Prioriza quem já joga muito e resolve a posição agora",
+  },
+  VALUE_MARKET: {
+    label: "Oportunidade / Pré-Contrato",
+    shortLabel: "Pré-Contrato",
+    description: "Foco em atletas livres, fim de contrato e custo baixo",
+  },
+  YOUTH_UPSIDE: {
+    label: "Potencial Sub-25",
+    shortLabel: "Sub-25",
+    description: "Valoriza atletas jovens com regularidade e margem de evolução",
+  },
 };
 
 export interface ClubNeedPayload {
@@ -55,6 +89,8 @@ export interface SquadPlayer {
   heightCm: number | null;
   shirtNumber: number | null;
   contractUntil: string | null;
+  contractMonthsRemaining: number | null;
+  preContractEligible: boolean;
   availabilityStatus: AvailabilityStatus;
   salaryTierEstimate: number;
   competitionName: string;
@@ -110,6 +146,14 @@ export interface ScoreBreakdown {
   ageScore: number;
   availabilityScore: number;
   budgetFitScore: number;
+  squadFitAdjustment: number;
+  minutesMaxWeight: number;
+  productionMaxWeight: number;
+  ageMaxWeight: number;
+  availabilityMaxWeight: number;
+  budgetMaxWeight: number;
+  profile: ScoutingProfile;
+  riskAlerts: string[];
   explanation: string;
 }
 
@@ -127,6 +171,8 @@ export interface RecommendedPlayer {
   competitionTier: number;
   availabilityStatus: AvailabilityStatus;
   contractUntil: string | null;
+  contractMonthsRemaining: number | null;
+  preContractEligible: boolean;
   salaryTierEstimate: number;
   matchesPlayed: number;
   totalMinutes: number;
@@ -139,12 +185,18 @@ export interface RecommendedPlayer {
   consistencyScore: number;
   fitScore: number;
   breakdown: ScoreBreakdown;
+  squadRoleTag: SquadRoleTag;
+  benchmarkPlayerName: string | null;
+  deltaMinutesPct: number | null;
+  deltaProductionScore: number | null;
+  deltaAge: number | null;
   shortlistStatus: ShortlistStatus | null;
 }
 
 export interface ScoutingRecommendationResponse {
   targetClub: ClubSummary;
   position: Position | null;
+  profile: ScoutingProfile;
   maxSalaryTier: number;
   maxAge: number;
   minMinutesPct: number;

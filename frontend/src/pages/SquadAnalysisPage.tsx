@@ -5,6 +5,7 @@ import {
   Clock,
   Pencil,
   Plus,
+  Search,
   ShieldAlert,
   Trash2,
   Users,
@@ -22,6 +23,7 @@ import { POSITION_LABELS } from "../types/scout";
 import {
   AvailabilityBadge,
   Card,
+  ContractExpiryBadge,
   FootBadge,
   MinutesBar,
   PriorityBadge,
@@ -59,6 +61,12 @@ export function SquadAnalysisPage({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [squadSearch, setSquadSearch] = useState<string>("");
+
+  const normalizedSearch = squadSearch.trim().toLowerCase();
+  const filteredPlayers = normalizedSearch
+    ? analysis.players.filter((p) => p.name.toLowerCase().includes(normalizedSearch))
+    : analysis.players;
 
   function openCreateForm() {
     setEditingNeedId(null);
@@ -492,13 +500,40 @@ export function SquadAnalysisPage({
 
       {/* Squad Table */}
       <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Elenco Atual — {analysis.club.name}
-          </h2>
-          <p className="text-xs text-slate-500">
-            Ordenado por setor e % de minutos disputados na temporada.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Elenco Atual — {analysis.club.name}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {normalizedSearch
+                ? `Exibindo ${filteredPlayers.length} de ${analysis.players.length} atletas.`
+                : "Ordenado por setor e % de minutos disputados na temporada."}
+            </p>
+          </div>
+          {analysis.squadSize > 0 && (
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                aria-label="Buscar atleta no elenco por nome"
+                value={squadSearch}
+                onChange={(e) => setSquadSearch(e.target.value)}
+                placeholder="Buscar atleta por nome..."
+                className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-8 pl-8 text-xs text-slate-900 focus:border-red-600 focus:outline-none"
+              />
+              {squadSearch && (
+                <button
+                  type="button"
+                  onClick={() => setSquadSearch("")}
+                  aria-label="Limpar busca"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {analysis.squadSize === 0 ? (
           <div className="p-8 text-center">
@@ -509,6 +544,10 @@ export function SquadAnalysisPage({
             <p className="mt-1 text-xs text-slate-500">
               Importe via ETL ou cadastre carências acima para usar o Radar de Contratações.
             </p>
+          </div>
+        ) : filteredPlayers.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-500">
+            Nenhum atleta encontrado com &ldquo;{squadSearch}&rdquo;.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -528,7 +567,7 @@ export function SquadAnalysisPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {analysis.players.map((player) => (
+                {filteredPlayers.map((player) => (
                   <tr key={player.playerId} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3 font-medium text-slate-900">
                       <div className="flex items-center gap-2">
@@ -573,7 +612,10 @@ export function SquadAnalysisPage({
                       <SalaryTierPips tier={player.salaryTierEstimate} />
                     </td>
                     <td className="px-4 py-3">
-                      <AvailabilityBadge status={player.availabilityStatus} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <AvailabilityBadge status={player.availabilityStatus} />
+                        <ContractExpiryBadge monthsRemaining={player.contractMonthsRemaining} />
+                      </div>
                     </td>
                   </tr>
                 ))}

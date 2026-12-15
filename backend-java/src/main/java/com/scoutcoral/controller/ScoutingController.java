@@ -3,6 +3,7 @@ package com.scoutcoral.controller;
 import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.Position;
+import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
 import com.scoutcoral.dto.ShortlistItemDto;
 import com.scoutcoral.dto.ShortlistUpsertRequest;
@@ -16,6 +17,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -40,7 +42,7 @@ public class ScoutingController {
     }
 
     @GetMapping("/recommendations")
-    @Operation(summary = "Ranqueia jogadores do mercado por FitScore para uma carência e orçamento")
+    @Operation(summary = "Ranqueia jogadores do mercado por FitScore para uma carência, perfil e orçamento")
     public ScoutingRecommendationResponse getRecommendations(
             @RequestParam @Positive Long clubId,
             @RequestParam(required = false) Position position,
@@ -49,10 +51,23 @@ public class ScoutingController {
             @RequestParam(required = false) @DecimalMin("0.0") @DecimalMax("100.0") Double minMinutesPct,
             @RequestParam(required = false) AvailabilityStatus availability,
             @RequestParam(required = false) Foot preferredFoot,
+            @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
+            @RequestParam(required = false, defaultValue = "false") Boolean preContractOnly,
+            @RequestParam(required = false) @Size(max = 100) String competitionName,
             @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit
     ) {
         return recommendationService.recommendPlayers(
-                clubId, position, maxSalaryTier, maxAge, minMinutesPct, availability, preferredFoot, limit
+                clubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availability,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                limit
         );
     }
 

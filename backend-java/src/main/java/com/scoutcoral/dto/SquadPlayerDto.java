@@ -15,6 +15,8 @@ public record SquadPlayerDto(
         Integer heightCm,
         Integer shirtNumber,
         LocalDate contractUntil,
+        Integer contractMonthsRemaining,
+        boolean preContractEligible,
         AvailabilityStatus availabilityStatus,
         Integer salaryTierEstimate,
         String competitionName,

@@ -4,6 +4,7 @@ import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ShortlistStatus;
+import com.scoutcoral.domain.SquadRoleTag;
 import java.time.LocalDate;
 
 public record RecommendedPlayerDto(
@@ -20,6 +21,8 @@ public record RecommendedPlayerDto(
         Integer competitionTier,
         AvailabilityStatus availabilityStatus,
         LocalDate contractUntil,
+        Integer contractMonthsRemaining,
+        boolean preContractEligible,
         Integer salaryTierEstimate,
         Integer matchesPlayed,
         Integer totalMinutes,
@@ -32,5 +35,10 @@ public record RecommendedPlayerDto(
         double consistencyScore,
         double fitScore,
         ScoreBreakdownDto breakdown,
+        SquadRoleTag squadRoleTag,
+        String benchmarkPlayerName,
+        Double deltaMinutesPct,
+        Double deltaProductionScore,
+        Double deltaAge,
         ShortlistStatus shortlistStatus
 ) {}

@@ -12,6 +12,7 @@ import { ApiError, scoutApi } from "./api/client";
 import type {
   ClubSummary,
   Position,
+  ScoutingProfile,
   ShortlistItem,
   ShortlistStatus,
   SquadAnalysisResponse,
@@ -37,6 +38,7 @@ export function App() {
   const [shortlist, setShortlist] = useState<ShortlistItem[]>([]);
   const [activeTab, setActiveTab] = useState<Tab>("squad");
   const [radarPosition, setRadarPosition] = useState<Position | "">("LAT");
+  const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>("BALANCED");
   const [comparePlayerId, setComparePlayerId] = useState<number | null>(null);
   const [compareOrigin, setCompareOrigin] = useState<CompareOrigin>("radar");
   const [error, setError] = useState<AppErrorState | null>(null);
@@ -164,7 +166,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Top Navigation (compact on mobile <= 15% viewport height) */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-600 text-white shadow-xs sm:h-9 sm:w-9">
@@ -279,6 +281,8 @@ export function App() {
             clubId={selectedClubId}
             clubBudgetTier={analysis?.club.budgetTier ?? 2}
             initialPosition={radarPosition}
+            profile={scoutingProfile}
+            onProfileChange={setScoutingProfile}
             configuredNeeds={analysis?.configuredNeeds ?? []}
             onComparePlayer={(pid) => {
               setComparePlayerId(pid);
@@ -294,6 +298,8 @@ export function App() {
           <PlayerComparePage
             clubId={selectedClubId}
             playerId={comparePlayerId}
+            profile={scoutingProfile}
+            onProfileChange={setScoutingProfile}
             configuredNeeds={analysis?.configuredNeeds ?? []}
             backLabel={
               compareOrigin === "shortlist"
@@ -458,7 +464,7 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
+          className="no-print fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
         >
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           <span>{toast}</span>

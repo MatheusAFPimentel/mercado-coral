@@ -1,5 +1,6 @@
 package com.scoutcoral.service;
 
+import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.Club;
 import com.scoutcoral.domain.Player;
 import com.scoutcoral.domain.PlayerSeasonSummary;
@@ -9,6 +10,7 @@ import com.scoutcoral.dto.SquadPlayerDto;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -17,6 +19,9 @@ import java.util.stream.Collectors;
  * Shared pure mapping helpers for converting entities and season summaries into DTOs.
  */
 public final class PlayerMetricsMapper {
+
+    private static final LocalDate SEASON_2027_START = LocalDate.of(2027, 1, 1);
+    private static final LocalDate SEASON_2027_DEFAULT_REF = LocalDate.of(2027, 2, 1);
 
     private PlayerMetricsMapper() {}
 
@@ -38,6 +43,25 @@ public final class PlayerMetricsMapper {
         return Math.max(15, Period.between(birthDate, referenceDate).getYears());
     }
 
+    public static LocalDate contractReferenceDate() {
+        LocalDate now = LocalDate.now();
+        return now.isAfter(SEASON_2027_START) ? now : SEASON_2027_DEFAULT_REF;
+    }
+
+    public static Integer computeContractMonthsRemaining(LocalDate contractUntil) {
+        if (contractUntil == null) {
+            return null;
+        }
+        long months = ChronoUnit.MONTHS.between(contractReferenceDate(), contractUntil);
+        return (int) Math.max(0L, months);
+    }
+
+    public static boolean isPreContractEligible(AvailabilityStatus status, Integer contractMonthsRemaining) {
+        return status == AvailabilityStatus.FREE_AGENT
+                || status == AvailabilityStatus.EXPIRING
+                || (contractMonthsRemaining != null && contractMonthsRemaining <= 6);
+    }
+
     public static String summaryKey(Long playerId, Long clubId, Long seasonId) {
         return playerId + ":" + clubId + ":" + seasonId;
     }
@@ -57,6 +81,9 @@ public final class PlayerMetricsMapper {
     ) {
         Player p = stint.getPlayer();
         int age = computeAge(p.getBirthDate(), referenceDate);
+        Integer contractMonthsRemaining = computeContractMonthsRemaining(stint.getContractUntil());
+        boolean preContractEligible = isPreContractEligible(stint.getAvailabilityStatus(), contractMonthsRemaining);
+
         return new SquadPlayerDto(
                 p.getId(),
                 p.getName(),
@@ -67,6 +94,8 @@ public final class PlayerMetricsMapper {
                 p.getHeightCm(),
                 stint.getShirtNumber(),
                 stint.getContractUntil(),
+                contractMonthsRemaining,
+                preContractEligible,
                 stint.getAvailabilityStatus(),
                 stint.getSalaryTierEstimate(),
                 stint.getSeason().getCompetition().getName(),

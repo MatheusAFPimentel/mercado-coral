@@ -47,7 +47,7 @@ public class SquadAnalysisService {
 
         List<PlayerStint> stints = stintRepository.findCurrentSquadByClubId(clubId);
         Map<String, PlayerSeasonSummary> summaryIndex =
-                PlayerMetricsMapper.indexSummaries(summaryRepository.findAllCurrentSummaries());
+                PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByClubId(clubId));
 
         LocalDate today = LocalDate.now();
         List<SquadPlayerDto> squadPlayers = stints.stream()

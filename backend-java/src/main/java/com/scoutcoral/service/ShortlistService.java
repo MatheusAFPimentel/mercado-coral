@@ -200,19 +200,33 @@ public class ShortlistService {
             return 50.0;
         }
         PlayerStint stint = stints.getFirst();
+        List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(clubNeed.getClub().getId());
+        java.util.Set<Long> playerIds = new java.util.HashSet<>();
+        playerIds.add(player.getId());
+        for (PlayerStint s : clubSquadStints) {
+            playerIds.add(s.getPlayer().getId());
+        }
         Map<String, PlayerSeasonSummary> summaries =
-                PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByPlayerId(player.getId()));
+                PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByPlayerIdIn(playerIds));
         PlayerSeasonSummary summary = summaries.get(PlayerMetricsMapper.summaryKey(
                 player.getId(), stint.getClub().getId(), stint.getSeason().getId()
         ));
+        LocalDate today = LocalDate.now();
+        int targetClubTier = recommendationService.resolveTargetClubTier(clubNeed.getClub(), clubSquadStints);
+        ScoutingRecommendationService.SectorContext sector = recommendationService.buildSectorContext(
+                clubNeed.getPosition(), clubSquadStints, summaries, player.getId(), today
+        );
         return recommendationService.evaluateCandidate(
                 stint,
                 summary,
                 clubNeed.getPosition(),
                 clubNeed.getMaxSalaryTier(),
                 clubNeed.getMaxAge(),
+                ScoutingProfile.BALANCED,
+                targetClubTier,
+                sector,
                 null,
-                LocalDate.now()
+                today
         ).fitScore();
     }
 }

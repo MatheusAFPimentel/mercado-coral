@@ -1,6 +1,16 @@
 import React from "react";
-import type { AvailabilityStatus, Foot, Priority, ShortlistStatus } from "../types/scout";
-import { FOOT_LABELS, SHORTLIST_STATUS_LABELS } from "../types/scout";
+import type {
+  AvailabilityStatus,
+  Foot,
+  Priority,
+  ShortlistStatus,
+  SquadRoleTag,
+} from "../types/scout";
+import {
+  FOOT_LABELS,
+  SHORTLIST_STATUS_LABELS,
+  SQUAD_ROLE_LABELS,
+} from "../types/scout";
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
   const styles: Record<Priority, string> = {
@@ -40,6 +50,57 @@ export function AvailabilityBadge({ status }: { status: AvailabilityStatus }) {
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[status]}`}
     >
       {labels[status]}
+    </span>
+  );
+}
+
+export function SquadRoleBadge({ role }: { role: SquadRoleTag }) {
+  const styles: Record<SquadRoleTag, string> = {
+    STARTER: "bg-emerald-600 text-white border-emerald-700",
+    CONTENDER: "bg-sky-50 text-sky-800 border-sky-200",
+    DEPTH: "bg-slate-100 text-slate-700 border-slate-200",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[role]}`}
+    >
+      {SQUAD_ROLE_LABELS[role]}
+    </span>
+  );
+}
+
+export function PreContractBadge({
+  monthsRemaining,
+  availabilityStatus,
+  preContractEligible,
+}: {
+  monthsRemaining: number | null;
+  availabilityStatus: AvailabilityStatus;
+  preContractEligible: boolean;
+}) {
+  if (!preContractEligible || availabilityStatus === "FREE_AGENT") {
+    return null;
+  }
+  const label =
+    monthsRemaining !== null ? `Pré-Contrato (${monthsRemaining}m)` : "Pré-Contrato";
+  return (
+    <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+      {label}
+    </span>
+  );
+}
+
+export function ContractExpiryBadge({
+  monthsRemaining,
+}: {
+  monthsRemaining: number | null;
+}) {
+  if (monthsRemaining === null || monthsRemaining > 6) {
+    return null;
+  }
+  return (
+    <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">
+      Vence em {monthsRemaining}m
     </span>
   );
 }
@@ -107,6 +168,65 @@ export function MinutesBar({ pct }: { pct: number }) {
         {pct.toFixed(0)}%
       </span>
     </div>
+  );
+}
+
+export function ScoreBarRow({
+  label,
+  score,
+  maxWeight,
+}: {
+  label: string;
+  score: number;
+  maxWeight: number;
+}) {
+  const ratio = maxWeight > 0 ? Math.min(100, Math.max(0, (score / maxWeight) * 100)) : 0;
+  const barColor =
+    ratio >= 75 ? "bg-emerald-500" : ratio >= 50 ? "bg-sky-500" : "bg-amber-500";
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-slate-700">{label}</span>
+        <span className="font-semibold tabular-nums text-slate-900">
+          {score.toFixed(1)}
+          <span className="font-normal text-slate-400">/{maxWeight.toFixed(0)}</span>
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${ratio}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function DeltaPill({
+  value,
+  suffix,
+  invertGood = false,
+  decimals = 0,
+}: {
+  value: number | null;
+  suffix: string;
+  invertGood?: boolean;
+  decimals?: number;
+}) {
+  if (value === null || Math.abs(value) < 0.05) {
+    return null;
+  }
+  const isPositive = value > 0;
+  const isGood = invertGood ? !isPositive : isPositive;
+  const tone = isGood
+    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+    : "bg-rose-50 text-rose-700 border-rose-200";
+  const sign = isPositive ? "+" : "";
+  return (
+    <span
+      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${tone}`}
+    >
+      {sign}
+      {value.toFixed(decimals)}
+      {suffix}
+    </span>
   );
 }
 
