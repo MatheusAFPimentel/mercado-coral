@@ -6,7 +6,9 @@ from typing import Any
 from scout_etl.api_football_ingestor import (
     API_FOOTBALL_SOURCE,
     OFFICIAL_CONFIDENCE,
+    SANTA_CRUZ_STATS_NOTE,
     ingest_from_api_football,
+    match_santa_cruz_roster_from_payloads,
     normalize_api_football_payloads,
     parse_height_cm,
 )
@@ -237,3 +239,111 @@ def test_export_seed_sql_is_idempotent_and_includes_provenance_columns(tmp_path:
     assert "'OFFICIAL', 'API-Football v3', 'Estatísticas oficiais da temporada 2026 (API-Football v3)'" in sql
     assert "WHERE ps.player_id = p.id AND ps.club_id = c.id AND ps.season_id = s.id" in sql
     assert "WHERE pss.player_id = p.id AND pss.club_id = c.id AND pss.season_id = s.id" in sql
+
+
+def test_match_santa_cruz_roster_is_unambiguous_and_excludes_market_duplicates(tmp_path: Path) -> None:
+    payload: dict[str, Any] = {
+        "paging": {"current": 1, "total": 1},
+        "response": [
+            {
+                "player": {
+                    "id": 9264,
+                    "name": "Matheus",
+                    "firstname": "Matheus",
+                    "lastname": "Albino Carneiro",
+                    "birth": {"date": "1995-02-04"},
+                    "nationality": "Brazil",
+                    "height": "192 cm",
+                    "photo": "https://media.api-sports.io/football/players/9264.png",
+                },
+                "statistics": [
+                    {
+                        "team": {"id": 146, "name": "CRB", "logo": None},
+                        "league": {"id": 72, "name": "Serie B", "country": "Brazil", "season": 2026},
+                        "games": {"appearences": 8, "lineups": 7, "minutes": 628, "position": "Goalkeeper"},
+                        "goals": {"total": 0, "assists": 0},
+                        "cards": {"yellow": 1, "red": 0},
+                    }
+                ],
+            },
+            {
+                "player": {
+                    "id": 77680,
+                    "name": "Fernandinho",
+                    "firstname": "Fernando José",
+                    "lastname": "Marques Maciel",
+                    "birth": {"date": "1997-07-19"},
+                    "nationality": "Brazil",
+                    "height": "174 cm",
+                    "photo": None,
+                },
+                "statistics": [
+                    {
+                        "team": {"id": 129, "name": "Ceara", "logo": None},
+                        "league": {"id": 72, "name": "Serie B", "country": "Brazil", "season": 2026},
+                        "games": {"appearences": 11, "lineups": 7, "minutes": 638, "position": "Attacker"},
+                        "goals": {"total": 1, "assists": 1},
+                        "cards": {"yellow": 2, "red": 0},
+                    }
+                ],
+            },
+            {
+                "player": {
+                    "id": 9828,
+                    "name": "Sávio",
+                    "firstname": "Sávio Antônio",
+                    "lastname": "Alves",
+                    "birth": {"date": "1995-05-26"},
+                    "nationality": "Brazil",
+                    "height": "175 cm",
+                    "photo": None,
+                },
+                "statistics": [
+                    {
+                        "team": {"id": 129, "name": "Ceara", "logo": None},
+                        "league": {"id": 72, "name": "Serie B", "country": "Brazil", "season": 2026},
+                        "games": {"appearences": 11, "lineups": 8, "minutes": 685, "position": "Defender"},
+                        "goals": {"total": 0, "assists": 0},
+                        "cards": {"yellow": 3, "red": 0},
+                    }
+                ],
+            },
+        ],
+    }
+
+    enrichments = match_santa_cruz_roster_from_payloads([payload], league_id=72, season_year=2026)
+    matched_targets = {e.target_external_id: e for e in enrichments}
+
+    # Matheus Albino (CRB GK) and Sávio (Ceará Defender) match unambiguously;
+    # Fernandinho (Ceará Attacker) MUST NOT match sta-2027-fernandinho (VOL ex-Ferroviária).
+    assert set(matched_targets.keys()) == {"sta-2027-matheus-albino", "sta-2027-savio"}
+    albino = matched_targets["sta-2027-matheus-albino"]
+    assert albino.matched_api_player_id == 9264
+    assert albino.birth_date == "1995-02-04"
+    assert albino.height_cm == 192
+    assert albino.summary.total_minutes == 628
+    assert albino.summary.data_confidence == "OFFICIAL"
+    assert albino.summary.data_source == "API-Football v3"
+    assert albino.summary.source_note == SANTA_CRUZ_STATS_NOTE
+
+    excluded_ids = {e.matched_api_player_id for e in enrichments}
+    market_dataset = normalize_api_football_payloads(
+        payloads=[payload],
+        league_id=72,
+        season_year=2026,
+        min_minutes=1,
+        exclude_club_names=("Santa Cruz",),
+        exclude_player_ids=excluded_ids,
+    )
+    assert [p.external_id for p in market_dataset.players] == ["apifb-player-77680"]
+
+    out_sql = tmp_path / "V6__test.sql"
+    export_seed_sql(market_dataset, out_sql, santa_cruz_enrichments=enrichments)
+    sql = out_sql.read_text(encoding="utf-8")
+
+    assert "DELETE FROM player_stints WHERE player_id IN (SELECT id FROM players WHERE external_id = 'apifb-player-9264');" in sql
+    assert "DELETE FROM players WHERE external_id = 'apifb-player-9264';" in sql
+    assert "UPDATE players SET birth_date = COALESCE(birth_date, '1995-02-04'), height_cm = COALESCE(height_cm, 192)" in sql
+    assert "WHERE external_id = 'sta-2027-matheus-albino';" in sql
+    assert "JOIN clubs c ON c.id = ps.club_id AND c.external_id = 'club-sta'" in sql
+    assert f"'{SANTA_CRUZ_STATS_NOTE}'" in sql

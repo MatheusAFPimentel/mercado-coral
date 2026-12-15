@@ -158,10 +158,12 @@ export function DataConfidenceBadge({
   confidence,
   source,
   note,
+  labelOverride,
 }: {
   confidence: DataConfidence;
   source?: string | null;
   note?: string | null;
+  labelOverride?: string;
 }) {
   const styles: Record<DataConfidence, string> = {
     OFFICIAL: "bg-emerald-50 text-emerald-800 border-emerald-200",
@@ -175,14 +177,62 @@ export function DataConfidenceBadge({
     ESTIMATE: "Estimativa",
     UNAVAILABLE: "Não divulgado",
   };
-  const tooltip = [source, note].filter(Boolean).join(" — ") || labels[confidence];
+  const label = labelOverride ?? labels[confidence];
+  const tooltip = [source, note].filter(Boolean).join(" — ") || label;
   return (
     <span
       title={tooltip}
       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${styles[confidence]}`}
     >
-      {labels[confidence]}
+      {label}
     </span>
+  );
+}
+
+export function DataSourceLegend({ className = "" }: { className?: string }) {
+  return (
+    <div
+      role="note"
+      aria-label="Legenda de origem dos dados"
+      className={`no-print flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-700 ${className}`}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className="h-2 w-2 shrink-0 rounded-full bg-emerald-600"
+          aria-hidden="true"
+        />
+        <span>
+          <strong className="font-semibold text-slate-900">
+            Oficial (API-Football):
+          </strong>{" "}
+          números reais da temporada 2026
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+          aria-hidden="true"
+        />
+        <span>
+          <strong className="font-semibold text-slate-900">
+            Imprensa / Notícia:
+          </strong>{" "}
+          vínculo apurado em jornais esportivos (ainda sem registro oficial na API)
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className="h-2 w-2 shrink-0 rounded-full bg-slate-400"
+          aria-hidden="true"
+        />
+        <span>
+          <strong className="font-semibold text-slate-900">
+            Não divulgado:
+          </strong>{" "}
+          dado privado (salário ou contrato não público)
+        </span>
+      </span>
+    </div>
   );
 }
 

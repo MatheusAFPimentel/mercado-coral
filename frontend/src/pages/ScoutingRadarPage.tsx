@@ -31,6 +31,7 @@ import {
 import {
   Card,
   DataConfidenceBadge,
+  DataSourceLegend,
   DeltaPill,
   FitScoreBadge,
   MinutesBar,
@@ -244,6 +245,8 @@ export function ScoutingRadarPage({
           Ranking por FitScore no Pernambucano e Série B com filtros sob demanda.
         </p>
       </div>
+
+      <DataSourceLegend />
 
       {/* Minimalist Main Filter Bar + Progressive Disclosure */}
       <Card className="p-4 sm:p-5">

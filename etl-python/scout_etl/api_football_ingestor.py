@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 from typing import Any
+import unicodedata
 
 from scout_etl.api_football_client import ApiFootballClient
 from scout_etl.demo_dataset import DemoDataset
@@ -21,6 +23,8 @@ from scout_etl.normalizer import (
 
 API_FOOTBALL_SOURCE = "API-Football v3"
 OFFICIAL_CONFIDENCE = "OFFICIAL"
+SANTA_CRUZ_STATS_NOTE = "Desempenho real na temporada 2026 (API-Football v3)"
+SANTA_CRUZ_CLUB_EXTERNAL_ID = "club-sta"
 
 _LEAGUE_TIER_MAP: dict[int, int] = {
     71: 1,  # Brasileirão Série A
@@ -28,6 +32,76 @@ _LEAGUE_TIER_MAP: dict[int, int] = {
     75: 3,  # Brasileirão Série C
     76: 4,  # Brasileirão Série D
 }
+
+_POSITION_GROUP_COMPATIBILITY: dict[str, set[str]] = {
+    "GOL": {"goalkeeper"},
+    "ZAG": {"defender"},
+    "LAT": {"defender"},
+    "VOL": {"midfielder"},
+    "MEI": {"midfielder"},
+    "PON": {"attacker", "midfielder"},
+    "ATA": {"attacker"},
+}
+
+
+@dataclass(frozen=True)
+class SantaCruzRosterTarget:
+    """Public Santa Cruz FC 2027 squad player defined in V4 for honest 2026 stats matching."""
+
+    external_id: str
+    name: str
+    primary_position: str
+    expected_previous_clubs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SantaCruzEnrichment:
+    """Unambiguous official 2026 performance match for a Santa Cruz 2027 squad player."""
+
+    target_external_id: str
+    matched_api_player_id: int
+    matched_api_player_external_id: str
+    matched_club_name: str
+    birth_date: str | None
+    height_cm: int | None
+    photo_url: str | None
+    summary: PlayerSeasonSummary
+
+
+SANTA_CRUZ_2027_ROSTER_TARGETS: tuple[SantaCruzRosterTarget, ...] = (
+    SantaCruzRosterTarget("sta-2027-gabriel-souza", "Gabriel Souza", "GOL"),
+    SantaCruzRosterTarget("sta-2027-matheus-albino", "Matheus Albino", "GOL", ("crb",)),
+    SantaCruzRosterTarget("sta-2027-gabriel-mesquita", "Gabriel Mesquita", "GOL", ("paysandu",)),
+    SantaCruzRosterTarget("sta-2027-william-alves", "William Alves", "ZAG"),
+    SantaCruzRosterTarget("sta-2027-ricardo-graca", "Ricardo Graça", "ZAG"),
+    SantaCruzRosterTarget("sta-2027-ricardo-silva", "Ricardo Silva", "ZAG", ("america mineiro",)),
+    SantaCruzRosterTarget("sta-2027-thiago-ennes", "Thiago Ennes", "LAT"),
+    SantaCruzRosterTarget("sta-2027-igor-inocencio", "Igor Inocêncio", "LAT", ("cuiaba",)),
+    SantaCruzRosterTarget("sta-2027-guilherme-sitya", "Guilherme Sityá", "LAT"),
+    SantaCruzRosterTarget("sta-2027-savio", "Sávio", "LAT", ("ceara",)),
+    SantaCruzRosterTarget("sta-2027-fernandinho", "Fernandinho", "VOL", ("ferroviaria",)),
+    SantaCruzRosterTarget("sta-2027-kauan-lindes", "Kauan Lindes", "MEI", ("athletic",)),
+    SantaCruzRosterTarget("sta-2027-vini-hora", "Vini Hora", "PON"),
+    SantaCruzRosterTarget("sta-2027-everaldo", "Everaldo", "PON"),
+    SantaCruzRosterTarget("sta-2027-helio-borges", "Hélio Borges", "PON", ("novorizontino", "nautico")),
+    SantaCruzRosterTarget("sta-2027-renato", "Renato", "ATA"),
+    SantaCruzRosterTarget("sta-2027-anselmo-ramon", "Anselmo Ramon", "ATA", ("goias",)),
+    SantaCruzRosterTarget("sta-2027-andre-bava", "André Bava", "ATA"),
+)
+
+
+def _normalize_text(value: str | None) -> str:
+    if not value:
+        return ""
+    nfkd = unicodedata.normalize("NFKD", str(value))
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch)).lower().strip()
+
+
+def _position_matches(target_pos: str, api_position: str | None) -> bool:
+    if not api_position:
+        return False
+    allowed = _POSITION_GROUP_COMPATIBILITY.get(target_pos.upper(), set())
+    return _normalize_text(api_position) in allowed
 
 
 def parse_height_cm(raw_height: str | None) -> int | None:
@@ -61,6 +135,7 @@ def normalize_api_football_payloads(
     season_year: int,
     min_minutes: int = 0,
     exclude_club_names: tuple[str, ...] = (),
+    exclude_player_ids: set[int] | frozenset[int] = frozenset(),
 ) -> DemoDataset:
     """
     Transform raw API-Football v3 /players payloads into normalized ScoutCoral records.
@@ -97,7 +172,10 @@ def normalize_api_football_payloads(
     for entry in raw_entries:
         player_raw = entry.get("player") or {}
         stats_list = entry.get("statistics") or []
-        if not player_raw.get("id") or not stats_list:
+        raw_player_id = player_raw.get("id")
+        if not raw_player_id or not stats_list:
+            continue
+        if int(raw_player_id) in exclude_player_ids:
             continue
 
         # Select primary stat block matching the requested league with highest minutes (or first available)
@@ -246,6 +324,171 @@ def normalize_api_football_payloads(
     )
 
 
+def match_santa_cruz_roster_from_payloads(
+    payloads: list[dict[str, Any]],
+    league_id: int,
+    season_year: int,
+    roster_targets: tuple[SantaCruzRosterTarget, ...] = SANTA_CRUZ_2027_ROSTER_TARGETS,
+) -> list[SantaCruzEnrichment]:
+    """
+    Cross-reference the real public Santa Cruz 2027 squad (V4) against already-fetched
+    official API-Football payloads and return ONLY unambiguous 2026 matches with minutes > 0.
+    Never invents stats for unmatched players.
+    """
+    raw_entries: list[dict[str, Any]] = []
+    for payload in payloads:
+        raw_entries.extend(payload.get("response") or [])
+
+    max_appearances_by_team: dict[int, int] = {}
+    for entry in raw_entries:
+        for stat in entry.get("statistics") or []:
+            team_id = (stat.get("team") or {}).get("id")
+            if team_id is None:
+                continue
+            apps = _safe_int((stat.get("games") or {}).get("appearences"), 0)
+            if apps > max_appearances_by_team.get(team_id, 0):
+                max_appearances_by_team[team_id] = apps
+
+    enrichments: list[SantaCruzEnrichment] = []
+    used_api_ids: set[int] = set()
+
+    for target in roster_targets:
+        tokens = [t for t in _normalize_text(target.name).split() if len(t) >= 3]
+        if not tokens:
+            continue
+        expected_clubs = tuple(_normalize_text(c) for c in target.expected_previous_clubs if c.strip())
+
+        candidates: list[tuple[dict[str, Any], dict[str, Any], int]] = []
+        seen_pids: set[int] = set()
+
+        for entry in raw_entries:
+            player_raw = entry.get("player") or {}
+            pid = player_raw.get("id")
+            if not pid or int(pid) in seen_pids or int(pid) in used_api_ids:
+                continue
+
+            stats_list = entry.get("statistics") or []
+            league_stats = [
+                s for s in stats_list if (s.get("league") or {}).get("id") == league_id
+            ]
+            if not league_stats:
+                continue
+            selected_stat = max(
+                league_stats,
+                key=lambda s: _safe_int((s.get("games") or {}).get("minutes"), 0),
+            )
+            games_raw = selected_stat.get("games") or {}
+            total_minutes = _safe_int(games_raw.get("minutes"), 0)
+            if total_minutes <= 0:
+                continue
+
+            if not _position_matches(target.primary_position, games_raw.get("position")):
+                continue
+
+            short_name_norm = _normalize_text(player_raw.get("name"))
+            full_text = _normalize_text(
+                f"{player_raw.get('name', '')} {player_raw.get('firstname', '')} {player_raw.get('lastname', '')}"
+            )
+            team_name_norm = _normalize_text((selected_stat.get("team") or {}).get("name"))
+
+            if len(tokens) >= 2:
+                if not all(tok in full_text for tok in tokens):
+                    continue
+            else:
+                # Single-word names (e.g. "Sávio", "Fernandinho", "Renato") require exact display name
+                # AND an expected previous club match to prevent false positives.
+                if short_name_norm != tokens[0]:
+                    continue
+                if not expected_clubs or not any(ec in team_name_norm for ec in expected_clubs):
+                    continue
+
+            club_bonus = 1 if (expected_clubs and any(ec in team_name_norm for ec in expected_clubs)) else 0
+            seen_pids.add(int(pid))
+            candidates.append((player_raw, selected_stat, club_bonus))
+
+        if not candidates:
+            continue
+
+        # Prefer club-verified candidates; require uniqueness to guarantee unambiguous matching
+        club_verified = [c for c in candidates if c[2] > 0]
+        final_pool = club_verified if club_verified else candidates
+        if len(final_pool) != 1:
+            continue
+
+        player_raw, selected_stat, _ = final_pool[0]
+        api_pid = int(player_raw["id"])
+        used_api_ids.add(api_pid)
+
+        team_raw = selected_stat.get("team") or {}
+        games_raw = selected_stat.get("games") or {}
+        goals_raw = selected_stat.get("goals") or {}
+        cards_raw = selected_stat.get("cards") or {}
+
+        matches_played = _safe_int(games_raw.get("appearences"), 0)
+        matches_started = _safe_int(games_raw.get("lineups"), 0)
+        total_minutes = _safe_int(games_raw.get("minutes"), 0)
+        goals = _safe_int(goals_raw.get("total"), 0)
+        assists = _safe_int(goals_raw.get("assists"), 0)
+        yellow_cards = _safe_int(cards_raw.get("yellow"), 0)
+        red_cards = _safe_int(cards_raw.get("red"), 0)
+
+        team_id = team_raw.get("id")
+        team_matches = max(
+            max_appearances_by_team.get(team_id, 0) if team_id is not None else 0,
+            matches_played,
+            1,
+        )
+        possible_minutes = team_matches * 90
+        minutes_pct = (
+            round(min(100.0, (total_minutes / possible_minutes) * 100.0), 2)
+            if possible_minutes > 0
+            else 0.0
+        )
+        starter_ratio = (matches_started / matches_played) if matches_played > 0 else 0.0
+        goals_per_90 = compute_per_90(goals, total_minutes)
+        assists_per_90 = compute_per_90(assists, total_minutes)
+        cards_per_90 = compute_per_90(yellow_cards + red_cards, total_minutes)
+        consistency_score = compute_consistency_score(minutes_pct, starter_ratio, cards_per_90)
+
+        birth_date = (player_raw.get("birth") or {}).get("date")
+        if birth_date is not None and not re.match(r"^\d{4}-\d{2}-\d{2}$", str(birth_date)):
+            birth_date = None
+
+        summary = PlayerSeasonSummary(
+            player_external_id=target.external_id,
+            club_external_id=SANTA_CRUZ_CLUB_EXTERNAL_ID,
+            season_external_id=f"apifb-season-{league_id}-{season_year}",
+            matches_played=matches_played,
+            matches_started=matches_started,
+            total_minutes=total_minutes,
+            minutes_pct=minutes_pct,
+            goals=goals,
+            assists=assists,
+            goals_per_90=goals_per_90,
+            assists_per_90=assists_per_90,
+            cards_per_90=cards_per_90,
+            consistency_score=consistency_score,
+            data_confidence=OFFICIAL_CONFIDENCE,
+            data_source=API_FOOTBALL_SOURCE,
+            source_note=SANTA_CRUZ_STATS_NOTE,
+        )
+
+        enrichments.append(
+            SantaCruzEnrichment(
+                target_external_id=target.external_id,
+                matched_api_player_id=api_pid,
+                matched_api_player_external_id=f"apifb-player-{api_pid}",
+                matched_club_name=str(team_raw.get("name") or ""),
+                birth_date=birth_date,
+                height_cm=parse_height_cm(player_raw.get("height")),
+                photo_url=player_raw.get("photo"),
+                summary=summary,
+            )
+        )
+
+    return enrichments
+
+
 def ingest_from_api_football(
     client: ApiFootballClient,
     league_ids: list[int],
@@ -255,6 +498,7 @@ def ingest_from_api_football(
     league_max_pages: dict[int, int] | None = None,
     min_minutes: int = 0,
     exclude_club_names: tuple[str, ...] = (),
+    exclude_player_ids: set[int] | frozenset[int] = frozenset(),
 ) -> DemoDataset:
     """
     Fetch paginated player data from API-Football v3 across the configured leagues,
@@ -294,6 +538,7 @@ def ingest_from_api_football(
             season_year,
             min_minutes=min_minutes,
             exclude_club_names=exclude_club_names,
+            exclude_player_ids=exclude_player_ids,
         )
         for c in league_dataset.competitions:
             competitions[c.external_id] = c

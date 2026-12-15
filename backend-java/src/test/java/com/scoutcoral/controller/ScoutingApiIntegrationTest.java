@@ -56,9 +56,9 @@ class ScoutingApiIntegrationTest {
     }
 
     @Test
-    void shouldReturnSantaCruzAsFocusClubAndExposeExactly18RealPublicPlayersWithoutInventedStats() throws Exception {
-        // V5 loads official 2026 market summaries from API-Football v3, while Santa Cruz 2027 squad keeps 0 invented stats
-        assertThat(summaryRepository.count()).isGreaterThan(0L);
+    void shouldReturnSantaCruzAsFocusClubAndExpose18RealPublicPlayersWithHonest2026Enrichment() throws Exception {
+        // V6 expands official 2026 Serie B market (755) + 7 Santa Cruz 2027 squad players with real 2026 stats
+        assertThat(summaryRepository.count()).isGreaterThan(750L);
 
         MvcResult focusRes = mockMvc.perform(get("/api/v1/clubs/focus"))
                 .andExpect(status().isOk())
@@ -76,8 +76,8 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.club.shortName").value("STA"))
                 .andExpect(jsonPath("$.squadSize").value(18))
-                .andExpect(jsonPath("$.averageAge").value(nullValue()))
-                .andExpect(jsonPath("$.officialStatsCount").value(0))
+                .andExpect(jsonPath("$.averageAge").isNumber())
+                .andExpect(jsonPath("$.officialStatsCount").value(7))
                 .andExpect(jsonPath("$.positionGaps", hasSize(7)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'MEI')].gapSeverity", contains("HIGH")))
@@ -88,28 +88,41 @@ class ScoutingApiIntegrationTest {
         JsonNode players = root.get("players");
         assertThat(players).hasSize(18);
 
-        int officialCount = 0;
-        int newsRumorCount = 0;
+        int officialRosterCount = 0;
+        int newsRumorRosterCount = 0;
+        int withReal2026Stats = 0;
+        int withoutStats = 0;
         for (JsonNode p : players) {
-            assertThat(p.get("hasOfficialStats").asBoolean()).isFalse();
+            // Never invent private contract or salary data
             assertThat(p.get("salaryTierEstimate").isNull()).isTrue();
             assertThat(p.get("contractUntil").isNull()).isTrue();
-            assertThat(p.get("age").isNull()).isTrue();
-            assertThat(p.get("minutesPct").isNull()).isTrue();
-            assertThat(p.get("goalsPer90").isNull()).isTrue();
+
+            if (p.get("hasOfficialStats").asBoolean()) {
+                assertThat(p.get("age").isNull()).isFalse();
+                assertThat(p.get("minutesPct").isNull()).isFalse();
+                assertThat(p.get("goalsPer90").isNull()).isFalse();
+                withReal2026Stats++;
+            } else {
+                assertThat(p.get("age").isNull()).isTrue();
+                assertThat(p.get("minutesPct").isNull()).isTrue();
+                assertThat(p.get("goalsPer90").isNull()).isTrue();
+                withoutStats++;
+            }
 
             if ("Matheus Albino".equals(p.get("name").asText())) {
                 assertThat(p.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
                 assertThat(p.get("dataSource").asText()).isEqualTo("Santa Cruz FC Oficial");
-                officialCount++;
+                officialRosterCount++;
             } else {
                 assertThat(p.get("dataConfidence").asText()).isEqualTo("NEWS_RUMOR");
                 assertThat(p.get("sourceNote").asText()).contains("Imprensa esportiva");
-                newsRumorCount++;
+                newsRumorRosterCount++;
             }
         }
-        assertThat(officialCount).isEqualTo(1);
-        assertThat(newsRumorCount).isEqualTo(17);
+        assertThat(officialRosterCount).isEqualTo(1);
+        assertThat(newsRumorRosterCount).isEqualTo(17);
+        assertThat(withReal2026Stats).isEqualTo(7);
+        assertThat(withoutStats).isEqualTo(11);
     }
 
     @Test
@@ -133,9 +146,10 @@ class ScoutingApiIntegrationTest {
             assertThat(candidate.get("salaryTierEstimate").isNull()).isTrue();
             assertThat(candidate.get("contractUntil").isNull()).isTrue();
             assertThat(candidate.get("currentClubName").asText()).doesNotContainIgnoringCase("Santa Cruz");
+            assertThat(candidate.get("name").asText()).isNotEqualToIgnoringCase("Anselmo Ramon");
         }
 
-        // Compare open without JWT (comparing a Santa Cruz player against club 2)
+        // Compare open without JWT (comparing Matheus Albino — now enriched with real 2026 stats from CRB)
         JsonNode squad = objectMapper.readTree(
                 mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
                         .andExpect(status().isOk())
@@ -146,7 +160,7 @@ class ScoutingApiIntegrationTest {
         mockMvc.perform(get("/api/v1/players/{playerId}/compare", matheusId)
                         .param("clubId", String.valueOf(santaClubId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidate.hasOfficialStats").value(false))
+                .andExpect(jsonPath("$.candidate.hasOfficialStats").value(true))
                 .andExpect(jsonPath("$.candidate.shortlistStatus").value(nullValue()))
                 .andExpect(jsonPath("$.existingAnalystNotes").value(nullValue()));
     }

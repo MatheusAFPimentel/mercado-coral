@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from scout_etl.demo_dataset import DemoDataset
+
+if TYPE_CHECKING:
+    from scout_etl.api_football_ingestor import SantaCruzEnrichment
 
 
 def _sql_str(value: str | None) -> str:
@@ -28,7 +32,11 @@ def _sql_float(value: float | None) -> str:
     return f"{val:.2f}"
 
 
-def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
+def export_seed_sql(
+    dataset: DemoDataset,
+    output_path: Path,
+    santa_cruz_enrichments: list[SantaCruzEnrichment] | None = None,
+) -> None:
     """
     Export normalized dataset into an idempotent Flyway SQL migration
     compatible with both PostgreSQL 16 and H2 (MODE=PostgreSQL).
@@ -175,6 +183,55 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
             f"JOIN seasons s ON s.competition_id = comp.id AND s.season_year = {int(season.season_year)} "
             f"WHERE c.external_id = {_sql_str(need.club_external_id)};"
         )
+
+    if santa_cruz_enrichments:
+        lines.append("")
+        lines.append("-- Remove market duplicates for players who joined Santa Cruz FC 2027 squad (V4)")
+        for enr in santa_cruz_enrichments:
+            ext_sql = _sql_str(enr.matched_api_player_external_id)
+            lines.append(
+                f"DELETE FROM player_season_summaries WHERE player_id IN (SELECT id FROM players WHERE external_id = {ext_sql});"
+            )
+            lines.append(
+                f"DELETE FROM player_stints WHERE player_id IN (SELECT id FROM players WHERE external_id = {ext_sql});"
+            )
+            lines.append(f"DELETE FROM players WHERE external_id = {ext_sql};")
+
+        lines.append("")
+        lines.append("-- Official 2026 stats enrichment for matched Santa Cruz FC 2027 squad players (V4)")
+        for enr in santa_cruz_enrichments:
+            set_clauses: list[str] = []
+            if enr.birth_date is not None:
+                set_clauses.append(f"birth_date = COALESCE(birth_date, {_sql_str(enr.birth_date)})")
+            if enr.height_cm is not None:
+                set_clauses.append(f"height_cm = COALESCE(height_cm, {_sql_int(enr.height_cm)})")
+            if enr.photo_url is not None:
+                set_clauses.append(f"photo_url = COALESCE(photo_url, {_sql_str(enr.photo_url)})")
+            if set_clauses:
+                lines.append(
+                    f"UPDATE players SET {', '.join(set_clauses)} "
+                    f"WHERE external_id = {_sql_str(enr.target_external_id)};"
+                )
+
+            summary = enr.summary
+            lines.append(
+                "INSERT INTO player_season_summaries (player_id, club_id, season_id, matches_played, "
+                "matches_started, total_minutes, minutes_pct, goals, assists, goals_per_90, assists_per_90, "
+                "cards_per_90, consistency_score, data_confidence, data_source, source_note) "
+                f"SELECT p.id, ps.club_id, ps.season_id, {int(summary.matches_played)}, {int(summary.matches_started)}, "
+                f"{int(summary.total_minutes)}, {_sql_float(summary.minutes_pct)}, {int(summary.goals)}, {int(summary.assists)}, "
+                f"{_sql_float(summary.goals_per_90)}, {_sql_float(summary.assists_per_90)}, {_sql_float(summary.cards_per_90)}, "
+                f"{_sql_float(summary.consistency_score)}, "
+                f"{_sql_str(summary.data_confidence)}, {_sql_str(summary.data_source)}, {_sql_str(summary.source_note)} "
+                "FROM players p "
+                "JOIN player_stints ps ON ps.player_id = p.id "
+                "JOIN clubs c ON c.id = ps.club_id AND c.external_id = 'club-sta' "
+                f"WHERE p.external_id = {_sql_str(enr.target_external_id)} "
+                "AND NOT EXISTS ("
+                "SELECT 1 FROM player_season_summaries pss "
+                "WHERE pss.player_id = p.id AND pss.club_id = ps.club_id AND pss.season_id = ps.season_id"
+                ");"
+            )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

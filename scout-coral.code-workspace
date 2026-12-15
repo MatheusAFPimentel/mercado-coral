@@ -1,0 +1,29 @@
+{
+  "folders": [
+    {
+      "name": "ScoutCoral (Raiz · Docs & Agentes)",
+      "path": "."
+    },
+    {
+      "name": "Backend (Java / Spring Boot)",
+      "path": "backend-java"
+    },
+    {
+      "name": "Frontend (React / TypeScript)",
+      "path": "frontend"
+    },
+    {
+      "name": "ETL & Dados (Python)",
+      "path": "etl-python"
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.git": true,
+      "**/node_modules": true,
+      "**/target": true,
+      "**/.venv": true,
+      "**/__pycache__": true
+    }
+  }
+}

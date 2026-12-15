@@ -248,6 +248,9 @@ export function AppShell({
               Entrar / Criar conta
             </button>
           )}
+          <p className="mt-2.5 text-center text-[11px] text-slate-500">
+            Base: API-Football · Série B 2026
+          </p>
         </div>
       </aside>
 

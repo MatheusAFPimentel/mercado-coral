@@ -4,13 +4,13 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 
 | Agente | Papel | Skills Principais | Modelo Atribuído |
 | :--- | :--- | :--- | :--- |
-| **Plinio** | QA Senior & UI/UX Craft | `qa-fullstack-audit`, `ui-visual-craft` | `Gemini 4 Hydrogen Medium` |
+| **Plinio** | QA Senior (Testes Funcionais, Dados & Validação — não implementa CSS) | `qa-fullstack-audit` | `Gemini 4 Hydrogen Medium` |
 | **Loraynne** | Product Manager (Futebol BR — Séries A/B/C) | `football-product-discovery` | `Gemini 4 Carbon` |
 | **Aldo** | Senior Backend & Data Engineer (Java, Python, PostgreSQL) | `senior-dev-delivery` | `Claude Sonnet 5.5` |
-| **Frederico** | Senior Frontend Engineer (React, TypeScript, UX & Acessibilidade) | `frontend-engineering`, `ui-visual-craft` | `Claude Sonnet 5.5` |
-| **Ênio** | Tech Lead, Arquiteto, Governança & Spec-Driven Development (SDD) | `tech-lead-governance` | `Gemini 4 Neon` |
-| **Rildo** | Security Engineer & Application Security (AppSec) | `appsec-governance` | `Claude Sonnet 5.5` |
-| **Douglas** | Token & Cost Controller (FinOps Multiagente) | `token-cost-controller` | `Gemini 4 Flash` |
+| **Frederico** | Senior Frontend Engineer (Único dono de UI/UX, React, TS & Acessibilidade) | `frontend-engineering`, `ui-visual-craft` | `Claude Sonnet 5.5` |
+| **Ênio** | Tech Lead, Arquiteto, SDD & Revisão de Código/Testes | `tech-lead-governance` | `Gemini 4 Neon` |
+| **Rildo** | Security Engineer & AppSec (Foco exclusivo: OWASP, Auth, Segredos, IDOR) | `appsec-governance` | `Claude Sonnet 5.5` |
+| **Douglas** | Token & Cost Controller (Regras automáticas + relatório sob demanda no fim de sprint) | `token-cost-controller` | `Gemini 4 Flash` |
 
 ## Prática Obrigatória do Projeto — Comunicação Simples e Direta
 - Todos os agentes (especialmente **Loraynne** e relatórios ao usuário) devem explicar decisões, regras e métricas em **linguagem simples, direta e fácil de acompanhar**.
@@ -29,10 +29,11 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 - **Foco do Produto (Building in Public):** Análise 100% focada no **Santa Cruz FC (Temporada 2027)** (`GET /api/v1/clubs/focus`), leitura pública aberta e login público simples (Spring Security + BCrypt + JWT HS256) para cada usuário gerenciar sua própria Shortlist isolada por `user_id`.
 - **Proveniência & Zero Dados Inventados:** Migrações `V1`→`V5` (H2 local + PostgreSQL 16):
   - `V4`: **18 atletas reais** do elenco 2027 do Santa Cruz FC (`Matheus Albino` como `OFFICIAL`; demais 17 como `NEWS_RUMOR`, salários/contratos `NULL` = `"Não divulgado"`).
-  - `V5`: **234 atletas reais oficiais** de **20 clubes da Série B 2026** ingeridos via **API-Football v3** (`data_confidence = OFFICIAL`, `total_minutes > 0`, salários/contratos/pé dominante `NULL` sem invenção). *(Nota: `league=75` Série C 2026 retornou 0 atletas na API-Football no momento da carga.)*
+  - `V5` + `V6`: **755 atletas reais oficiais** de **20 clubes da Série B 2026** (44 páginas completas da **API-Football v3**, `data_confidence = OFFICIAL`, `total_minutes > 0`) + enriquecimento real de **7 dos 18 atletas do Santa Cruz** com suas estatísticas oficiais de 2026 (Matheus Albino, Ricardo Silva, Igor Inocêncio, Sávio, Kauan Lindes, Hélio Borges, Anselmo Ramon); demais 11 sem stats inventadas.
 - **Specs SDD Aprovadas (`docs/specs/`):**
   - `SPEC-001-frontend-ux-simplification.md` (concluída — AppShell sidebar 3 passos, sub-abas no Raio-X, filtros retráteis no Radar, ShortlistPage).
   - `SPEC-002-santa-cruz-real-data-provenance-public-auth.md` (concluída — proveniência, foco Santa Cruz, login público JWT, ETL real API-Football).
+  - `SPEC-003-full-2026-data-and-source-clarity.md` (concluída — Série B 2026 completa 44 págs, stats reais 2026 no Santa Cruz, `DataSourceLegend` e coluna "Origem do Dado").
 - **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V5` (`http://localhost:8080`) e frontend Vite (`http://localhost:5173`). `.env` local (gitignored) contém `API_FOOTBALL_KEY` no plano pago.
 
 ## Atribuição de Modelos & Execução em Runtime

@@ -26,6 +26,7 @@ import {
   Card,
   ContractExpiryBadge,
   DataConfidenceBadge,
+  DataSourceLegend,
   FootBadge,
   MinutesBar,
   PriorityBadge,
@@ -347,7 +348,9 @@ export function SquadAnalysisPage({
           id="squad-panel-players"
           role="tabpanel"
           aria-labelledby="squad-tab-players"
+          className="space-y-3"
         >
+          <DataSourceLegend />
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
               <div>
@@ -410,7 +413,7 @@ export function SquadAnalysisPage({
                     <tr>
                       <th className="px-4 py-3">Atleta</th>
                       <th className="px-4 py-3">Pos</th>
-                      <th className="px-4 py-3">Fonte</th>
+                      <th className="px-4 py-3">Origem do Dado</th>
                       <th className="px-4 py-3">Pé</th>
                       <th className="px-4 py-3 text-right">Idade</th>
                       <th className="px-4 py-3">Minutagem</th>
@@ -446,11 +449,31 @@ export function SquadAnalysisPage({
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <DataConfidenceBadge
-                            confidence={player.dataConfidence}
-                            source={player.dataSource}
-                            note={player.sourceNote}
-                          />
+                          <div className="flex flex-col items-start gap-1">
+                            <DataConfidenceBadge
+                              confidence={player.dataConfidence}
+                              source={player.dataSource}
+                              note={player.sourceNote}
+                              labelOverride={
+                                player.dataConfidence === "OFFICIAL"
+                                  ? "Anunciado"
+                                  : player.dataConfidence === "NEWS_RUMOR"
+                                    ? "Imprensa"
+                                    : undefined
+                              }
+                            />
+                            <span
+                              className={`text-[11px] whitespace-nowrap ${
+                                player.hasOfficialStats
+                                  ? "font-medium text-emerald-700"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              {player.hasOfficialStats
+                                ? "Stats 2026: API-Football"
+                                : "Sem stats 2026"}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           {player.preferredFoot ? (
