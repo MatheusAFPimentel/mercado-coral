@@ -6,8 +6,9 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 | :--- | :--- | :--- | :--- |
 | **Plinio** | QA Senior & UI/UX Craft | `qa-fullstack-audit`, `ui-visual-craft` | `Gemini 4 Hydrogen Medium` |
 | **Loraynne** | Product Manager (Futebol BR — Séries A/B/C) | `football-product-discovery` | `Gemini 4 Carbon` |
-| **Aldo** | Senior Software Engineer (Java, Python, SQL, React) | `senior-dev-delivery` | `Claude Sonnet 5.5` |
-| **Ênio** | Tech Lead, Arquiteto de Software & Governança Técnica | `tech-lead-governance` | `Gemini 4 Neon` |
+| **Aldo** | Senior Backend & Data Engineer (Java, Python, PostgreSQL) | `senior-dev-delivery` | `Claude Sonnet 5.5` |
+| **Frederico** | Senior Frontend Engineer (React, TypeScript, UX & Acessibilidade) | `frontend-engineering`, `ui-visual-craft` | `Claude Sonnet 5.5` |
+| **Ênio** | Tech Lead, Arquiteto, Governança & Spec-Driven Development (SDD) | `tech-lead-governance` | `Gemini 4 Neon` |
 | **Rildo** | Security Engineer & Application Security (AppSec) | `appsec-governance` | `Claude Sonnet 5.5` |
 | **Douglas** | Token & Cost Controller (FinOps Multiagente) | `token-cost-controller` | `Gemini 4 Flash` |
 
@@ -23,9 +24,9 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 - `AGENTS.md` e os arquivos `.agents/skills/*/SKILL.md` funcionam como **contratos declarativos de documentação e governança** da equipe, e **não** como um motor automático de troca de modelos em tempo de execução.
 - O modelo de LLM efetivamente utilizado durante a execução é selecionado na **configuração de runtime da IDE, do orquestrador ou na invocação de subagentes**, adotando os modelos listados na tabela acima e em cada skill como a especificação oficial de equipe deste projeto.
 
-## Fluxo Padrão de Evolução e Governança
-1. **Descoberta, QA & Produto (Plinio & Loraynne):** Plinio audita código, API, interface e integridade/realismo dos dados de futebol (`P0`, `P1`, `P2`); Loraynne valida a experiência na aplicação, prioriza o backlog (`Agora / Próximo / Futuro`) e define objetivos e critérios de aceite claros.
-2. **Análise, Arquitetura, Segurança Preventiva & Planejamento (Ênio & Rildo):** Ênio analisa requisitos e arquitetura existente, define a estratégia técnica, divide o trabalho em tarefas, estabelece dependências, critérios de aceitação e restrições; Rildo conduz modelagem de ameaças (STRIDE), identifica ativos/dados sensíveis e superfície de ataque, e define requisitos verificáveis de segurança (*Security by Design*).
-3. **Implementação (Aldo):** Executa as tarefas delegadas seguindo `senior-dev-delivery`, com testes automatizados (`pytest`, `mvn test`, `npm run build`) e commits semânticos atômicos.
-4. **Auditoria de Segurança & Revisão Técnica (Rildo & Ênio):** Rildo realiza auditoria independente de AppSec, código, APIs, infraestrutura e regras de negócio (bloqueando achados `CRÍTICO` e `ALTO` conforme política de bloqueio); Ênio conduz revisão técnica crítica de código, arquitetura, requisitos e qualidade dos testes.
-5. **Validação QA & Homologação Final (Plinio, Loraynne & Ênio):** Plinio valida os critérios de aceite na aplicação e nos dados; Loraynne confirma o atendimento às necessidades de negócio; Ênio consolida a homologação técnica final (`APROVADO` / `APROVADO COM RESSALVAS` / `REPROVADO`) em conjunto com o parecer de segurança do Rildo.
+## Fluxo Padrão de Evolução e Governança (Spec-Driven Development — SDD)
+1. **Descoberta, QA & Produto (Plinio & Loraynne):** Plinio audita qualidade/dados (`P0`, `P1`, `P2`); Loraynne prioriza o backlog em linguagem simples e define objetivos claros.
+2. **Especificação Única & Segurança Preventiva (Ênio & Rildo):** **Nenhuma implementação relevante começa sem SPEC aprovada em `docs/specs/`.** Ênio consolida requisitos funcionais, técnicos, de segurança (Rildo) e critérios de aceite (Plinio) em uma SPEC formal e a aprova antes da codificação.
+3. **Implementação Especializada (Aldo & Frederico):** **Aldo** implementa Backend/Dados (`backend-java/`, `etl-python/`, SQL); **Frederico** implementa Frontend (`frontend/`) estritamente conforme a SPEC aprovada.
+4. **Auditoria de Segurança & Revisão Técnica (Rildo & Ênio):** Rildo audita AppSec (bloqueando `CRÍTICO`/`ALTO`); Ênio revisa aderência à SPEC, arquitetura e testes.
+5. **Validação QA & Homologação Final (Plinio, Loraynne & Ênio):** Plinio valida na aplicação; Loraynne confirma valor de negócio; Ênio emite o parecer final (com eficiência monitorada por **Douglas**).
