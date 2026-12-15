@@ -14,6 +14,28 @@ export const POSITION_LABELS: Record<Position, string> = {
   ATA: "Atacante",
 };
 
+export const FOOT_LABELS: Record<Foot, string> = {
+  RIGHT: "Destro",
+  LEFT: "Canhoto",
+  BOTH: "Ambidestro",
+};
+
+export const SHORTLIST_STATUS_LABELS: Record<ShortlistStatus, string> = {
+  SUGGESTED: "Sugerido",
+  WATCHING: "Observando",
+  CONTACTED: "Contatado",
+  DISCARDED: "Descartado",
+};
+
+export interface ClubNeedPayload {
+  position: Position;
+  priority: Priority;
+  minMinutesPct: number;
+  maxAge: number;
+  maxSalaryTier: number;
+  notes?: string;
+}
+
 export interface ClubSummary {
   id: number;
   externalId: string;
@@ -134,6 +156,7 @@ export interface PlayerComparisonResponse {
   targetClub: ClubSummary;
   candidate: RecommendedPlayer;
   incumbentPlayersInPosition: SquadPlayer[];
+  existingAnalystNotes: string | null;
 }
 
 export interface ShortlistItem {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { scoutApi } from "../api/client";
 import type {
@@ -10,6 +10,7 @@ import {
   AvailabilityBadge,
   Card,
   FitScoreBadge,
+  FootBadge,
   MinutesBar,
   SalaryTierPips,
 } from "../components/UiPrimitives";
@@ -18,33 +19,47 @@ interface Props {
   clubId: number;
   playerId: number;
   configuredNeeds: ClubNeed[];
+  backLabel: string;
   onBack: () => void;
   onShortlistChanged: () => void;
+  onNotify: (message: string) => void;
 }
 
 export function PlayerComparePage({
   clubId,
   playerId,
   configuredNeeds,
+  backLabel,
   onBack,
   onShortlistChanged,
+  onNotify,
 }: Props) {
   const [comparison, setComparison] = useState<PlayerComparisonResponse | null>(null);
   const [status, setStatus] = useState<ShortlistStatus>("WATCHING");
   const [notes, setNotes] = useState<string>("");
   const [savedFeedback, setSavedFeedback] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState<boolean>(false);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
+    setError(null);
     scoutApi
       .comparePlayer(playerId, clubId)
       .then((res) => {
         if (!active) return;
         setComparison(res);
-        if (res.candidate.shortlistStatus) {
-          setStatus(res.candidate.shortlistStatus);
-        }
+        setStatus(res.candidate.shortlistStatus ?? "WATCHING");
+        setNotes(res.existingAnalystNotes ?? "");
       })
       .catch((err: Error) => {
         if (active) setError(err.message);
@@ -56,25 +71,44 @@ export function PlayerComparePage({
 
   async function handleSave() {
     if (!comparison) return;
-    const need =
-      configuredNeeds.find((n) => n.position === comparison.candidate.primaryPosition) ??
-      configuredNeeds[0];
-    if (!need) {
-      setError("Nenhuma carência configurada para vincular o jogador.");
-      return;
-    }
+    setSaving(true);
+    setError(null);
     try {
+      let need =
+        configuredNeeds.find((n) => n.position === comparison.candidate.primaryPosition) ??
+        configuredNeeds[0];
+
+      if (!need) {
+        need = await scoutApi.createClubNeed(clubId, {
+          position: comparison.candidate.primaryPosition,
+          priority: "MEDIUM",
+          minMinutesPct: 40,
+          maxAge: 30,
+          maxSalaryTier: Math.max(1, Math.min(5, comparison.targetClub.budgetTier)),
+          notes: `Carência criada automaticamente ao avaliar ${comparison.candidate.name}.`,
+        });
+      }
+
       await scoutApi.upsertShortlist({
         clubNeedId: need.id,
         playerId: comparison.candidate.playerId,
         status,
-        analystNotes: notes || comparison.candidate.breakdown.explanation,
+        analystNotes: notes.trim() || comparison.candidate.breakdown.explanation,
       });
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
       setSavedFeedback(true);
       onShortlistChanged();
-      setTimeout(() => setSavedFeedback(false), 2500);
+      onNotify(`Parecer de ${comparison.candidate.name} salvo na shortlist.`);
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setSavedFeedback(false);
+        feedbackTimerRef.current = null;
+      }, 2500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao salvar decisão");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -86,7 +120,7 @@ export function PlayerComparePage({
           onClick={onBack}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" /> Voltar para o Radar
+          <ArrowLeft className="h-4 w-4" /> {backLabel}
         </button>
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
@@ -108,11 +142,11 @@ export function PlayerComparePage({
         onClick={onBack}
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
       >
-        <ArrowLeft className="h-4 w-4" /> Voltar para o Radar de Contratações
+        <ArrowLeft className="h-4 w-4" /> {backLabel}
       </button>
 
       {/* Candidate Header + Score Breakdown */}
-      <Card className="p-6">
+      <Card className="p-5 sm:p-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
             <FitScoreBadge score={candidate.fitScore} />
@@ -122,18 +156,24 @@ export function PlayerComparePage({
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
                   {candidate.primaryPosition}
                 </span>
+                {candidate.secondaryPosition && (
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                    +{candidate.secondaryPosition}
+                  </span>
+                )}
+                <FootBadge foot={candidate.preferredFoot} />
                 <AvailabilityBadge status={candidate.availabilityStatus} />
               </div>
               <p className="mt-1 text-sm text-slate-600">
-                {candidate.currentClubName} ({candidate.competitionName}) · {candidate.age} anos ·{" "}
-                {candidate.heightCm ? `${candidate.heightCm} cm` : ""}
+                {candidate.currentClubName} ({candidate.competitionName}) · {candidate.age} anos
+                {candidate.heightCm ? ` · ${candidate.heightCm} cm` : ""}
               </p>
               <p className="mt-2 text-xs text-slate-500">{candidate.breakdown.explanation}</p>
             </div>
           </div>
 
-          {/* 5-Axis Fit Breakdown */}
-          <div className="grid grid-cols-5 gap-3 rounded-2xl bg-slate-50 p-4 text-center tabular-nums">
+          {/* 5-Axis Fit Breakdown (responsive grid prevents mobile label collision) */}
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 text-center tabular-nums sm:grid-cols-5">
             <div>
               <div className="text-[11px] text-slate-500">Minutagem</div>
               <div className="text-sm font-bold text-slate-900">
@@ -162,7 +202,7 @@ export function PlayerComparePage({
                 <span className="text-[10px] font-normal text-slate-400">/15</span>
               </div>
             </div>
-            <div>
+            <div className="col-span-2 sm:col-span-1">
               <div className="text-[11px] text-slate-500">Orçamento</div>
               <div className="text-sm font-bold text-slate-900">
                 {candidate.breakdown.budgetFitScore.toFixed(1)}
@@ -177,7 +217,8 @@ export function PlayerComparePage({
       <Card className="overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-4">
           <h3 className="text-base font-semibold text-slate-900">
-            Comparativo Direto — {candidate.name} vs. Elenco do {targetClub.name} ({candidate.primaryPosition})
+            Comparativo Direto — {candidate.name} vs. Elenco do {targetClub.name} (
+            {candidate.primaryPosition})
           </h3>
           <p className="text-xs text-slate-500">
             Números normalizados por 90 minutos na temporada 2027.
@@ -189,8 +230,9 @@ export function PlayerComparePage({
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-3 py-3">Atleta</th>
+                <th className="px-3 py-3">Posição</th>
                 <th className="px-3 py-3">Clube</th>
-                <th className="px-3 py-3">Idade</th>
+                <th className="px-3 py-3 text-right">Idade</th>
                 <th className="px-3 py-3">Minutagem</th>
                 <th className="px-3 py-3 text-right whitespace-nowrap">Gols/90</th>
                 <th className="px-3 py-3 text-right whitespace-nowrap">Assist/90</th>
@@ -207,15 +249,26 @@ export function PlayerComparePage({
                     ALVO
                   </span>
                 </td>
+                <td className="px-3 py-3">
+                  <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                    {candidate.primaryPosition}
+                  </span>
+                </td>
                 <td className="px-3 py-3 text-slate-700">{candidate.currentClubShortName}</td>
-                <td className="px-3 py-3 tabular-nums">{candidate.age}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{candidate.age}</td>
                 <td className="px-3 py-3">
                   <MinutesBar pct={candidate.minutesPct} />
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">{candidate.goalsPer90.toFixed(2)}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{candidate.assistsPer90.toFixed(2)}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{candidate.cardsPer90.toFixed(2)}</td>
-                <td className="px-3 py-3 text-right tabular-nums font-bold text-slate-900">
+                <td className="px-3 py-3 text-right tabular-nums">
+                  {candidate.goalsPer90.toFixed(2)}
+                </td>
+                <td className="px-3 py-3 text-right tabular-nums">
+                  {candidate.assistsPer90.toFixed(2)}
+                </td>
+                <td className="px-3 py-3 text-right tabular-nums">
+                  {candidate.cardsPer90.toFixed(2)}
+                </td>
+                <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
                   {candidate.consistencyScore.toFixed(1)}
                 </td>
                 <td className="px-3 py-3">
@@ -223,30 +276,60 @@ export function PlayerComparePage({
                 </td>
               </tr>
 
-              {incumbentPlayersInPosition.map((inc) => (
-                <tr key={inc.playerId}>
-                  <td className="px-3 py-3 font-medium text-slate-900">
-                    {inc.name}{" "}
-                    <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                      ELENCO
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-slate-600">{targetClub.shortName}</td>
-                  <td className="px-3 py-3 tabular-nums">{inc.age}</td>
-                  <td className="px-3 py-3">
-                    <MinutesBar pct={inc.minutesPct} />
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">{inc.goalsPer90.toFixed(2)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{inc.assistsPer90.toFixed(2)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{inc.cardsPer90.toFixed(2)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums font-semibold text-slate-700">
-                    {inc.consistencyScore.toFixed(1)}
-                  </td>
-                  <td className="px-3 py-3">
-                    <SalaryTierPips tier={inc.salaryTierEstimate} />
+              {incumbentPlayersInPosition.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-4 py-6 text-center text-xs text-slate-500">
+                    Nenhum atleta da posição {candidate.primaryPosition} encontrado no elenco atual
+                    de {targetClub.name}.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                incumbentPlayersInPosition.map((inc) => {
+                  const isSecondary =
+                    inc.primaryPosition !== candidate.primaryPosition &&
+                    inc.secondaryPosition === candidate.primaryPosition;
+                  return (
+                    <tr key={inc.playerId}>
+                      <td className="px-3 py-3 font-medium text-slate-900">
+                        {inc.name}{" "}
+                        <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                          ELENCO
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                          {inc.primaryPosition}
+                        </span>
+                        {isSecondary && (
+                          <span className="ml-1 text-[10px] text-amber-700">
+                            (atua {inc.secondaryPosition})
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-slate-600">{targetClub.shortName}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{inc.age}</td>
+                      <td className="px-3 py-3">
+                        <MinutesBar pct={inc.minutesPct} />
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {inc.goalsPer90.toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {inc.assistsPer90.toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {inc.cardsPer90.toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">
+                        {inc.consistencyScore.toFixed(1)}
+                      </td>
+                      <td className="px-3 py-3">
+                        <SalaryTierPips tier={inc.salaryTierEstimate} />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -254,7 +337,9 @@ export function PlayerComparePage({
 
       {/* Shortlist Action Panel */}
       <Card className="p-5">
-        <h3 className="text-base font-semibold text-slate-900">Decisão do Departamento de Futebol</h3>
+        <h3 className="text-base font-semibold text-slate-900">
+          Decisão do Departamento de Futebol
+        </h3>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <label className="block text-xs font-medium text-slate-600">
             Status na Shortlist
@@ -272,9 +357,10 @@ export function PlayerComparePage({
 
           <label className="block text-xs font-medium text-slate-600 md:col-span-2">
             Parecer / Notas do Analista
-            <div className="mt-1.5 flex gap-2">
+            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
+                maxLength={500}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ex.: Boa regularidade na Série B; contrato acaba em junho."
@@ -282,10 +368,11 @@ export function PlayerComparePage({
               />
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleSave}
-                className="shrink-0 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 cursor-pointer"
+                className="shrink-0 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer"
               >
-                Salvar Parecer
+                {saving ? "Salvando..." : "Salvar Parecer"}
               </button>
             </div>
           </label>

@@ -44,6 +44,7 @@ public class ScoutingRecommendationService {
             Integer maxAge,
             Double minMinutesPct,
             AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
             int limit
     ) {
         Club targetClub = clubRepository.findById(targetClubId)
@@ -72,6 +73,7 @@ public class ScoutingRecommendationService {
 
         List<PlayerStint> positionMatches = marketStints.stream()
                 .filter(stint -> matchesPosition(stint.getPlayer(), position))
+                .filter(stint -> matchesPreferredFoot(stint.getPlayer(), preferredFoot))
                 .filter(stint -> availabilityFilter == null || stint.getAvailabilityStatus() == availabilityFilter)
                 .toList();
 
@@ -87,6 +89,7 @@ public class ScoutingRecommendationService {
                         shortlistByPlayer.get(stint.getPlayer().getId()),
                         today
                 ))
+                .filter(dto -> dto.age() <= effectiveMaxAge)
                 .filter(dto -> dto.minutesPct() >= effectiveMinMinutes)
                 .filter(dto -> dto.salaryTierEstimate() <= effectiveMaxSalary)
                 .sorted(Comparator.comparingDouble(RecommendedPlayerDto::fitScore).reversed()
@@ -174,5 +177,18 @@ public class ScoutingRecommendationService {
             return true;
         }
         return player.getPrimaryPosition() == position || player.getSecondaryPosition() == position;
+    }
+
+    private boolean matchesPreferredFoot(Player player, Foot preferredFoot) {
+        if (preferredFoot == null) {
+            return true;
+        }
+        if (player.getPreferredFoot() == null) {
+            return false;
+        }
+        if (preferredFoot == Foot.BOTH) {
+            return player.getPreferredFoot() == Foot.BOTH;
+        }
+        return player.getPreferredFoot() == preferredFoot || player.getPreferredFoot() == Foot.BOTH;
     }
 }

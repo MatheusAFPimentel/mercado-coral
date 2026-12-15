@@ -95,9 +95,9 @@ def build_santa_cruz_2027_dataset() -> DemoDataset:
         # --- SANTA CRUZ (Target Squad: Série B + Pernambucano 2027) ---
         ("p-sta-1", "Thiago Coelho", "1995-05-26", "GOL", None, "RIGHT", 188, "club-sta", "sea-sb-2027", 40, "2027-11-30", "ACTIVE", 2, 20, 20, 1800, 1980, 0, 0, 1),
         ("p-sta-2", "Matheus Albino", "1995-02-04", "GOL", None, "RIGHT", 190, "club-sta", "sea-pe-2027", 1, "2027-11-30", "ACTIVE", 2, 8, 8, 720, 990, 0, 0, 0),
-        ("p-sta-3", "William Alves", "1991-12-07", "ZAG", None, "RIGHT", 186, "club-sta", "sea-sb-2027", 4, "2027-11-30", "EXPIRING", 2, 18, 17, 1510, 1980, 1, 0, 5),
+        ("p-sta-3", "William Alves", "1991-12-07", "ZAG", None, "RIGHT", 186, "club-sta", "sea-sb-2027", 4, "2027-07-31", "EXPIRING", 2, 18, 17, 1510, 1980, 1, 0, 5),
         ("p-sta-4", "Ricardo Graça", "1997-02-16", "ZAG", "LAT", "LEFT", 184, "club-sta", "sea-sb-2027", 3, "2027-12-31", "ACTIVE", 2, 16, 15, 1340, 1980, 0, 1, 4),
-        ("p-sta-5", "Ricardo Silva", "1992-08-13", "ZAG", None, "RIGHT", 187, "club-sta", "sea-sb-2027", 14, "2027-09-30", "EXPIRING", 2, 11, 9, 820, 1980, 0, 0, 3),
+        ("p-sta-5", "Ricardo Silva", "1992-08-13", "ZAG", None, "RIGHT", 187, "club-sta", "sea-sb-2027", 14, "2027-06-30", "EXPIRING", 2, 11, 9, 820, 1980, 0, 0, 3),
         ("p-sta-6", "Thiago Ennes", "1996-03-05", "LAT", None, "RIGHT", 175, "club-sta", "sea-sb-2027", 2, "2027-11-30", "ACTIVE", 2, 19, 18, 1580, 1980, 1, 4, 4),
         ("p-sta-7", "Guilherme Sityá", "1990-04-01", "LAT", None, "LEFT", 178, "club-sta", "sea-sb-2027", 6, "2027-07-30", "EXPIRING", 2, 7, 4, 410, 1980, 0, 0, 2),
         ("p-sta-8", "Barthel", "1994-11-12", "VOL", "MEI", "RIGHT", 180, "club-sta", "sea-sb-2027", 5, "2027-11-30", "ACTIVE", 2, 15, 13, 1150, 1980, 1, 1, 6),
@@ -105,39 +105,41 @@ def build_santa_cruz_2027_dataset() -> DemoDataset:
         ("p-sta-10", "Robinho", "1997-07-21", "MEI", "PON", "LEFT", 174, "club-sta", "sea-sb-2027", 10, "2028-06-30", "ACTIVE", 2, 19, 18, 1530, 1980, 4, 5, 3),
         ("p-sta-11", "Kauan Lindes", "2003-09-09", "MEI", "VOL", "RIGHT", 176, "club-sta", "sea-sb-2027", 8, "2028-12-31", "ACTIVE", 2, 17, 14, 1210, 1980, 2, 3, 2),
         ("p-sta-12", "Vini Hora", "2000-02-14", "PON", "ATA", "RIGHT", 177, "club-sta", "sea-sb-2027", 33, "2027-11-30", "ACTIVE", 2, 18, 15, 1290, 1980, 3, 2, 3),
-        ("p-sta-13", "Hélio Borges", "2000-05-15", "PON", None, "LEFT", 173, "club-sta", "sea-sb-2027", 11, "2027-08-31", "EXPIRING", 2, 12, 5, 520, 1980, 1, 1, 1),
-        ("p-sta-14", "Anselmo Ramon", "1988-06-23", "ATA", None, "RIGHT", 185, "club-sta", "sea-sb-2027", 9, "2027-11-30", "EXPIRING", 3, 18, 16, 1360, 1980, 7, 2, 3),
-        ("p-sta-15", "Renato", "1999-03-11", "ATA", "PON", "RIGHT", 181, "club-sta", "sea-sb-2027", 19, "2027-10-31", "EXPIRING", 2, 9, 3, 340, 1980, 1, 0, 1),
+        ("p-sta-13", "Hélio Borges", "2000-05-15", "PON", None, "LEFT", 173, "club-sta", "sea-sb-2027", 11, "2027-07-15", "EXPIRING", 2, 12, 5, 520, 1980, 1, 1, 1),
+        ("p-sta-14", "Anselmo Ramon", "1988-06-23", "ATA", None, "RIGHT", 185, "club-sta", "sea-sb-2027", 9, "2027-07-31", "EXPIRING", 3, 18, 16, 1360, 1980, 7, 2, 3),
+        ("p-sta-15", "Renato", "1999-03-11", "ATA", "PON", "RIGHT", 181, "club-sta", "sea-sb-2027", 19, "2027-06-30", "EXPIRING", 2, 9, 3, 340, 1980, 1, 0, 1),
 
         # --- MARKET CANDIDATES (Pernambucano + Série B 2027) ---
+        # Note: for FREE_AGENT players, club_ext represents their last club in the season;
+        # shirt_number and contract_until are deterministically None.
         # LAT candidates
         ("p-mkt-1", "Igor Cariús Jr.", "2000-08-19", "LAT", "PON", "LEFT", 177, "club-ret", "sea-pe-2027", 6, "2027-06-30", "EXPIRING", 2, 11, 11, 955, 990, 1, 4, 2),
         ("p-mkt-2", "Matheus Ludke", "2001-04-29", "LAT", None, "RIGHT", 179, "club-ope", "sea-sb-2027", 2, "2027-07-31", "EXPIRING", 2, 19, 18, 1620, 1980, 1, 5, 3),
-        ("p-mkt-3", "Felipinho Silva", "2002-01-14", "LAT", "ZAG", "LEFT", 180, "club-bot", "sea-sb-2027", 16, None, "FREE_AGENT", 2, 17, 15, 1380, 1980, 0, 3, 3),
+        ("p-mkt-3", "Felipinho Silva", "2002-01-14", "LAT", "ZAG", "LEFT", 180, "club-bot", "sea-sb-2027", None, None, "FREE_AGENT", 2, 17, 15, 1380, 1980, 0, 3, 3),
         ("p-mkt-4", "Danilo Barcelos", "1991-08-17", "LAT", None, "LEFT", 184, "club-cea", "sea-sb-2027", 14, "2027-12-31", "ACTIVE", 4, 6, 3, 310, 1980, 0, 1, 2),
 
         # VOL candidates
         ("p-mkt-5", "Caio Vinícius", "1999-01-11", "VOL", "ZAG", "RIGHT", 184, "club-rem", "sea-sb-2027", 5, "2027-06-30", "EXPIRING", 2, 20, 19, 1710, 1980, 2, 2, 5),
-        ("p-mkt-6", "Pedro Bicalho", "2001-04-23", "VOL", "MEI", "RIGHT", 178, "club-fer", "sea-sb-2027", 8, None, "FREE_AGENT", 2, 18, 17, 1520, 1980, 2, 3, 4),
+        ("p-mkt-6", "Pedro Bicalho", "2001-04-23", "VOL", "MEI", "RIGHT", 178, "club-fer", "sea-sb-2027", None, None, "FREE_AGENT", 2, 18, 17, 1520, 1980, 2, 3, 4),
         ("p-mkt-7", "Alisson Farias", "2003-03-08", "VOL", None, "RIGHT", 181, "club-cen", "sea-pe-2027", 5, "2027-05-30", "EXPIRING", 1, 10, 10, 880, 990, 1, 1, 2),
         ("p-mkt-8", "Ralf Teles", "1986-06-09", "VOL", None, "RIGHT", 181, "club-pay", "sea-sb-2027", 15, "2027-12-31", "ACTIVE", 3, 5, 2, 240, 1980, 0, 0, 2),
 
         # PON candidates
         ("p-mkt-9", "Wellynton Matheus", "2002-07-04", "PON", "ATA", "LEFT", 174, "club-ath", "sea-sb-2027", 7, "2027-06-30", "EXPIRING", 2, 20, 18, 1590, 1980, 6, 4, 2),
-        ("p-mkt-10", "Thalyson Henrique", "2001-10-12", "PON", "MEI", "RIGHT", 175, "club-pet", "sea-pe-2027", 11, None, "FREE_AGENT", 1, 11, 10, 890, 990, 4, 3, 1),
+        ("p-mkt-10", "Thalyson Henrique", "2001-10-12", "PON", "MEI", "RIGHT", 175, "club-pet", "sea-pe-2027", None, None, "FREE_AGENT", 1, 11, 10, 890, 990, 4, 3, 1),
         ("p-mkt-11", "Cléber Santana Jr.", "2003-05-19", "PON", None, "LEFT", 172, "club-nau", "sea-pe-2027", 27, "2027-12-31", "LOAN", 2, 9, 8, 710, 990, 3, 2, 1),
         ("p-mkt-12", "Biel Fonseca", "2001-03-22", "PON", "MEI", "RIGHT", 174, "club-goi", "sea-sb-2027", 17, "2028-12-31", "ACTIVE", 4, 21, 20, 1790, 1980, 7, 6, 3),
 
         # ATA candidates
         ("p-mkt-13", "Daniel Amorim", "1999-09-15", "ATA", None, "RIGHT", 187, "club-fer", "sea-sb-2027", 9, "2027-06-30", "EXPIRING", 2, 20, 19, 1680, 1980, 9, 2, 3),
-        ("p-mkt-14", "Kauã Elias Rocha", "2003-02-28", "ATA", "PON", "LEFT", 182, "club-ath", "sea-sb-2027", 19, None, "FREE_AGENT", 2, 18, 16, 1430, 1980, 7, 3, 2),
+        ("p-mkt-14", "Kauã Elias Rocha", "2003-02-28", "ATA", "PON", "LEFT", 182, "club-ath", "sea-sb-2027", None, None, "FREE_AGENT", 2, 18, 16, 1430, 1980, 7, 3, 2),
         ("p-mkt-15", "Léo Gamalho Neto", "2000-11-03", "ATA", None, "RIGHT", 186, "club-ret", "sea-pe-2027", 9, "2027-05-15", "EXPIRING", 2, 11, 10, 870, 990, 6, 1, 2),
         ("p-mkt-16", "Jônatas Obina", "1997-04-07", "ATA", None, "RIGHT", 184, "club-crb", "sea-sb-2027", 99, "2027-12-31", "LOAN", 3, 8, 2, 260, 1980, 2, 0, 1),
         ("p-mkt-17", "Erick Pulga", "2000-10-02", "ATA", "PON", "RIGHT", 173, "club-cea", "sea-sb-2027", 11, "2028-12-31", "ACTIVE", 4, 21, 21, 1850, 1980, 11, 4, 2),
 
         # ZAG & MEI & GOL market depth
         ("p-mkt-18", "Lucas Cunha", "2001-01-23", "ZAG", None, "LEFT", 186, "club-ope", "sea-sb-2027", 3, "2027-06-30", "EXPIRING", 2, 19, 19, 1700, 1980, 1, 1, 4),
-        ("p-mkt-19", "Wallyson Baiano", "2002-06-14", "ZAG", "VOL", "RIGHT", 185, "club-rem", "sea-sb-2027", 4, None, "FREE_AGENT", 2, 16, 14, 1290, 1980, 1, 0, 3),
+        ("p-mkt-19", "Wallyson Baiano", "2002-06-14", "ZAG", "VOL", "RIGHT", 185, "club-rem", "sea-sb-2027", None, None, "FREE_AGENT", 2, 16, 14, 1290, 1980, 1, 0, 3),
         ("p-mkt-20", "Giovanni Augusto Jr.", "2001-08-30", "MEI", None, "LEFT", 178, "club-cha", "sea-sb-2027", 10, "2027-07-15", "EXPIRING", 2, 18, 16, 1410, 1980, 3, 6, 2),
         ("p-mkt-21", "Yago Ferreira", "2002-07-26", "MEI", "PON", "RIGHT", 175, "club-bot", "sea-sb-2027", 20, "2027-12-31", "LOAN", 2, 17, 14, 1220, 1980, 3, 4, 2),
         ("p-mkt-22", "Gabriel Gasparotto", "1998-12-10", "GOL", None, "RIGHT", 191, "club-cha", "sea-sb-2027", 1, "2027-06-30", "EXPIRING", 2, 19, 19, 1710, 1980, 0, 0, 1),

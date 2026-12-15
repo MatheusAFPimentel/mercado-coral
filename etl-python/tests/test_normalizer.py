@@ -1,3 +1,6 @@
+import pytest
+
+from scout_etl.db_loader import _sql_float, _sql_str
 from scout_etl.demo_dataset import build_santa_cruz_2027_dataset
 from scout_etl.models import PlayerMatchStat
 from scout_etl.normalizer import (
@@ -54,3 +57,37 @@ def test_demo_dataset_generates_coherent_santa_cruz_mvp() -> None:
     santa_stints = [s for s in dataset.stints if s.club_external_id == "club-sta"]
     assert len(santa_stints) == 15
     assert len(dataset.club_needs) == 4
+
+
+def test_demo_dataset_contract_status_and_dates_are_coherent() -> None:
+    dataset = build_santa_cruz_2027_dataset()
+    for stint in dataset.stints:
+        if stint.availability_status == "FREE_AGENT":
+            assert stint.contract_until is None, f"FREE_AGENT {stint.player_external_id} must not have contract_until"
+            assert stint.shirt_number is None, f"FREE_AGENT {stint.player_external_id} must not have active shirt_number"
+        elif stint.availability_status == "EXPIRING":
+            assert stint.contract_until is not None
+            assert stint.contract_until <= "2027-07-31", (
+                f"EXPIRING {stint.player_external_id} has unexpected date {stint.contract_until}"
+            )
+        elif stint.availability_status == "ACTIVE":
+            assert stint.contract_until is not None
+            assert stint.contract_until >= "2027-11-30", (
+                f"ACTIVE {stint.player_external_id} has unexpected date {stint.contract_until}"
+            )
+
+
+def test_sql_str_rejects_nul_byte_and_escapes_quotes() -> None:
+    assert _sql_str("O'Connor") == "'O''Connor'"
+    assert _sql_str(None) == "NULL"
+    with pytest.raises(ValueError, match="NUL byte"):
+        _sql_str("bad\x00value")
+
+
+def test_sql_float_validates_finite_values() -> None:
+    assert _sql_float(None) == "NULL"
+    assert _sql_float(75.5) == "75.50"
+    assert _sql_float(0) == "0.00"
+    for invalid in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="Non-finite float"):
+            _sql_float(invalid)

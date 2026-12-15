@@ -112,15 +112,27 @@ public class SquadAnalysisService {
                 .count();
         double avgAge = players.stream().mapToInt(SquadPlayerDto::age).average().orElse(0.0);
         double avgMinutes = players.stream().mapToDouble(SquadPlayerDto::minutesPct).average().orElse(0.0);
+        double secondBestMinutes = players.stream()
+                .mapToDouble(SquadPlayerDto::minutesPct)
+                .boxed()
+                .sorted(Comparator.reverseOrder())
+                .skip(1)
+                .findFirst()
+                .orElse(0.0);
 
         Priority severity;
         String diagnosis;
         if (total == 0 || reliable == 0) {
             severity = Priority.HIGH;
             diagnosis = "Sem titular consolidado (>=45% min) nesta posição.";
-        } else if (reliable == 1 && (total < 2 || expiring >= 1 || avgAge >= 30.0)) {
-            severity = Priority.HIGH;
-            diagnosis = "Dependência de 1 jogador confiável; reposição curta ou contrato expirando.";
+        } else if (reliable == 1) {
+            if (total < 2 || expiring >= 1 || avgAge >= 30.0 || secondBestMinutes < 30.0) {
+                severity = Priority.HIGH;
+                diagnosis = "Dependência de 1 jogador confiável; reposição curta (<30% min) ou contrato expirando.";
+            } else {
+                severity = Priority.MEDIUM;
+                diagnosis = "Apenas 1 jogador acima de 45% de minutagem; monitorar reposição imediata.";
+            }
         } else if (avgAge >= 30.5 || expiring >= 2) {
             severity = Priority.MEDIUM;
             diagnosis = "Setor envelhecido ou com contratos vencendo na temporada.";

@@ -9,12 +9,15 @@ import com.scoutcoral.service.SquadAnalysisService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
+@Validated
 @RequestMapping("/api/v1/clubs")
 @Tag(name = "Clubes & Elenco", description = "Diagnóstico de elenco, detecção de carências e gestão de perfis buscados")
 public class ClubController {
@@ -35,7 +38,7 @@ public class ClubController {
 
     @GetMapping("/{clubId}/squad-analysis")
     @Operation(summary = "Raio-X do elenco do clube com detecção automática de carências por posição")
-    public SquadAnalysisResponse analyzeSquad(@PathVariable Long clubId) {
+    public SquadAnalysisResponse analyzeSquad(@PathVariable @Positive Long clubId) {
         return squadAnalysisService.analyzeClubSquad(clubId);
     }
 
@@ -43,9 +46,29 @@ public class ClubController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registra uma nova carência de contratação para o clube")
     public ClubNeedDto createClubNeed(
-            @PathVariable Long clubId,
+            @PathVariable @Positive Long clubId,
             @Valid @RequestBody ClubNeedCreateRequest request
     ) {
         return shortlistService.createClubNeed(clubId, request);
+    }
+
+    @PutMapping("/{clubId}/needs/{needId}")
+    @Operation(summary = "Atualiza uma carência existente do clube")
+    public ClubNeedDto updateClubNeed(
+            @PathVariable @Positive Long clubId,
+            @PathVariable @Positive Long needId,
+            @Valid @RequestBody ClubNeedCreateRequest request
+    ) {
+        return shortlistService.updateClubNeed(clubId, needId, request);
+    }
+
+    @DeleteMapping("/{clubId}/needs/{needId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Remove uma carência do clube")
+    public void deleteClubNeed(
+            @PathVariable @Positive Long clubId,
+            @PathVariable @Positive Long needId
+    ) {
+        shortlistService.deleteClubNeed(clubId, needId);
     }
 }

@@ -54,11 +54,12 @@ public class PlayerComparisonService {
                 PlayerMetricsMapper.indexSummaries(summaryRepository.findAllCurrentSummaries());
 
         LocalDate today = LocalDate.now();
-        ShortlistStatus status = shortlistRepository.findByClubId(targetClubId).stream()
+        ScoutingShortlist existingShortlist = shortlistRepository.findByClubId(targetClubId).stream()
                 .filter(ss -> ss.getPlayer().getId().equals(candidatePlayerId))
-                .map(ScoutingShortlist::getStatus)
                 .findFirst()
                 .orElse(null);
+        ShortlistStatus status = existingShortlist != null ? existingShortlist.getStatus() : null;
+        String existingNotes = existingShortlist != null ? existingShortlist.getAnalystNotes() : null;
 
         PlayerSeasonSummary candidateSummary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
                 candidateStint.getPlayer().getId(),
@@ -77,6 +78,7 @@ public class PlayerComparisonService {
         );
 
         List<SquadPlayerDto> incumbents = stintRepository.findCurrentSquadByClubId(targetClubId).stream()
+                .filter(stint -> !stint.getPlayer().getId().equals(candidatePlayerId))
                 .filter(stint -> stint.getPlayer().getPrimaryPosition() == candidateDto.primaryPosition()
                         || stint.getPlayer().getSecondaryPosition() == candidateDto.primaryPosition())
                 .map(stint -> PlayerMetricsMapper.toSquadPlayerDto(
@@ -92,7 +94,8 @@ public class PlayerComparisonService {
         return new PlayerComparisonResponse(
                 PlayerMetricsMapper.toClubSummary(targetClub),
                 candidateDto,
-                incumbents
+                incumbents,
+                existingNotes
         );
     }
 }

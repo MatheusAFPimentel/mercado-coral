@@ -5,8 +5,11 @@ import com.scoutcoral.dto.ClubNeedCreateRequest;
 import com.scoutcoral.dto.ClubNeedDto;
 import com.scoutcoral.dto.ShortlistItemDto;
 import com.scoutcoral.dto.ShortlistUpsertRequest;
+import com.scoutcoral.exception.BusinessRuleException;
 import com.scoutcoral.exception.ResourceNotFoundException;
 import com.scoutcoral.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +21,8 @@ import java.util.Map;
 
 @Service
 public class ShortlistService {
+
+    private static final Logger log = LoggerFactory.getLogger(ShortlistService.class);
 
     private final ClubRepository clubRepository;
     private final SeasonRepository seasonRepository;
@@ -68,6 +73,38 @@ public class ShortlistService {
         need.setCreatedAt(LocalDateTime.now());
 
         ClubNeed saved = clubNeedRepository.save(need);
+        log.info("club_need_created clubId={} needId={} position={}", clubId, saved.getId(), saved.getPosition());
+        return toClubNeedDto(saved);
+    }
+
+    @Transactional
+    public ClubNeedDto updateClubNeed(Long clubId, Long needId, ClubNeedCreateRequest request) {
+        ClubNeed need = clubNeedRepository.findByIdAndClubId(needId, clubId)
+                .orElseThrow(() -> new ResourceNotFoundException("Carência não encontrada para o clube informado."));
+
+        need.setPosition(request.position());
+        need.setPriority(request.priority());
+        need.setMinMinutesPct(request.minMinutesPct());
+        need.setMaxAge(request.maxAge());
+        need.setMaxSalaryTier(request.maxSalaryTier());
+        need.setNotes(request.notes());
+
+        ClubNeed saved = clubNeedRepository.save(need);
+        log.info("club_need_updated clubId={} needId={} position={}", clubId, saved.getId(), saved.getPosition());
+        return toClubNeedDto(saved);
+    }
+
+    @Transactional
+    public void deleteClubNeed(Long clubId, Long needId) {
+        ClubNeed need = clubNeedRepository.findByIdAndClubId(needId, clubId)
+                .orElseThrow(() -> new ResourceNotFoundException("Carência não encontrada para o clube informado."));
+
+        shortlistRepository.deleteByClubNeedId(need.getId());
+        clubNeedRepository.delete(need);
+        log.info("club_need_deleted clubId={} needId={}", clubId, needId);
+    }
+
+    private ClubNeedDto toClubNeedDto(ClubNeed saved) {
         return new ClubNeedDto(
                 saved.getId(),
                 saved.getClub().getId(),
@@ -108,6 +145,12 @@ public class ShortlistService {
         Player player = playerRepository.findById(request.playerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Jogador não encontrado com id: " + request.playerId()));
 
+        if (stintRepository.existsByPlayerIdAndClubIdAndSeasonIsCurrentTrue(
+                player.getId(), clubNeed.getClub().getId()
+        )) {
+            throw new BusinessRuleException("Não é possível adicionar um atleta do próprio elenco na shortlist de mercado.");
+        }
+
         double computedFitScore = computeFitScoreForNeed(clubNeed, player);
 
         ScoutingShortlist entry = shortlistRepository
@@ -122,6 +165,8 @@ public class ShortlistService {
         entry.setUpdatedAt(LocalDateTime.now());
 
         ScoutingShortlist saved = shortlistRepository.save(entry);
+        log.info("shortlist_upserted shortlistId={} clubId={} playerId={} status={}",
+                saved.getId(), clubNeed.getClub().getId(), player.getId(), saved.getStatus());
         return new ShortlistItemDto(
                 saved.getId(),
                 saved.getClubNeed().getId(),
@@ -133,6 +178,20 @@ public class ShortlistService {
                 saved.getAnalystNotes(),
                 saved.getUpdatedAt()
         );
+    }
+
+    @Transactional
+    public void deleteShortlistEntry(Long shortlistId, Long clubId) {
+        ScoutingShortlist entry = shortlistRepository.findById(shortlistId)
+                .orElseThrow(() -> new ResourceNotFoundException("Item da shortlist não encontrado."));
+
+        Long ownerClubId = entry.getClubNeed().getClub().getId();
+        if (!ownerClubId.equals(clubId)) {
+            throw new ResourceNotFoundException("Item da shortlist não encontrado para o clube informado.");
+        }
+
+        shortlistRepository.delete(entry);
+        log.info("shortlist_deleted shortlistId={} clubId={}", shortlistId, ownerClubId);
     }
 
     private double computeFitScoreForNeed(ClubNeed clubNeed, Player player) {

@@ -1,6 +1,7 @@
 package com.scoutcoral.controller;
 
 import com.scoutcoral.domain.AvailabilityStatus;
+import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
 import com.scoutcoral.dto.ShortlistItemDto;
@@ -10,11 +11,19 @@ import com.scoutcoral.service.ShortlistService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
+@Validated
 @RequestMapping("/api/v1/scouting")
 @Tag(name = "Radar & Shortlist", description = "Motor de recomendação multi-critério e shortlist de contratações")
 public class ScoutingController {
@@ -33,22 +42,23 @@ public class ScoutingController {
     @GetMapping("/recommendations")
     @Operation(summary = "Ranqueia jogadores do mercado por FitScore para uma carência e orçamento")
     public ScoutingRecommendationResponse getRecommendations(
-            @RequestParam Long clubId,
+            @RequestParam @Positive Long clubId,
             @RequestParam(required = false) Position position,
-            @RequestParam(required = false) Integer maxSalaryTier,
-            @RequestParam(required = false) Integer maxAge,
-            @RequestParam(required = false) Double minMinutesPct,
+            @RequestParam(required = false) @Min(1) @Max(5) Integer maxSalaryTier,
+            @RequestParam(required = false) @Min(16) @Max(45) Integer maxAge,
+            @RequestParam(required = false) @DecimalMin("0.0") @DecimalMax("100.0") Double minMinutesPct,
             @RequestParam(required = false) AvailabilityStatus availability,
-            @RequestParam(defaultValue = "15") int limit
+            @RequestParam(required = false) Foot preferredFoot,
+            @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit
     ) {
         return recommendationService.recommendPlayers(
-                clubId, position, maxSalaryTier, maxAge, minMinutesPct, availability, limit
+                clubId, position, maxSalaryTier, maxAge, minMinutesPct, availability, preferredFoot, limit
         );
     }
 
     @GetMapping("/shortlists")
     @Operation(summary = "Lista os alvos salvos na shortlist de um clube")
-    public List<ShortlistItemDto> listShortlist(@RequestParam Long clubId) {
+    public List<ShortlistItemDto> listShortlist(@RequestParam @Positive Long clubId) {
         return shortlistService.listShortlistByClub(clubId);
     }
 
@@ -56,5 +66,15 @@ public class ScoutingController {
     @Operation(summary = "Salva ou atualiza o status de um candidato na shortlist do clube")
     public ShortlistItemDto upsertShortlist(@Valid @RequestBody ShortlistUpsertRequest request) {
         return shortlistService.upsertShortlist(request);
+    }
+
+    @DeleteMapping("/shortlists/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Remove um item da shortlist")
+    public void deleteShortlistEntry(
+            @PathVariable @Positive Long id,
+            @RequestParam @Positive Long clubId
+    ) {
+        shortlistService.deleteShortlistEntry(id, clubId);
     }
 }

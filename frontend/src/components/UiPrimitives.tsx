@@ -1,5 +1,6 @@
 import React from "react";
-import type { AvailabilityStatus, Priority, ShortlistStatus } from "../types/scout";
+import type { AvailabilityStatus, Foot, Priority, ShortlistStatus } from "../types/scout";
+import { FOOT_LABELS, SHORTLIST_STATUS_LABELS } from "../types/scout";
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
   const styles: Record<Priority, string> = {
@@ -51,15 +52,25 @@ export function ShortlistBadge({ status }: { status: ShortlistStatus | null }) {
     CONTACTED: "bg-purple-50 text-purple-700",
     DISCARDED: "bg-rose-50 text-rose-700",
   };
-  const labels: Record<ShortlistStatus, string> = {
-    SUGGESTED: "Sugerido",
-    WATCHING: "Observando",
-    CONTACTED: "Contatado",
-    DISCARDED: "Descartado",
-  };
   return (
     <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${styles[status]}`}>
-      {labels[status]}
+      {SHORTLIST_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+export function FootBadge({ foot }: { foot: Foot | null }) {
+  if (!foot) return null;
+  const styles: Record<Foot, string> = {
+    LEFT: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    RIGHT: "bg-slate-50 text-slate-600 border-slate-200",
+    BOTH: "bg-teal-50 text-teal-700 border-teal-200",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${styles[foot]}`}
+    >
+      {FOOT_LABELS[foot]}
     </span>
   );
 }

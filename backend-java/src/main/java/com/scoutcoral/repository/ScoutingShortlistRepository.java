@@ -19,4 +19,6 @@ public interface ScoutingShortlistRepository extends JpaRepository<ScoutingShort
     List<ScoutingShortlist> findByClubId(@Param("clubId") Long clubId);
 
     Optional<ScoutingShortlist> findByClubNeedIdAndPlayerId(Long clubNeedId, Long playerId);
+
+    void deleteByClubNeedId(Long clubNeedId);
 }

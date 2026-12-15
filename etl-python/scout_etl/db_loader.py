@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from scout_etl.demo_dataset import DemoDataset
@@ -8,12 +9,23 @@ from scout_etl.demo_dataset import DemoDataset
 def _sql_str(value: str | None) -> str:
     if value is None:
         return "NULL"
+    if "\x00" in value:
+        raise ValueError("NUL byte (\\x00) is not permitted in SQL string literals.")
     escaped = value.replace("'", "''")
     return f"'{escaped}'"
 
 
 def _sql_int(value: int | None) -> str:
-    return "NULL" if value is None else str(value)
+    return "NULL" if value is None else str(int(value))
+
+
+def _sql_float(value: float | None) -> str:
+    if value is None:
+        return "NULL"
+    val = float(value)
+    if not math.isfinite(val):
+        raise ValueError(f"Non-finite float value is not permitted in SQL literals: {value!r}")
+    return f"{val:.2f}"
 
 
 def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
@@ -27,7 +39,7 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
     for comp in dataset.competitions:
         lines.append(
             "INSERT INTO competitions (external_id, name, country, tier_level) VALUES "
-            f"({_sql_str(comp.external_id)}, {_sql_str(comp.name)}, {_sql_str(comp.country)}, {comp.tier_level});"
+            f"({_sql_str(comp.external_id)}, {_sql_str(comp.name)}, {_sql_str(comp.country)}, {int(comp.tier_level)});"
         )
     lines.append("")
 
@@ -35,7 +47,7 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
         is_cur = "TRUE" if season.is_current else "FALSE"
         lines.append(
             "INSERT INTO seasons (competition_id, season_year, is_current) "
-            f"SELECT id, {season.season_year}, {is_cur} FROM competitions "
+            f"SELECT id, {int(season.season_year)}, {is_cur} FROM competitions "
             f"WHERE external_id = {_sql_str(season.competition_external_id)};"
         )
     lines.append("")
@@ -44,7 +56,7 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
         lines.append(
             "INSERT INTO clubs (external_id, name, short_name, crest_url, state, budget_tier) VALUES "
             f"({_sql_str(club.external_id)}, {_sql_str(club.name)}, {_sql_str(club.short_name)}, "
-            f"{_sql_str(club.crest_url)}, {_sql_str(club.state)}, {club.budget_tier});"
+            f"{_sql_str(club.crest_url)}, {_sql_str(club.state)}, {int(club.budget_tier)});"
         )
     lines.append("")
 
@@ -67,12 +79,12 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
             "INSERT INTO player_stints (player_id, club_id, season_id, shirt_number, contract_until, "
             "availability_status, salary_tier_estimate) "
             f"SELECT p.id, c.id, s.id, {_sql_int(stint.shirt_number)}, {_sql_str(stint.contract_until)}, "
-            f"{_sql_str(stint.availability_status)}, {stint.salary_tier_estimate} "
+            f"{_sql_str(stint.availability_status)}, {int(stint.salary_tier_estimate)} "
             "FROM players p, clubs c, seasons s JOIN competitions comp ON s.competition_id = comp.id "
             f"WHERE p.external_id = {_sql_str(stint.player_external_id)} "
             f"AND c.external_id = {_sql_str(stint.club_external_id)} "
             f"AND comp.external_id = {_sql_str(season.competition_external_id)} "
-            f"AND s.season_year = {season.season_year};"
+            f"AND s.season_year = {int(season.season_year)};"
         )
     lines.append("")
 
@@ -82,15 +94,15 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
             "INSERT INTO player_season_summaries (player_id, club_id, season_id, matches_played, "
             "matches_started, total_minutes, minutes_pct, goals, assists, goals_per_90, assists_per_90, "
             "cards_per_90, consistency_score) "
-            f"SELECT p.id, c.id, s.id, {summary.matches_played}, {summary.matches_started}, "
-            f"{summary.total_minutes}, {summary.minutes_pct:.2f}, {summary.goals}, {summary.assists}, "
-            f"{summary.goals_per_90:.2f}, {summary.assists_per_90:.2f}, {summary.cards_per_90:.2f}, "
-            f"{summary.consistency_score:.2f} "
+            f"SELECT p.id, c.id, s.id, {int(summary.matches_played)}, {int(summary.matches_started)}, "
+            f"{int(summary.total_minutes)}, {_sql_float(summary.minutes_pct)}, {int(summary.goals)}, {int(summary.assists)}, "
+            f"{_sql_float(summary.goals_per_90)}, {_sql_float(summary.assists_per_90)}, {_sql_float(summary.cards_per_90)}, "
+            f"{_sql_float(summary.consistency_score)} "
             "FROM players p, clubs c, seasons s JOIN competitions comp ON s.competition_id = comp.id "
             f"WHERE p.external_id = {_sql_str(summary.player_external_id)} "
             f"AND c.external_id = {_sql_str(summary.club_external_id)} "
             f"AND comp.external_id = {_sql_str(season.competition_external_id)} "
-            f"AND s.season_year = {season.season_year};"
+            f"AND s.season_year = {int(season.season_year)};"
         )
     lines.append("")
 
@@ -100,11 +112,11 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
             "INSERT INTO club_needs (club_id, season_id, position, priority, min_minutes_pct, "
             "max_age, max_salary_tier, notes) "
             f"SELECT c.id, s.id, {_sql_str(need.position)}, {_sql_str(need.priority)}, "
-            f"{need.min_minutes_pct:.2f}, {need.max_age}, {need.max_salary_tier}, {_sql_str(need.notes)} "
+            f"{_sql_float(need.min_minutes_pct)}, {int(need.max_age)}, {int(need.max_salary_tier)}, {_sql_str(need.notes)} "
             "FROM clubs c, seasons s JOIN competitions comp ON s.competition_id = comp.id "
             f"WHERE c.external_id = {_sql_str(need.club_external_id)} "
             f"AND comp.external_id = {_sql_str(season.competition_external_id)} "
-            f"AND s.season_year = {season.season_year};"
+            f"AND s.season_year = {int(season.season_year)};"
         )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

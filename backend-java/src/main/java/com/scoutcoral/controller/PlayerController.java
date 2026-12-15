@@ -4,9 +4,12 @@ import com.scoutcoral.dto.PlayerComparisonResponse;
 import com.scoutcoral.service.PlayerComparisonService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Positive;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@Validated
 @RequestMapping("/api/v1/players")
 @Tag(name = "Comparativo", description = "Comparação lado a lado entre candidato de mercado e elenco atual")
 public class PlayerController {
@@ -20,8 +23,8 @@ public class PlayerController {
     @GetMapping("/{playerId}/compare")
     @Operation(summary = "Compara o candidato contra os jogadores da mesma posição no clube-alvo")
     public PlayerComparisonResponse compareWithSquad(
-            @PathVariable Long playerId,
-            @RequestParam Long clubId
+            @PathVariable @Positive Long playerId,
+            @RequestParam @Positive Long clubId
     ) {
         return comparisonService.compareWithClubSquad(playerId, clubId);
     }

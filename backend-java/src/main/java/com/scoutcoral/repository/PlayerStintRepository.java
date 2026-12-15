@@ -37,4 +37,6 @@ public interface PlayerStintRepository extends JpaRepository<PlayerStint, Long> 
         WHERE p.id = :playerId AND s.isCurrent = true
         """)
     List<PlayerStint> findCurrentByPlayerId(@Param("playerId") Long playerId);
+
+    boolean existsByPlayerIdAndClubIdAndSeasonIsCurrentTrue(Long playerId, Long clubId);
 }

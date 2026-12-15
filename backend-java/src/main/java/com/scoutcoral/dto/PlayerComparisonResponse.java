@@ -5,5 +5,6 @@ import java.util.List;
 public record PlayerComparisonResponse(
         ClubSummaryDto targetClub,
         RecommendedPlayerDto candidate,
-        List<SquadPlayerDto> incumbentPlayersInPosition
+        List<SquadPlayerDto> incumbentPlayersInPosition,
+        String existingAnalystNotes
 ) {}

@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
+import java.util.Optional;
 
 public interface ClubNeedRepository extends JpaRepository<ClubNeed, Long> {
 
@@ -16,4 +17,6 @@ public interface ClubNeedRepository extends JpaRepository<ClubNeed, Long> {
         ORDER BY CASE cn.priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END, cn.id ASC
         """)
     List<ClubNeed> findByClubIdOrdered(@Param("clubId") Long clubId);
+
+    Optional<ClubNeed> findByIdAndClubId(Long id, Long clubId);
 }
