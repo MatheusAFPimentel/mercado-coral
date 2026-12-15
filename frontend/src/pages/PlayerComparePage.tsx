@@ -15,6 +15,7 @@ import type {
   ShortlistStatus,
 } from "../types/scout";
 import {
+  FOOT_LABELS,
   SCOUTING_PROFILE_META,
   SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
@@ -23,7 +24,6 @@ import {
   Card,
   DeltaPill,
   FitScoreBadge,
-  FootBadge,
   MinutesBar,
   PreContractBadge,
   SalaryTierPips,
@@ -145,11 +145,14 @@ export function PlayerComparePage({
         <button
           type="button"
           onClick={onBack}
-          className="no-print inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+          className="no-print inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
         >
-          <ArrowLeft className="h-4 w-4" /> {backLabel}
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {backLabel}
         </button>
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
           {error}
         </div>
       </div>
@@ -157,7 +160,7 @@ export function PlayerComparePage({
   }
 
   if (!comparison) {
-    return <p className="text-sm text-slate-500">Carregando comparativo...</p>;
+    return <p className="text-sm text-slate-600">Carregando comparativo...</p>;
   }
 
   const { candidate, incumbentPlayersInPosition, targetClub } = comparison;
@@ -172,7 +175,7 @@ export function PlayerComparePage({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 text-white">
-              <Shield className="h-4 w-4" />
+              <Shield className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
               <div className="text-base font-bold text-slate-900">
@@ -184,31 +187,32 @@ export function PlayerComparePage({
               </div>
             </div>
           </div>
-          <div className="text-right text-xs text-slate-500">
+          <div className="text-right text-xs text-slate-600">
             <div>Temporada 2027</div>
             <div>Emitido em {new Date().toLocaleDateString("pt-BR")}</div>
           </div>
         </div>
       </div>
 
-      {/* Screen-only Top Actions */}
+      {/* Screen-only Top Bar (no duplicate back button; AppShell renders clickable breadcrumb) */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-        >
-          <ArrowLeft className="h-4 w-4" /> {backLabel}
-        </button>
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Comparativo &amp; Dossiê — {candidate.name}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Avaliação frente ao elenco do {targetClub.name} ({candidate.primaryPosition})
+          </p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
             Perfil:
             <select
               aria-label="Perfil de avaliação"
               value={profile}
               onChange={(e) => onProfileChange(e.target.value as ScoutingProfile)}
-              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-red-600 focus:outline-none"
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               {PROFILES.map((p) => (
                 <option key={p} value={p}>
@@ -220,9 +224,9 @@ export function PlayerComparePage({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
           >
-            <Printer className="h-3.5 w-3.5" />
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
             Exportar Dossiê (PDF)
           </button>
         </div>
@@ -233,39 +237,43 @@ export function PlayerComparePage({
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="flex items-start gap-4 lg:col-span-7">
             <FitScoreBadge score={candidate.fitScore} />
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{candidate.name}</h2>
                 <SquadRoleBadge role={candidate.squadRoleTag} />
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
                   {candidate.primaryPosition}
                 </span>
-                {candidate.secondaryPosition && (
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                    +{candidate.secondaryPosition}
-                  </span>
+                {candidate.availabilityStatus === "FREE_AGENT" ? (
+                  <AvailabilityBadge status={candidate.availabilityStatus} />
+                ) : candidate.preContractEligible ? (
+                  <PreContractBadge
+                    monthsRemaining={candidate.contractMonthsRemaining}
+                    availabilityStatus={candidate.availabilityStatus}
+                    preContractEligible={candidate.preContractEligible}
+                  />
+                ) : (
+                  <AvailabilityBadge status={candidate.availabilityStatus} />
                 )}
-                <FootBadge foot={candidate.preferredFoot} />
-                <AvailabilityBadge status={candidate.availabilityStatus} />
-                <PreContractBadge
-                  monthsRemaining={candidate.contractMonthsRemaining}
-                  availabilityStatus={candidate.availabilityStatus}
-                  preContractEligible={candidate.preContractEligible}
-                />
               </div>
+
               <p className="mt-1.5 text-sm text-slate-600">
-                <strong>{candidate.currentClubName}</strong> ({candidate.competitionName}) ·{" "}
+                <strong className="text-slate-900">{candidate.currentClubName}</strong> (
+                {candidate.competitionName}) ·{" "}
                 <span className="tabular-nums">{candidate.age} anos</span>
+                {candidate.preferredFoot ? ` · ${FOOT_LABELS[candidate.preferredFoot]}` : ""}
+                {candidate.secondaryPosition ? ` · Também atua como ${candidate.secondaryPosition}` : ""}
                 {candidate.heightCm ? ` · ${candidate.heightCm} cm` : ""}
                 {candidate.contractUntil ? ` · Contrato até ${candidate.contractUntil}` : ""}
               </p>
-              <p className="mt-2 text-xs text-slate-600">
+
+              <p className="mt-2 text-xs text-slate-700">
                 <strong>Resumo técnico:</strong> {candidate.breakdown.explanation}
               </p>
 
-              {/* Squad Fit Adjustment Badge */}
+              {/* Profile & Squad Fit Adjustment */}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                   Perfil: {activeProfileMeta.label}
                 </span>
                 {adj !== 0 && (
@@ -323,7 +331,7 @@ export function PlayerComparePage({
         </h3>
         {candidate.breakdown.riskAlerts.length === 0 ? (
           <div className="mt-2.5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
             Sem alertas críticos identificados nos dados atuais.
           </div>
         ) : (
@@ -333,7 +341,10 @@ export function PlayerComparePage({
                 key={alert}
                 className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
               >
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <AlertTriangle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
+                  aria-hidden="true"
+                />
                 <span>{alert}</span>
               </li>
             ))}
@@ -348,7 +359,7 @@ export function PlayerComparePage({
             Comparativo Direto — {candidate.name} vs. Elenco do {targetClub.name} (
             {candidate.primaryPosition})
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Números normalizados por 90 minutos na temporada 2027
             {benchmark
               ? ` · Diferenças na linha do alvo comparadas com ${benchmark.name} (titular de referência).`
@@ -358,7 +369,7 @@ export function PlayerComparePage({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
               <tr>
                 <th className="px-3 py-3">Atleta</th>
                 <th className="px-3 py-3">Posição</th>
@@ -465,7 +476,7 @@ export function PlayerComparePage({
 
               {incumbentPlayersInPosition.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-6 text-center text-xs text-slate-500">
+                  <td colSpan={10} className="px-4 py-6 text-center text-xs text-slate-600">
                     Nenhum atleta da posição {candidate.primaryPosition} encontrado no elenco atual
                     de {targetClub.name}.
                   </td>
@@ -484,16 +495,16 @@ export function PlayerComparePage({
                         </span>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">
                           {inc.primaryPosition}
                         </span>
                         {isSecondary && (
-                          <span className="ml-1 text-[10px] text-amber-700">
+                          <span className="ml-1 text-[10px] text-amber-800">
                             (atua {inc.secondaryPosition})
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-slate-600">{targetClub.shortName}</td>
+                      <td className="px-3 py-3 text-slate-700">{targetClub.shortName}</td>
                       <td className="px-3 py-3 text-right tabular-nums">{inc.age}</td>
                       <td className="px-3 py-3">
                         <MinutesBar pct={inc.minutesPct} />
@@ -542,12 +553,12 @@ export function PlayerComparePage({
           Decisão do Departamento de Futebol
         </h3>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <label className="block text-xs font-medium text-slate-600">
+          <label className="block text-xs font-medium text-slate-700">
             Status na Shortlist
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as ShortlistStatus)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               <option value="WATCHING">Observando</option>
               <option value="CONTACTED">Contato com empresário</option>
@@ -556,7 +567,7 @@ export function PlayerComparePage({
             </select>
           </label>
 
-          <label className="block text-xs font-medium text-slate-600 md:col-span-2">
+          <label className="block text-xs font-medium text-slate-700 md:col-span-2">
             Parecer / Notas do Analista
             <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
               <input
@@ -565,13 +576,13 @@ export function PlayerComparePage({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ex.: Boa regularidade na Série B; contrato acaba em junho."
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               />
               <button
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="shrink-0 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                className="shrink-0 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
                 {saving ? "Salvando..." : "Salvar Parecer"}
               </button>
@@ -581,7 +592,8 @@ export function PlayerComparePage({
 
         {savedFeedback && (
           <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-            <CheckCircle2 className="h-4 w-4" /> Parecer salvo na shortlist do {targetClub.name}.
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Parecer salvo na shortlist do{" "}
+            {targetClub.name}.
           </p>
         )}
       </Card>
