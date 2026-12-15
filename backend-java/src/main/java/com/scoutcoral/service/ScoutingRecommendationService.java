@@ -229,8 +229,9 @@ public class ScoutingRecommendationService {
             double a90 = benchmarkSummary.getAssistsPer90().doubleValue();
             double c90 = benchmarkSummary.getCardsPer90().doubleValue();
             double consistency = benchmarkSummary.getConsistencyScore().doubleValue();
+            FitScoreCalculator.ModernKpis benchmarkKpis = PlayerMetricsMapper.toModernKpis(benchmarkSummary);
             benchmarkProd = FitScoreCalculator.round2(
-                    fitScoreCalculator.calculateBaseProductionScore(position, g90, a90, c90, consistency)
+                    fitScoreCalculator.calculateBaseProductionScore(position, g90, a90, c90, consistency, benchmarkKpis)
             );
         }
 
@@ -265,6 +266,7 @@ public class ScoutingRecommendationService {
         Double a90 = hasOfficialStats ? summary.getAssistsPer90().doubleValue() : null;
         Double c90 = hasOfficialStats ? summary.getCardsPer90().doubleValue() : null;
         Double consistency = hasOfficialStats ? summary.getConsistencyScore().doubleValue() : null;
+        FitScoreCalculator.ModernKpis modernKpis = PlayerMetricsMapper.toModernKpis(summary);
 
         int candidateCompTier = stint.getSeason().getCompetition().getTierLevel();
         boolean isSecondaryMatch = player.getPrimaryPosition() != targetPosition
@@ -273,7 +275,7 @@ public class ScoutingRecommendationService {
         SectorContext ctx = sectorContext != null ? sectorContext : SectorContext.empty();
         Double candidateAdjustedProd25 = hasOfficialStats
                 ? fitScoreCalculator.calculateAdjustedProduction25(
-                        targetPosition, totalMinutes, g90, a90, c90, consistency, candidateCompTier, targetClubTier
+                        targetPosition, totalMinutes, g90, a90, c90, consistency, modernKpis, candidateCompTier, targetClubTier
                 )
                 : null;
 
@@ -301,7 +303,9 @@ public class ScoutingRecommendationService {
                         a90,
                         c90,
                         consistency,
+                        modernKpis,
                         stint.getAvailabilityStatus(),
+                        stint.getContractUntil(),
                         stint.getSalaryTierEstimate(),
                         maxSalaryTier,
                         candidateCompTier,
@@ -347,6 +351,15 @@ public class ScoutingRecommendationService {
                 a90,
                 c90,
                 consistency,
+                modernKpis.avgRating(),
+                modernKpis.shotsOnTargetPer90(),
+                modernKpis.keyPassesPer90(),
+                modernKpis.passAccuracy(),
+                modernKpis.tacklesPer90(),
+                modernKpis.interceptionsPer90(),
+                modernKpis.duelsWonPct(),
+                modernKpis.dribblesPer90(),
+                modernKpis.savesPer90(),
                 PlayerMetricsMapper.resolveConfidence(stint, player),
                 PlayerMetricsMapper.resolveDataSource(stint, player),
                 PlayerMetricsMapper.resolveSourceNote(stint, player),

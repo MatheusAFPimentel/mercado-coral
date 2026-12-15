@@ -7,6 +7,7 @@ from scout_etl.api_football_ingestor import (
     API_FOOTBALL_SOURCE,
     OFFICIAL_CONFIDENCE,
     SANTA_CRUZ_STATS_NOTE,
+    extract_modern_kpis,
     ingest_from_api_football,
     match_santa_cruz_roster_from_payloads,
     normalize_api_football_payloads,
@@ -347,3 +348,58 @@ def test_match_santa_cruz_roster_is_unambiguous_and_excludes_market_duplicates(t
     assert "WHERE external_id = 'sta-2027-matheus-albino';" in sql
     assert "JOIN clubs c ON c.id = ps.club_id AND c.external_id = 'club-sta'" in sql
     assert f"'{SANTA_CRUZ_STATS_NOTE}'" in sql
+
+
+def test_extract_modern_kpis_computes_all_9_kpis_and_guards_edge_cases() -> None:
+    stat = {
+        "games": {"rating": "7.23456"},
+        "shots": {"on": 15},
+        "passes": {"key": 18, "accuracy": "84"},
+        "tackles": {"total": 27, "interceptions": 12},
+        "duels": {"total": 100, "won": 61},
+        "dribbles": {"success": 9},
+        "goals": {"saves": 0},
+    }
+    kpis = extract_modern_kpis(stat, total_minutes=900)
+    assert kpis["avg_rating"] == 7.23
+    assert kpis["shots_on_target_per_90"] == 1.5
+    assert kpis["key_passes_per_90"] == 1.8
+    assert kpis["pass_accuracy"] == 84.0
+    assert kpis["tackles_per_90"] == 2.7
+    assert kpis["interceptions_per_90"] == 1.2
+    assert kpis["duels_won_pct"] == 61.0
+    assert kpis["dribbles_per_90"] == 0.9
+    assert kpis["saves_per_90"] == 0.0
+
+    # Edge cases: pass_accuracy > 100 (raw count instead of %), duels total = 0, None values, 0 minutes
+    noisy_stat = {
+        "games": {"rating": None},
+        "shots": {"on": None},
+        "passes": {"key": 4, "accuracy": 245},
+        "tackles": {"total": 5, "interceptions": None},
+        "duels": {"total": 0, "won": 0},
+        "dribbles": {"success": None},
+        "goals": {"saves": 3},
+    }
+    kpis_noisy = extract_modern_kpis(noisy_stat, total_minutes=450)
+    assert kpis_noisy["avg_rating"] is None
+    assert kpis_noisy["shots_on_target_per_90"] is None
+    assert kpis_noisy["key_passes_per_90"] == 0.8
+    assert kpis_noisy["pass_accuracy"] is None  # > 100 must become NULL
+    assert kpis_noisy["tackles_per_90"] == 1.0
+    assert kpis_noisy["interceptions_per_90"] is None
+    assert kpis_noisy["duels_won_pct"] is None  # division by zero guarded
+    assert kpis_noisy["dribbles_per_90"] is None
+    assert kpis_noisy["saves_per_90"] == 0.6
+
+    # Zero minutes: all /90 metrics must be None
+    kpis_zero_min = extract_modern_kpis(stat, total_minutes=0)
+    assert kpis_zero_min["avg_rating"] == 7.23
+    assert kpis_zero_min["pass_accuracy"] == 84.0
+    assert kpis_zero_min["duels_won_pct"] == 61.0
+    assert kpis_zero_min["shots_on_target_per_90"] is None
+    assert kpis_zero_min["key_passes_per_90"] is None
+    assert kpis_zero_min["tackles_per_90"] is None
+    assert kpis_zero_min["interceptions_per_90"] is None
+    assert kpis_zero_min["dribbles_per_90"] is None
+    assert kpis_zero_min["saves_per_90"] is None

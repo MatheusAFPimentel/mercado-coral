@@ -7,8 +7,8 @@ public record ScoreBreakdownDto(
         double minutesScore,
         double productionScore,
         double ageScore,
-        double availabilityScore,
-        double budgetFitScore,
+        Double availabilityScore,
+        Double budgetFitScore,
         double squadFitAdjustment,
         double minutesMaxWeight,
         double productionMaxWeight,
@@ -16,6 +16,8 @@ public record ScoreBreakdownDto(
         double availabilityMaxWeight,
         double budgetMaxWeight,
         ScoutingProfile profile,
+        List<String> strengths,
         List<String> riskAlerts,
+        List<String> missingDataNotes,
         String explanation
 ) {}

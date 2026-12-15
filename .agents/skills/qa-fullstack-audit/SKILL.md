@@ -13,9 +13,12 @@ description: >-
 Playbook for conducting a rigorous, senior-level quality audit across backend,
 frontend, ETL, and football domain data.
 
-## 1. Football Data Integrity Checklist (Critical)
-Always verify the seed/ETL data (`V2__seed_santa_cruz_mvp.sql`, `demo_dataset.py`, and live API responses) against real-world football logic:
-- **Club & Competition Coherence:** Are clubs mapped to the right state, competition (Pernambucano vs. Série B), and realistic `budget_tier` (1–5)?
+## 1. Football Data Integrity & Sporting Director Audit (Padrão CIGA Palmeiras / Eduardo Freeland)
+Você não audita apenas bugs de código: audita o produto com o **olhar crítico de um Diretor de Futebol moderno** (padrão Palmeiras/CIGA e Eduardo Freeland no Santa Cruz). Se uma métrica parecer "enfeite" ou superficial, REPROVE como P0/P1!
+Always verify the seed/ETL data and live API responses against real-world football logic:
+- **Zero Métricas "De Enfeite":** Nenhuma pontuação (`Orçamento`, `Contrato`, `Encaixe`) pode exibir nota falsa ou fixa quando o dado real não existe (`NULL`). Se o dado não existe, o peso deve ser redistribuído ou claramente omitido — nunca mascarado como nota neutra enganosa.
+- **Métricas Modernas por Função:** Avaliar se o scouting vai além de gol/assistência: goleiro (`saves`, consistência), zagueiro/volante (`duels_won_pct`, `tackles`, `interceptions`, disciplina), meia/lateral (`key_passes`, `pass_accuracy`, `assists/90`), ponta/atacante (`shots_on_target`, `dribbles_success`, `goals/90`) + durabilidade multi-temporada (`2025 + 2026`).
+- **Club & Competition Coherence:** Are clubs mapped to the right state, competition, and realistic tier?
 - **Roster & Player Realism:** Check for duplicate players, contradictory ages vs. `birth_date`, unrealistic height/foot/position combinations, or players appearing in multiple clubs in the same season without loan context.
 - **Minutes & `/90` Math Sanity:**
   - `matches_started <= matches_played`

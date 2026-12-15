@@ -91,6 +91,15 @@ class PlayerSeasonSummary:
     assists_per_90: float
     cards_per_90: float
     consistency_score: float
+    avg_rating: float | None = None
+    shots_on_target_per_90: float | None = None
+    key_passes_per_90: float | None = None
+    pass_accuracy: float | None = None
+    tackles_per_90: float | None = None
+    interceptions_per_90: float | None = None
+    duels_won_pct: float | None = None
+    dribbles_per_90: float | None = None
+    saves_per_90: float | None = None
     data_confidence: str = "OFFICIAL"
     data_source: str | None = None
     source_note: str | None = None

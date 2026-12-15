@@ -30,10 +30,12 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 - **Proveniência & Zero Dados Inventados:** Migrações `V1`→`V5` (H2 local + PostgreSQL 16):
   - `V4`: **18 atletas reais** do elenco 2027 do Santa Cruz FC (`Matheus Albino` como `OFFICIAL`; demais 17 como `NEWS_RUMOR`, salários/contratos `NULL` = `"Não divulgado"`).
   - `V5` + `V6`: **755 atletas reais oficiais** de **20 clubes da Série B 2026** (44 páginas completas da **API-Football v3**, `data_confidence = OFFICIAL`, `total_minutes > 0`) + enriquecimento real de **7 dos 18 atletas do Santa Cruz** com suas estatísticas oficiais de 2026 (Matheus Albino, Ricardo Silva, Igor Inocêncio, Sávio, Kauan Lindes, Hélio Borges, Anselmo Ramon); demais 11 sem stats inventadas.
+  - `V7` + `V8`: histórico real **2025** dos 7 atletas do Santa Cruz + **9 KPIs modernos reais da Série B 2026** (`avg_rating`, `duels_won_pct`, `tackles_per_90`, `interceptions_per_90`, `key_passes_per_90`, `pass_accuracy`, `dribbles_per_90`, `shots_on_target_per_90`, `saves_per_90`) em **761 atletas** + redistribuição automática de pesos no `FitScore` quando Orçamento/Contrato não forem públicos (zero notas falsas).
 - **Specs SDD Aprovadas (`docs/specs/`):**
   - `SPEC-001-frontend-ux-simplification.md` (concluída — AppShell sidebar 3 passos, sub-abas no Raio-X, filtros retráteis no Radar, ShortlistPage).
   - `SPEC-002-santa-cruz-real-data-provenance-public-auth.md` (concluída — proveniência, foco Santa Cruz, login público JWT, ETL real API-Football).
   - `SPEC-003-full-2026-data-and-source-clarity.md` (concluída — Série B 2026 completa 44 págs, stats reais 2026 no Santa Cruz, `DataSourceLegend` e coluna "Origem do Dado").
+  - `SPEC-004-modern-kpis-and-honest-fitscore.md` (concluída — 9 KPIs modernos da API-Football na `V8`, FitScore sem notas falsas e Dossiê Executivo de Diretoria).
 - **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V5` (`http://localhost:8080`) e frontend Vite (`http://localhost:5173`). `.env` local (gitignored) contém `API_FOOTBALL_KEY` no plano pago.
 
 ## Atribuição de Modelos & Execução em Runtime

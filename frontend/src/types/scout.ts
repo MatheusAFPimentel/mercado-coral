@@ -129,6 +129,15 @@ export interface SquadPlayer {
   assistsPer90: number | null;
   cardsPer90: number | null;
   consistencyScore: number | null;
+  avgRating?: number | null;
+  shotsOnTargetPer90?: number | null;
+  keyPassesPer90?: number | null;
+  passAccuracy?: number | null;
+  tacklesPer90?: number | null;
+  interceptionsPer90?: number | null;
+  duelsWonPct?: number | null;
+  dribblesPer90?: number | null;
+  savesPer90?: number | null;
   prevSeasonYear?: number | null;
   prevSeasonMatches?: number | null;
   prevSeasonMinutes?: number | null;
@@ -176,8 +185,8 @@ export interface ScoreBreakdown {
   minutesScore: number;
   productionScore: number;
   ageScore: number;
-  availabilityScore: number;
-  budgetFitScore: number;
+  availabilityScore: number | null;
+  budgetFitScore: number | null;
   squadFitAdjustment: number;
   minutesMaxWeight: number;
   productionMaxWeight: number;
@@ -185,7 +194,9 @@ export interface ScoreBreakdown {
   availabilityMaxWeight: number;
   budgetMaxWeight: number;
   profile: ScoutingProfile;
+  strengths?: string[];
   riskAlerts: string[];
+  missingDataNotes?: string[];
   explanation: string;
 }
 
@@ -216,6 +227,15 @@ export interface RecommendedPlayer {
   assistsPer90: number | null;
   cardsPer90: number | null;
   consistencyScore: number | null;
+  avgRating?: number | null;
+  shotsOnTargetPer90?: number | null;
+  keyPassesPer90?: number | null;
+  passAccuracy?: number | null;
+  tacklesPer90?: number | null;
+  interceptionsPer90?: number | null;
+  duelsWonPct?: number | null;
+  dribblesPer90?: number | null;
+  savesPer90?: number | null;
   dataConfidence: DataConfidence;
   dataSource: string | null;
   sourceNote: string | null;

@@ -9,6 +9,7 @@ import com.scoutcoral.domain.PlayerStint;
 import com.scoutcoral.dto.ClubSummaryDto;
 import com.scoutcoral.dto.SquadPlayerDto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
@@ -90,6 +91,27 @@ public final class PlayerMetricsMapper {
         return stint.getSourceNote() != null ? stint.getSourceNote() : player.getSourceNote();
     }
 
+    public static Double toDouble(BigDecimal value) {
+        return value != null ? value.doubleValue() : null;
+    }
+
+    public static FitScoreCalculator.ModernKpis toModernKpis(PlayerSeasonSummary summary) {
+        if (summary == null) {
+            return FitScoreCalculator.ModernKpis.empty();
+        }
+        return new FitScoreCalculator.ModernKpis(
+                toDouble(summary.getAvgRating()),
+                toDouble(summary.getShotsOnTargetPer90()),
+                toDouble(summary.getKeyPassesPer90()),
+                toDouble(summary.getPassAccuracy()),
+                toDouble(summary.getTacklesPer90()),
+                toDouble(summary.getInterceptionsPer90()),
+                toDouble(summary.getDuelsWonPct()),
+                toDouble(summary.getDribblesPer90()),
+                toDouble(summary.getSavesPer90())
+        );
+    }
+
     public static SquadPlayerDto toSquadPlayerDto(
             PlayerStint stint,
             PlayerSeasonSummary summary,
@@ -127,6 +149,15 @@ public final class PlayerMetricsMapper {
                 hasOfficialStats ? summary.getAssistsPer90().doubleValue() : null,
                 hasOfficialStats ? summary.getCardsPer90().doubleValue() : null,
                 hasOfficialStats ? summary.getConsistencyScore().doubleValue() : null,
+                hasOfficialStats ? toDouble(summary.getAvgRating()) : null,
+                hasOfficialStats ? toDouble(summary.getShotsOnTargetPer90()) : null,
+                hasOfficialStats ? toDouble(summary.getKeyPassesPer90()) : null,
+                hasOfficialStats ? toDouble(summary.getPassAccuracy()) : null,
+                hasOfficialStats ? toDouble(summary.getTacklesPer90()) : null,
+                hasOfficialStats ? toDouble(summary.getInterceptionsPer90()) : null,
+                hasOfficialStats ? toDouble(summary.getDuelsWonPct()) : null,
+                hasOfficialStats ? toDouble(summary.getDribblesPer90()) : null,
+                hasOfficialStats ? toDouble(summary.getSavesPer90()) : null,
                 hasOfficialStats ? summary.getPrevSeasonYear() : null,
                 hasOfficialStats ? summary.getPrevSeasonMatches() : null,
                 hasOfficialStats ? summary.getPrevSeasonMinutes() : null,

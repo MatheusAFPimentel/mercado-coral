@@ -129,6 +129,77 @@ def _safe_int(value: Any, default: int = 0) -> int:
         return default
 
 
+def _safe_optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_optional_float(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        cleaned = str(value).strip().rstrip("%").strip()
+        if not cleaned:
+            return None
+        parsed = float(cleaned)
+        return parsed if parsed == parsed else None  # guard NaN
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_per_90(raw_value: Any, total_minutes: int) -> float | None:
+    count = _safe_optional_int(raw_value)
+    if count is None or total_minutes <= 0:
+        return None
+    return min(999.99, compute_per_90(max(0, count), total_minutes))
+
+
+def extract_modern_kpis(selected_stat: dict[str, Any], total_minutes: int) -> dict[str, float | None]:
+    """
+    Extract the 9 modern football KPIs from an API-Football v3 statistics block.
+    Guards against None, invalid strings, out-of-range pass_accuracy (>100), and division by zero.
+    """
+    games_raw = selected_stat.get("games") or {}
+    shots_raw = selected_stat.get("shots") or {}
+    passes_raw = selected_stat.get("passes") or {}
+    tackles_raw = selected_stat.get("tackles") or {}
+    duels_raw = selected_stat.get("duels") or {}
+    dribbles_raw = selected_stat.get("dribbles") or {}
+    goals_raw = selected_stat.get("goals") or {}
+
+    raw_rating = _safe_optional_float(games_raw.get("rating"))
+    avg_rating = round(raw_rating, 2) if raw_rating is not None and 0.0 < raw_rating <= 10.0 else None
+
+    raw_pass_acc = _safe_optional_float(passes_raw.get("accuracy"))
+    pass_accuracy = (
+        round(raw_pass_acc, 2)
+        if raw_pass_acc is not None and 0.0 <= raw_pass_acc <= 100.0
+        else None
+    )
+
+    duels_won = _safe_optional_int(duels_raw.get("won"))
+    duels_total = _safe_optional_int(duels_raw.get("total"))
+    duels_won_pct: float | None = None
+    if duels_won is not None and duels_total is not None and duels_total > 0:
+        duels_won_pct = round(min(100.0, max(0.0, (duels_won / duels_total) * 100.0)), 2)
+
+    return {
+        "avg_rating": avg_rating,
+        "shots_on_target_per_90": _safe_per_90(shots_raw.get("on"), total_minutes),
+        "key_passes_per_90": _safe_per_90(passes_raw.get("key"), total_minutes),
+        "pass_accuracy": pass_accuracy,
+        "tackles_per_90": _safe_per_90(tackles_raw.get("total"), total_minutes),
+        "interceptions_per_90": _safe_per_90(tackles_raw.get("interceptions"), total_minutes),
+        "duels_won_pct": duels_won_pct,
+        "dribbles_per_90": _safe_per_90(dribbles_raw.get("success"), total_minutes),
+        "saves_per_90": _safe_per_90(goals_raw.get("saves"), total_minutes),
+    }
+
+
 def normalize_api_football_payloads(
     payloads: list[dict[str, Any]],
     league_id: int,
@@ -276,6 +347,7 @@ def normalize_api_football_payloads(
         assists_per_90 = compute_per_90(assists, total_minutes)
         cards_per_90 = compute_per_90(yellow_cards + red_cards, total_minutes)
         consistency_score = compute_consistency_score(minutes_pct, starter_ratio, cards_per_90)
+        modern_kpis = extract_modern_kpis(selected_stat, total_minutes)
 
         summaries_by_key[stint_key] = PlayerSeasonSummary(
             player_external_id=player_ext_id,
@@ -291,6 +363,15 @@ def normalize_api_football_payloads(
             assists_per_90=assists_per_90,
             cards_per_90=cards_per_90,
             consistency_score=consistency_score,
+            avg_rating=modern_kpis["avg_rating"],
+            shots_on_target_per_90=modern_kpis["shots_on_target_per_90"],
+            key_passes_per_90=modern_kpis["key_passes_per_90"],
+            pass_accuracy=modern_kpis["pass_accuracy"],
+            tackles_per_90=modern_kpis["tackles_per_90"],
+            interceptions_per_90=modern_kpis["interceptions_per_90"],
+            duels_won_pct=modern_kpis["duels_won_pct"],
+            dribbles_per_90=modern_kpis["dribbles_per_90"],
+            saves_per_90=modern_kpis["saves_per_90"],
             data_confidence=OFFICIAL_CONFIDENCE,
             data_source=API_FOOTBALL_SOURCE,
             source_note=source_note,
@@ -449,6 +530,7 @@ def match_santa_cruz_roster_from_payloads(
         assists_per_90 = compute_per_90(assists, total_minutes)
         cards_per_90 = compute_per_90(yellow_cards + red_cards, total_minutes)
         consistency_score = compute_consistency_score(minutes_pct, starter_ratio, cards_per_90)
+        modern_kpis = extract_modern_kpis(selected_stat, total_minutes)
 
         birth_date = (player_raw.get("birth") or {}).get("date")
         if birth_date is not None and not re.match(r"^\d{4}-\d{2}-\d{2}$", str(birth_date)):
@@ -468,6 +550,15 @@ def match_santa_cruz_roster_from_payloads(
             assists_per_90=assists_per_90,
             cards_per_90=cards_per_90,
             consistency_score=consistency_score,
+            avg_rating=modern_kpis["avg_rating"],
+            shots_on_target_per_90=modern_kpis["shots_on_target_per_90"],
+            key_passes_per_90=modern_kpis["key_passes_per_90"],
+            pass_accuracy=modern_kpis["pass_accuracy"],
+            tackles_per_90=modern_kpis["tackles_per_90"],
+            interceptions_per_90=modern_kpis["interceptions_per_90"],
+            duels_won_pct=modern_kpis["duels_won_pct"],
+            dribbles_per_90=modern_kpis["dribbles_per_90"],
+            saves_per_90=modern_kpis["saves_per_90"],
             data_confidence=OFFICIAL_CONFIDENCE,
             data_source=API_FOOTBALL_SOURCE,
             source_note=SANTA_CRUZ_STATS_NOTE,

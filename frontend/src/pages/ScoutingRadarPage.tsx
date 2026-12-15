@@ -28,6 +28,7 @@ import {
   POSITION_LABELS,
   SCOUTING_PROFILE_META,
 } from "../types/scout";
+import { getRadarModernKpis } from "../utils/modernKpis";
 import {
   Card,
   DataConfidenceBadge,
@@ -537,6 +538,11 @@ export function ScoutingRadarPage({
                   : "Pré-Contrato"
                 : null;
 
+          const modernKpiSummary = getRadarModernKpis(player.primaryPosition, player);
+          const hasModernKpiRow =
+            modernKpiSummary.avgRatingFormatted !== null ||
+            modernKpiSummary.positionKpis.length > 0;
+
           return (
             <Card key={player.playerId} className="p-4 sm:p-5 transition hover:border-slate-300">
               <div className="grid gap-4 lg:grid-cols-12 lg:items-center">
@@ -654,6 +660,32 @@ export function ScoutingRadarPage({
                       </div>
                     </div>
                   </div>
+
+                  {/* Modern Position KPIs Strip (avgRating + top 2 role KPIs) */}
+                  {hasModernKpiRow && (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-700">
+                      {modernKpiSummary.avgRatingFormatted !== null && (
+                        <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-900">
+                          Nota {modernKpiSummary.avgRatingFormatted}
+                        </span>
+                      )}
+                      {modernKpiSummary.positionKpis.length > 0 && (
+                        <span className="tabular-nums text-slate-700">
+                          {modernKpiSummary.positionKpis.map((kpi, idx) => (
+                            <span key={kpi.key}>
+                              {idx > 0 && (
+                                <span className="mx-1.5 text-slate-400" aria-hidden="true">
+                                  ·
+                                </span>
+                              )}
+                              <span className="text-slate-500">{kpi.label}</span>{" "}
+                              <strong className="font-semibold text-slate-900">{kpi.value}</strong>
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {(player.benchmarkPlayerName || player.deltaAge !== null) && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">

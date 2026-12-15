@@ -3,9 +3,12 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ClipboardList,
+  Info,
   Printer,
   Shield,
   ShieldCheck,
+  ThumbsUp,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -17,9 +20,11 @@ import type {
 } from "../types/scout";
 import {
   FOOT_LABELS,
+  POSITION_LABELS,
   SCOUTING_PROFILE_META,
   SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
+import { getDossierModernKpis } from "../utils/modernKpis";
 import {
   AvailabilityBadge,
   Card,
@@ -177,6 +182,53 @@ export function PlayerComparePage({
   const adj = candidate.breakdown.squadFitAdjustment;
   const activeProfileMeta = SCOUTING_PROFILE_META[candidate.breakdown.profile];
 
+  const rawFitScorePillars: Array<{ label: string; score: number | null; maxWeight: number }> = [
+    {
+      label: "Minutagem em Campo",
+      score: candidate.breakdown.minutesScore,
+      maxWeight: candidate.breakdown.minutesMaxWeight,
+    },
+    {
+      label: "Produção na Função",
+      score: candidate.breakdown.productionScore,
+      maxWeight: candidate.breakdown.productionMaxWeight,
+    },
+    {
+      label: "Faixa Etária",
+      score: candidate.breakdown.ageScore,
+      maxWeight: candidate.breakdown.ageMaxWeight,
+    },
+    {
+      label: "Situação Contratual",
+      score: candidate.breakdown.availabilityScore,
+      maxWeight: candidate.breakdown.availabilityMaxWeight,
+    },
+    {
+      label: "Encaixe no Orçamento",
+      score: candidate.breakdown.budgetFitScore,
+      maxWeight: candidate.breakdown.budgetMaxWeight,
+    },
+  ];
+
+  const fitScorePillars = rawFitScorePillars.filter(
+    (pillar): pillar is { label: string; score: number; maxWeight: number } =>
+      pillar.maxWeight > 0 && pillar.score !== null
+  );
+
+  const hasRedistributedWeights =
+    candidate.breakdown.availabilityScore === null ||
+    candidate.breakdown.budgetFitScore === null;
+
+  const modernKpis = getDossierModernKpis(
+    candidate.primaryPosition,
+    candidate,
+    benchmark
+  );
+
+  const strengths = candidate.breakdown.strengths ?? [];
+  const riskAlerts = candidate.breakdown.riskAlerts ?? [];
+  const missingDataNotes = candidate.breakdown.missingDataNotes ?? [];
+
   return (
     <div className="space-y-5">
       {/* Print-only Executive Dossier Header */}
@@ -311,63 +363,165 @@ export function PlayerComparePage({
             </div>
           </div>
 
-          {/* Proportional 5-Pillar Bars */}
+          {/* Proportional FitScore Bars (Honest — only axes with real data) */}
           <div className="space-y-2.5 rounded-2xl bg-slate-50 p-4 lg:col-span-5">
-            <ScoreBarRow
-              label="Minutagem em Campo"
-              score={candidate.breakdown.minutesScore}
-              maxWeight={candidate.breakdown.minutesMaxWeight}
-            />
-            <ScoreBarRow
-              label="Produção na Função"
-              score={candidate.breakdown.productionScore}
-              maxWeight={candidate.breakdown.productionMaxWeight}
-            />
-            <ScoreBarRow
-              label="Faixa Etária"
-              score={candidate.breakdown.ageScore}
-              maxWeight={candidate.breakdown.ageMaxWeight}
-            />
-            <ScoreBarRow
-              label="Situação Contratual"
-              score={candidate.breakdown.availabilityScore}
-              maxWeight={candidate.breakdown.availabilityMaxWeight}
-            />
-            <ScoreBarRow
-              label="Encaixe no Orçamento"
-              score={candidate.breakdown.budgetFitScore}
-              maxWeight={candidate.breakdown.budgetMaxWeight}
-            />
+            {fitScorePillars.map((pillar) => (
+              <ScoreBarRow
+                key={pillar.label}
+                label={pillar.label}
+                score={pillar.score}
+                maxWeight={pillar.maxWeight}
+              />
+            ))}
+            {hasRedistributedWeights && (
+              <div
+                role="note"
+                className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium leading-snug text-slate-600"
+              >
+                <Info
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500"
+                  aria-hidden="true"
+                />
+                <span>
+                  Orçamento / Contrato não divulgados — peso redistribuído para desempenho em campo
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </Card>
 
-      {/* Risk Alerts for the Board */}
+      {/* Modern Position KPIs (Série B 2026) */}
+      <Card className="print-avoid-break p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              KPIs Modernos na Função (Série B 2026)
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Indicadores-chave para {POSITION_LABELS[candidate.primaryPosition]} (
+              {candidate.primaryPosition}) · métricas normalizadas por 90 min
+            </p>
+          </div>
+        </div>
+        <div
+          className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${
+            modernKpis.length === 4 ? "lg:grid-cols-4 print:grid-cols-4" : "lg:grid-cols-5 print:grid-cols-5"
+          }`}
+        >
+          {modernKpis.map((kpi) => (
+            <div
+              key={kpi.key}
+              className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
+            >
+              <div className="text-[11px] font-medium text-slate-600">{kpi.label}</div>
+              <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                {kpi.formattedValue}
+              </div>
+              {benchmark && kpi.benchmarkFormattedValue && (
+                <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                  Ref. {benchmark.name}: {kpi.benchmarkFormattedValue}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Executive Verdict for the Board (3 Columns — Screen & Print) */}
       <Card className="print-avoid-break p-4 sm:p-5">
         <h3 className="text-sm font-semibold text-slate-900">
-          Alertas de Risco para a Diretoria
+          Veredito Executivo para a Diretoria
         </h3>
-        {candidate.breakdown.riskAlerts.length === 0 ? (
-          <div className="mt-2.5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-            Sem alertas críticos identificados nos dados atuais.
-          </div>
-        ) : (
-          <ul className="mt-2.5 space-y-2">
-            {candidate.breakdown.riskAlerts.map((alert) => (
-              <li
-                key={alert}
-                className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
-              >
-                <AlertTriangle
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                  aria-hidden="true"
-                />
-                <span>{alert}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="mt-3 grid gap-3 md:grid-cols-3 print:grid-cols-3">
+          {/* Column 1: Por que contratar */}
+          <section
+            aria-label="Por que contratar"
+            className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
+              <ThumbsUp className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+              <h4>Por que contratar</h4>
+            </div>
+            {strengths.length === 0 ? (
+              <p className="mt-2 text-xs leading-relaxed text-emerald-900/80">
+                Sem destaques quantitativos registrados nos dados atuais.
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-emerald-950">
+                {strengths.map((item) => (
+                  <li key={item} className="flex items-start gap-1.5">
+                    <span
+                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600"
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Column 2: Riscos / Checar em vídeo */}
+          <section
+            aria-label="Riscos e pontos para checar em vídeo"
+            className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+              {riskAlerts.length === 0 ? (
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+              )}
+              <h4>Riscos / Checar em vídeo</h4>
+            </div>
+            {riskAlerts.length === 0 ? (
+              <p className="mt-2 text-xs leading-relaxed text-amber-900/80">
+                Sem alertas críticos identificados nos dados atuais.
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-amber-950">
+                {riskAlerts.map((alert) => (
+                  <li key={alert} className="flex items-start gap-1.5">
+                    <span
+                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600"
+                      aria-hidden="true"
+                    />
+                    <span>{alert}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Column 3: O que falta apurar */}
+          <section
+            aria-label="O que falta apurar"
+            className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+              <ClipboardList className="h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden="true" />
+              <h4>O que falta apurar</h4>
+            </div>
+            {missingDataNotes.length === 0 ? (
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                Base completa — sem pendências de apuração apontadas.
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-800">
+                {missingDataNotes.map((note) => (
+                  <li key={note} className="flex items-start gap-1.5">
+                    <span
+                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-500"
+                      aria-hidden="true"
+                    />
+                    <span>{note}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </Card>
 
       {/* Side-by-Side Comparison Table */}

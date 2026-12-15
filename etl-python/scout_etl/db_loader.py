@@ -153,11 +153,16 @@ def export_seed_sql(
         lines.append(
             "INSERT INTO player_season_summaries (player_id, club_id, season_id, matches_played, "
             "matches_started, total_minutes, minutes_pct, goals, assists, goals_per_90, assists_per_90, "
-            "cards_per_90, consistency_score, data_confidence, data_source, source_note) "
+            "cards_per_90, consistency_score, avg_rating, shots_on_target_per_90, key_passes_per_90, "
+            "pass_accuracy, tackles_per_90, interceptions_per_90, duels_won_pct, dribbles_per_90, "
+            "saves_per_90, data_confidence, data_source, source_note) "
             f"SELECT p.id, c.id, s.id, {int(summary.matches_played)}, {int(summary.matches_started)}, "  # type: ignore[attr-defined]
             f"{int(summary.total_minutes)}, {_sql_float(summary.minutes_pct)}, {int(summary.goals)}, {int(summary.assists)}, "  # type: ignore[attr-defined]
             f"{_sql_float(summary.goals_per_90)}, {_sql_float(summary.assists_per_90)}, {_sql_float(summary.cards_per_90)}, "  # type: ignore[attr-defined]
             f"{_sql_float(summary.consistency_score)}, "  # type: ignore[attr-defined]
+            f"{_sql_float(summary.avg_rating)}, {_sql_float(summary.shots_on_target_per_90)}, {_sql_float(summary.key_passes_per_90)}, "  # type: ignore[attr-defined]
+            f"{_sql_float(summary.pass_accuracy)}, {_sql_float(summary.tackles_per_90)}, {_sql_float(summary.interceptions_per_90)}, "  # type: ignore[attr-defined]
+            f"{_sql_float(summary.duels_won_pct)}, {_sql_float(summary.dribbles_per_90)}, {_sql_float(summary.saves_per_90)}, "  # type: ignore[attr-defined]
             f"{_sql_str(summary.data_confidence)}, {_sql_str(summary.data_source)}, {_sql_str(summary.source_note)} "  # type: ignore[attr-defined]
             "FROM players p "
             f"JOIN clubs c ON c.external_id = {_sql_str(summary.club_external_id)} "  # type: ignore[attr-defined]
@@ -217,11 +222,16 @@ def export_seed_sql(
             lines.append(
                 "INSERT INTO player_season_summaries (player_id, club_id, season_id, matches_played, "
                 "matches_started, total_minutes, minutes_pct, goals, assists, goals_per_90, assists_per_90, "
-                "cards_per_90, consistency_score, data_confidence, data_source, source_note) "
+                "cards_per_90, consistency_score, avg_rating, shots_on_target_per_90, key_passes_per_90, "
+                "pass_accuracy, tackles_per_90, interceptions_per_90, duels_won_pct, dribbles_per_90, "
+                "saves_per_90, data_confidence, data_source, source_note) "
                 f"SELECT p.id, ps.club_id, ps.season_id, {int(summary.matches_played)}, {int(summary.matches_started)}, "
                 f"{int(summary.total_minutes)}, {_sql_float(summary.minutes_pct)}, {int(summary.goals)}, {int(summary.assists)}, "
                 f"{_sql_float(summary.goals_per_90)}, {_sql_float(summary.assists_per_90)}, {_sql_float(summary.cards_per_90)}, "
                 f"{_sql_float(summary.consistency_score)}, "
+                f"{_sql_float(summary.avg_rating)}, {_sql_float(summary.shots_on_target_per_90)}, {_sql_float(summary.key_passes_per_90)}, "
+                f"{_sql_float(summary.pass_accuracy)}, {_sql_float(summary.tackles_per_90)}, {_sql_float(summary.interceptions_per_90)}, "
+                f"{_sql_float(summary.duels_won_pct)}, {_sql_float(summary.dribbles_per_90)}, {_sql_float(summary.saves_per_90)}, "
                 f"{_sql_str(summary.data_confidence)}, {_sql_str(summary.data_source)}, {_sql_str(summary.source_note)} "
                 "FROM players p "
                 "JOIN player_stints ps ON ps.player_id = p.id "
@@ -358,9 +368,13 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                         player_id, club_id, season_id, matches_played, matches_started,
                         total_minutes, minutes_pct, goals, assists, goals_per_90,
                         assists_per_90, cards_per_90, consistency_score,
+                        avg_rating, shots_on_target_per_90, key_passes_per_90,
+                        pass_accuracy, tackles_per_90, interceptions_per_90,
+                        duels_won_pct, dribbles_per_90, saves_per_90,
                         data_confidence, data_source, source_note
                     )
-                    SELECT p.id, c.id, s.id, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                    SELECT p.id, c.id, s.id, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                           %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     FROM players p, clubs c, seasons s
                     JOIN competitions comp ON s.competition_id = comp.id
                     WHERE p.external_id = %s AND c.external_id = %s
@@ -376,6 +390,15 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                         assists_per_90 = EXCLUDED.assists_per_90,
                         cards_per_90 = EXCLUDED.cards_per_90,
                         consistency_score = EXCLUDED.consistency_score,
+                        avg_rating = EXCLUDED.avg_rating,
+                        shots_on_target_per_90 = EXCLUDED.shots_on_target_per_90,
+                        key_passes_per_90 = EXCLUDED.key_passes_per_90,
+                        pass_accuracy = EXCLUDED.pass_accuracy,
+                        tackles_per_90 = EXCLUDED.tackles_per_90,
+                        interceptions_per_90 = EXCLUDED.interceptions_per_90,
+                        duels_won_pct = EXCLUDED.duels_won_pct,
+                        dribbles_per_90 = EXCLUDED.dribbles_per_90,
+                        saves_per_90 = EXCLUDED.saves_per_90,
                         data_confidence = EXCLUDED.data_confidence,
                         data_source = EXCLUDED.data_source,
                         source_note = EXCLUDED.source_note,
@@ -392,6 +415,15 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                         summary.assists_per_90,
                         summary.cards_per_90,
                         summary.consistency_score,
+                        summary.avg_rating,
+                        summary.shots_on_target_per_90,
+                        summary.key_passes_per_90,
+                        summary.pass_accuracy,
+                        summary.tackles_per_90,
+                        summary.interceptions_per_90,
+                        summary.duels_won_pct,
+                        summary.dribbles_per_90,
+                        summary.saves_per_90,
                         summary.data_confidence,
                         summary.data_source,
                         summary.source_note,

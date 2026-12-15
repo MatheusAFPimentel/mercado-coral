@@ -63,6 +63,33 @@ public class PlayerSeasonSummary {
     @Column(name = "prev_season_minutes")
     private Integer prevSeasonMinutes;
 
+    @Column(name = "avg_rating", precision = 4, scale = 2)
+    private BigDecimal avgRating;
+
+    @Column(name = "shots_on_target_per_90", precision = 5, scale = 2)
+    private BigDecimal shotsOnTargetPer90;
+
+    @Column(name = "key_passes_per_90", precision = 5, scale = 2)
+    private BigDecimal keyPassesPer90;
+
+    @Column(name = "pass_accuracy", precision = 5, scale = 2)
+    private BigDecimal passAccuracy;
+
+    @Column(name = "tackles_per_90", precision = 5, scale = 2)
+    private BigDecimal tacklesPer90;
+
+    @Column(name = "interceptions_per_90", precision = 5, scale = 2)
+    private BigDecimal interceptionsPer90;
+
+    @Column(name = "duels_won_pct", precision = 5, scale = 2)
+    private BigDecimal duelsWonPct;
+
+    @Column(name = "dribbles_per_90", precision = 5, scale = 2)
+    private BigDecimal dribblesPer90;
+
+    @Column(name = "saves_per_90", precision = 5, scale = 2)
+    private BigDecimal savesPer90;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "data_confidence", nullable = false, length = 20)
     private DataConfidence dataConfidence = DataConfidence.UNAVAILABLE;
@@ -93,6 +120,15 @@ public class PlayerSeasonSummary {
     public Integer getPrevSeasonYear() { return prevSeasonYear; }
     public Integer getPrevSeasonMatches() { return prevSeasonMatches; }
     public Integer getPrevSeasonMinutes() { return prevSeasonMinutes; }
+    public BigDecimal getAvgRating() { return avgRating; }
+    public BigDecimal getShotsOnTargetPer90() { return shotsOnTargetPer90; }
+    public BigDecimal getKeyPassesPer90() { return keyPassesPer90; }
+    public BigDecimal getPassAccuracy() { return passAccuracy; }
+    public BigDecimal getTacklesPer90() { return tacklesPer90; }
+    public BigDecimal getInterceptionsPer90() { return interceptionsPer90; }
+    public BigDecimal getDuelsWonPct() { return duelsWonPct; }
+    public BigDecimal getDribblesPer90() { return dribblesPer90; }
+    public BigDecimal getSavesPer90() { return savesPer90; }
     public DataConfidence getDataConfidence() { return dataConfidence; }
     public String getDataSource() { return dataSource; }
     public String getSourceNote() { return sourceNote; }
