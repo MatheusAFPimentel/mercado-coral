@@ -57,7 +57,8 @@ class ScoutingApiIntegrationTest {
 
     @Test
     void shouldReturnSantaCruzAsFocusClubAndExposeExactly18RealPublicPlayersWithoutInventedStats() throws Exception {
-        assertThat(summaryRepository.count()).isZero();
+        // V5 loads official 2026 market summaries from API-Football v3, while Santa Cruz 2027 squad keeps 0 invented stats
+        assertThat(summaryRepository.count()).isGreaterThan(0L);
 
         MvcResult focusRes = mockMvc.perform(get("/api/v1/clubs/focus"))
                 .andExpect(status().isOk())
@@ -112,16 +113,27 @@ class ScoutingApiIntegrationTest {
     }
 
     @Test
-    void shouldAllowPublicReadAccessWithoutJwtAndReturnZeroInventedMarketCandidates() throws Exception {
+    void shouldAllowPublicReadAccessWithoutJwtAndReturnOfficial2026MarketCandidates() throws Exception {
         long santaClubId = getFocusClubId();
 
-        // Recommendations open without JWT; since no market players were invented, returns empty list gracefully
-        mockMvc.perform(get("/api/v1/scouting/recommendations")
+        // Recommendations open without JWT; V5 provides real official 2026 market athletes from API-Football v3
+        MvcResult recRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("minMinutesPct", "0"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.targetClub.shortName").value("STA"))
-                .andExpect(jsonPath("$.recommendations", hasSize(0)));
+                .andExpect(jsonPath("$.recommendations", hasSize(greaterThan(0))))
+                .andReturn();
+
+        JsonNode recommendations = objectMapper.readTree(recRes.getResponse().getContentAsString()).get("recommendations");
+        for (JsonNode candidate : recommendations) {
+            assertThat(candidate.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
+            assertThat(candidate.get("dataSource").asText()).isEqualTo("API-Football v3");
+            assertThat(candidate.get("hasOfficialStats").asBoolean()).isTrue();
+            assertThat(candidate.get("salaryTierEstimate").isNull()).isTrue();
+            assertThat(candidate.get("contractUntil").isNull()).isTrue();
+            assertThat(candidate.get("currentClubName").asText()).doesNotContainIgnoringCase("Santa Cruz");
+        }
 
         // Compare open without JWT (comparing a Santa Cruz player against club 2)
         JsonNode squad = objectMapper.readTree(

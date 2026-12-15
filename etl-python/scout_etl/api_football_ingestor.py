@@ -59,6 +59,8 @@ def normalize_api_football_payloads(
     payloads: list[dict[str, Any]],
     league_id: int,
     season_year: int,
+    min_minutes: int = 0,
+    exclude_club_names: tuple[str, ...] = (),
 ) -> DemoDataset:
     """
     Transform raw API-Football v3 /players payloads into normalized ScoutCoral records.
@@ -66,7 +68,8 @@ def normalize_api_football_payloads(
     """
     comp_ext_id = f"apifb-league-{league_id}"
     season_ext_id = f"apifb-season-{league_id}-{season_year}"
-    source_note = f"API-Football v3 (league={league_id}, season={season_year})"
+    source_note = f"Estatísticas oficiais da temporada {season_year} (API-Football v3)"
+    excluded_tokens = tuple(t.strip().lower() for t in exclude_club_names if t.strip())
 
     competitions_by_id: dict[str, Competition] = {}
     clubs_by_id: dict[str, Club] = {}
@@ -97,16 +100,33 @@ def normalize_api_football_payloads(
         if not player_raw.get("id") or not stats_list:
             continue
 
-        # Select primary stat block matching the requested league (or first available)
-        selected_stat = next(
-            (s for s in stats_list if (s.get("league") or {}).get("id") == league_id),
-            stats_list[0],
-        )
+        # Select primary stat block matching the requested league with highest minutes (or first available)
+        league_stats = [
+            s for s in stats_list if (s.get("league") or {}).get("id") == league_id
+        ]
+        if league_stats:
+            selected_stat = max(
+                league_stats,
+                key=lambda s: _safe_int((s.get("games") or {}).get("minutes"), 0),
+            )
+        else:
+            selected_stat = stats_list[0]
         league_raw = selected_stat.get("league") or {}
         team_raw = selected_stat.get("team") or {}
         games_raw = selected_stat.get("games") or {}
         goals_raw = selected_stat.get("goals") or {}
         cards_raw = selected_stat.get("cards") or {}
+
+        team_id = team_raw.get("id")
+        if team_id is None:
+            continue
+        team_name = str(team_raw.get("name") or f"Club {team_id}").strip()
+        if excluded_tokens and any(tok in team_name.lower() for tok in excluded_tokens):
+            continue
+
+        total_minutes = _safe_int(games_raw.get("minutes"), 0)
+        if total_minutes < min_minutes:
+            continue
 
         if comp_ext_id not in competitions_by_id:
             competitions_by_id[comp_ext_id] = Competition(
@@ -116,12 +136,8 @@ def normalize_api_football_payloads(
                 tier_level=_LEAGUE_TIER_MAP.get(league_id, 3),
             )
 
-        team_id = team_raw.get("id")
-        if team_id is None:
-            continue
         club_ext_id = f"apifb-club-{team_id}"
         if club_ext_id not in clubs_by_id:
-            team_name = str(team_raw.get("name") or f"Club {team_id}")
             clubs_by_id[club_ext_id] = Club(
                 external_id=club_ext_id,
                 name=team_name,
@@ -236,6 +252,9 @@ def ingest_from_api_football(
     season_year: int,
     max_pages: int = 5,
     team_id: int | None = None,
+    league_max_pages: dict[int, int] | None = None,
+    min_minutes: int = 0,
+    exclude_club_names: tuple[str, ...] = (),
 ) -> DemoDataset:
     """
     Fetch paginated player data from API-Football v3 across the configured leagues,
@@ -248,9 +267,13 @@ def ingest_from_api_football(
     stints: dict[tuple[str, str, str], PlayerStint] = {}
     summaries: dict[tuple[str, str, str], PlayerSeasonSummary] = {}
 
-    safe_max_pages = max(1, max_pages)
-
     for league_id in league_ids:
+        target_pages = (
+            league_max_pages.get(league_id, max_pages)
+            if league_max_pages is not None
+            else max_pages
+        )
+        safe_max_pages = max(1, target_pages)
         payloads: list[dict[str, Any]] = []
         for page in range(1, safe_max_pages + 1):
             payload = client.fetch_players_by_league(
@@ -265,7 +288,13 @@ def ingest_from_api_football(
             if page >= total_pages:
                 break
 
-        league_dataset = normalize_api_football_payloads(payloads, league_id, season_year)
+        league_dataset = normalize_api_football_payloads(
+            payloads,
+            league_id,
+            season_year,
+            min_minutes=min_minutes,
+            exclude_club_names=exclude_club_names,
+        )
         for c in league_dataset.competitions:
             competitions[c.external_id] = c
         for s in league_dataset.seasons:

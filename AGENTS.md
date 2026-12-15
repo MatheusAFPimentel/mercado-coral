@@ -20,6 +20,21 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 - Passar apenas o contexto necessário para cada agente (ex.: `git diff` em revisões em vez de re-ler o repositório inteiro).
 - Agrupar tarefas relacionadas e evitar loops redundantes, **sem nunca sacrificar revisões independentes de segurança (Rildo) ou qualidade (Ênio/Plinio)**.
 
+## Checklist Obrigatório Pré-Deploy (Lembrete Rildo — AppSec)
+- **ROTACIONAR `API_FOOTBALL_KEY`** no painel da API-Sports antes de qualquer deploy ou publicação (chave anterior trafegou em histórico de chat).
+- Definir `JWT_SECRET` forte (>= 32 bytes aleatórios) em variável de ambiente de produção e remover credenciais default (`scoutcoral_dev`).
+- Restringir `POST/PUT/DELETE /api/v1/clubs/*/needs/**` a `ROLE_ADMIN` e habilitar rate limiting em `/api/v1/auth/*`.
+
+## Estado Atual do Projeto (Memória Compartilhada — Todos os Agentes)
+- **Foco do Produto (Building in Public):** Análise 100% focada no **Santa Cruz FC (Temporada 2027)** (`GET /api/v1/clubs/focus`), leitura pública aberta e login público simples (Spring Security + BCrypt + JWT HS256) para cada usuário gerenciar sua própria Shortlist isolada por `user_id`.
+- **Proveniência & Zero Dados Inventados:** Migrações `V1`→`V5` (H2 local + PostgreSQL 16):
+  - `V4`: **18 atletas reais** do elenco 2027 do Santa Cruz FC (`Matheus Albino` como `OFFICIAL`; demais 17 como `NEWS_RUMOR`, salários/contratos `NULL` = `"Não divulgado"`).
+  - `V5`: **234 atletas reais oficiais** de **20 clubes da Série B 2026** ingeridos via **API-Football v3** (`data_confidence = OFFICIAL`, `total_minutes > 0`, salários/contratos/pé dominante `NULL` sem invenção). *(Nota: `league=75` Série C 2026 retornou 0 atletas na API-Football no momento da carga.)*
+- **Specs SDD Aprovadas (`docs/specs/`):**
+  - `SPEC-001-frontend-ux-simplification.md` (concluída — AppShell sidebar 3 passos, sub-abas no Raio-X, filtros retráteis no Radar, ShortlistPage).
+  - `SPEC-002-santa-cruz-real-data-provenance-public-auth.md` (concluída — proveniência, foco Santa Cruz, login público JWT, ETL real API-Football).
+- **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V5` (`http://localhost:8080`) e frontend Vite (`http://localhost:5173`). `.env` local (gitignored) contém `API_FOOTBALL_KEY` no plano pago.
+
 ## Atribuição de Modelos & Execução em Runtime
 - `AGENTS.md` e os arquivos `.agents/skills/*/SKILL.md` funcionam como **contratos declarativos de documentação e governança** da equipe, e **não** como um motor automático de troca de modelos em tempo de execução.
 - O modelo de LLM efetivamente utilizado durante a execução é selecionado na **configuração de runtime da IDE, do orquestrador ou na invocação de subagentes**, adotando os modelos listados na tabela acima e em cada skill como a especificação oficial de equipe deste projeto.

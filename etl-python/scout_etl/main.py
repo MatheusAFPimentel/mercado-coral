@@ -49,6 +49,24 @@ def parse_args() -> argparse.Namespace:
         help="Maximum pages per league to protect free-tier API-Football daily quota.",
     )
     parser.add_argument(
+        "--league-pages",
+        type=str,
+        default=None,
+        help="Optional per-league page limits as 'leagueId:pages,leagueId:pages' (e.g., '72:12,75:8').",
+    )
+    parser.add_argument(
+        "--min-minutes",
+        type=int,
+        default=0,
+        help="Minimum total minutes played in the season to include a player.",
+    )
+    parser.add_argument(
+        "--exclude-clubs",
+        type=str,
+        default="",
+        help="Comma-separated club name substrings to exclude (e.g., 'Santa Cruz').",
+    )
+    parser.add_argument(
         "--team-id",
         type=int,
         default=None,
@@ -71,6 +89,23 @@ def _parse_league_ids(raw: str) -> list[int]:
     if not ids:
         raise ValueError("At least one league ID must be provided via --league-ids.")
     return ids
+
+
+def _parse_league_pages(raw: str) -> tuple[list[int], dict[int, int]]:
+    league_ids: list[int] = []
+    pages_map: dict[int, int] = {}
+    for token in raw.split(","):
+        cleaned = token.strip()
+        if not cleaned:
+            continue
+        league_str, pages_str = cleaned.split(":", 1)
+        lid = int(league_str.strip())
+        pages = int(pages_str.strip())
+        league_ids.append(lid)
+        pages_map[lid] = pages
+    if not league_ids:
+        raise ValueError("At least one league:pages entry must be provided via --league-pages.")
+    return league_ids, pages_map
 
 
 def run_coverage_check(settings: Settings) -> None:
@@ -105,7 +140,14 @@ def main() -> None:
         return
 
     if args.source == "api-football":
-        league_ids = _parse_league_ids(args.league_ids)
+        league_max_pages: dict[int, int] | None = None
+        if args.league_pages:
+            league_ids, league_max_pages = _parse_league_pages(args.league_pages)
+        else:
+            league_ids = _parse_league_ids(args.league_ids)
+        exclude_clubs = tuple(
+            tok.strip() for tok in args.exclude_clubs.split(",") if tok.strip()
+        )
         client = ApiFootballClient(settings.api_football_key, settings.api_football_base_url)
         try:
             dataset = ingest_from_api_football(
@@ -114,6 +156,9 @@ def main() -> None:
                 season_year=args.season,
                 max_pages=args.max_pages,
                 team_id=args.team_id,
+                league_max_pages=league_max_pages,
+                min_minutes=args.min_minutes,
+                exclude_club_names=exclude_clubs,
             )
         finally:
             client.close()

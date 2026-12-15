@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from scout_etl.api_football_ingestor import (
@@ -9,6 +10,7 @@ from scout_etl.api_football_ingestor import (
     normalize_api_football_payloads,
     parse_height_cm,
 )
+from scout_etl.db_loader import export_seed_sql
 
 
 def _sample_page_payload(page: int = 1, total_pages: int = 1) -> dict[str, Any]:
@@ -130,7 +132,7 @@ def test_normalize_api_football_payloads_preserves_official_provenance_and_never
     assert gk.birth_date == "1995-02-04"
     assert gk.data_confidence == OFFICIAL_CONFIDENCE
     assert gk.data_source == API_FOOTBALL_SOURCE
-    assert gk.source_note == "API-Football v3 (league=72, season=2026)"
+    assert gk.source_note == "Estatísticas oficiais da temporada 2026 (API-Football v3)"
 
     for stint in dataset.stints:
         assert stint.data_confidence == "OFFICIAL"
@@ -163,3 +165,75 @@ def test_ingest_from_api_football_respects_max_pages_quota_guard() -> None:
     assert len(dataset.players) == 6
     assert all(p.data_confidence == "OFFICIAL" for p in dataset.players)
     assert all(s.salary_tier_estimate is None for s in dataset.stints)
+
+
+def test_normalize_excludes_club_and_zero_minute_players() -> None:
+    payload = _sample_page_payload(page=1, total_pages=1)
+    # Add a third player from another club with 0 minutes and a fourth with 450 minutes
+    payload["response"].append(
+        {
+            "player": {"id": 3001, "name": "Reserva Zero", "birth": {"date": "2001-01-01"}, "nationality": "Brazil"},
+            "statistics": [
+                {
+                    "team": {"id": 1300, "name": "CRB", "logo": None},
+                    "league": {"id": 72, "name": "Serie B", "country": "Brazil", "season": 2026},
+                    "games": {"appearences": 0, "lineups": 0, "minutes": 0, "position": "Midfielder"},
+                    "goals": {"total": 0, "assists": 0},
+                    "cards": {"yellow": 0, "red": 0},
+                }
+            ],
+        }
+    )
+    payload["response"].append(
+        {
+            "player": {"id": 3002, "name": "Titular CRB", "birth": {"date": "1998-05-10"}, "nationality": "Brazil"},
+            "statistics": [
+                {
+                    "team": {"id": 1300, "name": "CRB", "logo": None},
+                    "league": {"id": 72, "name": "Serie B", "country": "Brazil", "season": 2026},
+                    "games": {"appearences": 6, "lineups": 5, "minutes": 450, "position": "Midfielder"},
+                    "goals": {"total": 2, "assists": 1},
+                    "cards": {"yellow": 1, "red": 0},
+                }
+            ],
+        }
+    )
+
+    dataset = normalize_api_football_payloads(
+        payloads=[payload],
+        league_id=72,
+        season_year=2026,
+        min_minutes=1,
+        exclude_club_names=("Santa Cruz",),
+    )
+
+    assert [c.name for c in dataset.clubs] == ["CRB"]
+    assert [p.name for p in dataset.players] == ["Titular CRB"]
+    assert len(dataset.stints) == 1
+    assert len(dataset.summaries) == 1
+    assert dataset.summaries[0].total_minutes == 450
+
+
+def test_export_seed_sql_is_idempotent_and_includes_provenance_columns(tmp_path: Path) -> None:
+    payload = _sample_page_payload(page=1, total_pages=1)
+    # Set second player to 0 minutes to verify export_seed_sql filters total_minutes > 0
+    payload["response"][1]["statistics"][0]["games"]["minutes"] = 0
+
+    dataset = normalize_api_football_payloads(
+        payloads=[payload],
+        league_id=72,
+        season_year=2026,
+    )
+    out_sql = tmp_path / "V5__test.sql"
+    export_seed_sql(dataset, out_sql)
+
+    sql = out_sql.read_text(encoding="utf-8")
+    assert "WHERE NOT EXISTS (SELECT 1 FROM competitions WHERE external_id = 'apifb-league-72')" in sql
+    assert "SELECT comp.id, 2026, TRUE" in sql
+    assert "WHERE NOT EXISTS (SELECT 1 FROM clubs WHERE external_id = 'apifb-club-1200')" in sql
+    assert "WHERE NOT EXISTS (SELECT 1 FROM players WHERE external_id = 'apifb-player-1001')" in sql
+    assert "apifb-player-2001" not in sql  # filtered out because total_minutes == 0
+    assert "data_confidence, data_source, source_note" in sql
+    assert "'OFFICIAL', 'API-Football v3', 'Estatísticas oficiais da temporada 2026 (API-Football v3)'" in sql
+    assert "WHERE ps.player_id = p.id AND ps.club_id = c.id AND ps.season_id = s.id" in sql
+    assert "WHERE pss.player_id = p.id AND pss.club_id = c.id AND pss.season_id = s.id" in sql
