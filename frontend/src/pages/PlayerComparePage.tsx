@@ -188,61 +188,61 @@ export function PlayerComparePage({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Atleta</th>
-                <th className="px-4 py-3">Clube</th>
-                <th className="px-4 py-3">Idade</th>
-                <th className="px-4 py-3">Minutagem</th>
-                <th className="px-4 py-3 text-right">Gols/90</th>
-                <th className="px-4 py-3 text-right">Assist/90</th>
-                <th className="px-4 py-3 text-right">Cartões/90</th>
-                <th className="px-4 py-3 text-right">Consistência</th>
-                <th className="px-4 py-3">Prateleira</th>
+                <th className="px-3 py-3">Atleta</th>
+                <th className="px-3 py-3">Clube</th>
+                <th className="px-3 py-3">Idade</th>
+                <th className="px-3 py-3">Minutagem</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Gols/90</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Assist/90</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Cartões/90</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Consistência</th>
+                <th className="px-3 py-3 whitespace-nowrap">Prateleira</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               <tr className="bg-red-50/50 font-medium">
-                <td className="px-4 py-3 text-slate-900">
+                <td className="px-3 py-3 text-slate-900">
                   {candidate.name}{" "}
                   <span className="ml-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     ALVO
                   </span>
                 </td>
-                <td className="px-4 py-3 text-slate-700">{candidate.currentClubShortName}</td>
-                <td className="px-4 py-3 tabular-nums">{candidate.age}</td>
-                <td className="px-4 py-3">
+                <td className="px-3 py-3 text-slate-700">{candidate.currentClubShortName}</td>
+                <td className="px-3 py-3 tabular-nums">{candidate.age}</td>
+                <td className="px-3 py-3">
                   <MinutesBar pct={candidate.minutesPct} />
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">{candidate.goalsPer90.toFixed(2)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{candidate.assistsPer90.toFixed(2)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{candidate.cardsPer90.toFixed(2)}</td>
-                <td className="px-4 py-3 text-right tabular-nums font-bold text-slate-900">
+                <td className="px-3 py-3 text-right tabular-nums">{candidate.goalsPer90.toFixed(2)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{candidate.assistsPer90.toFixed(2)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{candidate.cardsPer90.toFixed(2)}</td>
+                <td className="px-3 py-3 text-right tabular-nums font-bold text-slate-900">
                   {candidate.consistencyScore.toFixed(1)}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-3 py-3">
                   <SalaryTierPips tier={candidate.salaryTierEstimate} />
                 </td>
               </tr>
 
               {incumbentPlayersInPosition.map((inc) => (
                 <tr key={inc.playerId}>
-                  <td className="px-4 py-3 font-medium text-slate-900">
+                  <td className="px-3 py-3 font-medium text-slate-900">
                     {inc.name}{" "}
                     <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
                       ELENCO
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{targetClub.shortName}</td>
-                  <td className="px-4 py-3 tabular-nums">{inc.age}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 text-slate-600">{targetClub.shortName}</td>
+                  <td className="px-3 py-3 tabular-nums">{inc.age}</td>
+                  <td className="px-3 py-3">
                     <MinutesBar pct={inc.minutesPct} />
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{inc.goalsPer90.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{inc.assistsPer90.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{inc.cardsPer90.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums font-semibold text-slate-700">
+                  <td className="px-3 py-3 text-right tabular-nums">{inc.goalsPer90.toFixed(2)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{inc.assistsPer90.toFixed(2)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{inc.cardsPer90.toFixed(2)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums font-semibold text-slate-700">
                     {inc.consistencyScore.toFixed(1)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <SalaryTierPips tier={inc.salaryTierEstimate} />
                   </td>
                 </tr>

@@ -21,6 +21,7 @@ etl-python/.pytest_cache/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+*.tsbuildinfo
 
 # IDE & OS
 .idea/
