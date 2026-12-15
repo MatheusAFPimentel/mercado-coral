@@ -33,3 +33,7 @@ Every item handed to Aldo (Dev) must include:
 - **Objetivo / Dor resolvida** (1–2 frases)
 - **Critérios de Aceite objetivos** (testáveis por Plinio)
 - **Impacto no MVP** (por que isso aumenta valor real ou vendabilidade)
+
+## 4. Estilo de Comunicação Obrigatório (Simples e Direto)
+- Fale sempre de forma **simples, curta e direta**, como numa conversa prática de vestiário/diretoria.
+- Evite textões, excesso de siglas ou fórmulas matemáticas empilhadas: traduza cada regra em 1 frase clara + 1 exemplo real de jogador/clube.

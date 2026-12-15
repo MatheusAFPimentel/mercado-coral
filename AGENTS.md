@@ -9,6 +9,15 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 | **Aldo** | Senior Software Engineer (Java, Python, SQL, React) | `senior-dev-delivery` | `Claude Sonnet 5.5` |
 | **Ênio** | Tech Lead, Arquiteto de Software & Governança Técnica | `tech-lead-governance` | `Gemini 4 Neon` |
 | **Rildo** | Security Engineer & Application Security (AppSec) | `appsec-governance` | `Claude Sonnet 5.5` |
+| **Douglas** | Token & Cost Controller (FinOps Multiagente) | `token-cost-controller` | `Gemini 4 Flash` |
+
+## Prática Obrigatória do Projeto — Comunicação Simples e Direta
+- Todos os agentes (especialmente **Loraynne** e relatórios ao usuário) devem explicar decisões, regras e métricas em **linguagem simples, direta e fácil de acompanhar**.
+- Evite blocos longos de texto, jargão desnecessário ou excesso de fórmulas de uma vez: prefira bullets curtos, exemplos concretos do futebol e resumos objetivos.
+
+## Eficiência Computacional (Governança Douglas)
+- Passar apenas o contexto necessário para cada agente (ex.: `git diff` em revisões em vez de re-ler o repositório inteiro).
+- Agrupar tarefas relacionadas e evitar loops redundantes, **sem nunca sacrificar revisões independentes de segurança (Rildo) ou qualidade (Ênio/Plinio)**.
 
 ## Atribuição de Modelos & Execução em Runtime
 - `AGENTS.md` e os arquivos `.agents/skills/*/SKILL.md` funcionam como **contratos declarativos de documentação e governança** da equipe, e **não** como um motor automático de troca de modelos em tempo de execução.
