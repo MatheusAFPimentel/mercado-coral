@@ -42,6 +42,16 @@ public class Player {
     @Column(name = "photo_url", length = 500)
     private String photoUrl;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "data_confidence", nullable = false, length = 20)
+    private DataConfidence dataConfidence = DataConfidence.UNAVAILABLE;
+
+    @Column(name = "data_source", length = 120)
+    private String dataSource;
+
+    @Column(name = "source_note", length = 300)
+    private String sourceNote;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -55,5 +65,8 @@ public class Player {
     public Foot getPreferredFoot() { return preferredFoot; }
     public Integer getHeightCm() { return heightCm; }
     public String getPhotoUrl() { return photoUrl; }
+    public DataConfidence getDataConfidence() { return dataConfidence; }
+    public String getDataSource() { return dataSource; }
+    public String getSourceNote() { return sourceNote; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

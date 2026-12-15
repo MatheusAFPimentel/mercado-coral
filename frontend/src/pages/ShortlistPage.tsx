@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Bookmark, Compass, GitCompare, Trash2 } from "lucide-react";
+import { Bookmark, Compass, GitCompare, Lock, LogIn, Trash2 } from "lucide-react";
 import type { ShortlistItem, ShortlistStatus } from "../types/scout";
 import { SHORTLIST_STATUS_LABELS } from "../types/scout";
 import { Card } from "../components/UiPrimitives";
+import { useAuth } from "../context/AuthContext";
 
 interface Props {
   clubName: string;
@@ -39,8 +40,61 @@ export function ShortlistPage({
   onComparePlayer,
   onGoToRadar,
 }: Props) {
+  const { isAuthenticated, authLoading, openAuthModal } = useAuth();
   const [statusFilter, setStatusFilter] = useState<ShortlistStatus | "ALL">("ALL");
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
+
+  if (!authLoading && !isAuthenticated) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Shortlist de Mercado — {clubName}
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-600">
+            Sua lista privada de alvos monitorados para o {clubName}.
+          </p>
+        </div>
+
+        <Card className="p-8 sm:p-10 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+            <Lock className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="mt-4 text-base font-bold text-slate-900">
+            Crie sua shortlist pessoal do {clubName}
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+            No modo <strong>Building in Public</strong>, cada torcedor ou analista tem sua própria
+            shortlist privada com status e pareceres salvos. Entre ou crie uma conta gratuita para
+            começar.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                openAuthModal({
+                  mode: "login",
+                  message: "Entre ou crie uma conta gratuita para acessar sua shortlist pessoal.",
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              Entrar / Criar conta
+            </button>
+            <button
+              type="button"
+              onClick={onGoToRadar}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+              Explorar Radar de Mercado
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const filteredItems =
     statusFilter === "ALL"

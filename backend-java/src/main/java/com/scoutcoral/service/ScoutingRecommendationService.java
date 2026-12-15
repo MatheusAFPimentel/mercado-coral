@@ -63,7 +63,8 @@ public class ScoutingRecommendationService {
             ScoutingProfile profile,
             Boolean preContractOnly,
             String competitionName,
-            int limit
+            int limit,
+            Long currentUserId
     ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
@@ -105,7 +106,9 @@ public class ScoutingRecommendationService {
                 ? Map.of()
                 : PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByPlayerIdIn(relevantPlayerIds));
 
-        Map<Long, ShortlistStatus> shortlistByPlayer = shortlistRepository.findByClubId(targetClubId).stream()
+        Map<Long, ShortlistStatus> shortlistByPlayer = currentUserId == null
+                ? Map.of()
+                : shortlistRepository.findByUserIdAndClubId(currentUserId, targetClubId).stream()
                 .collect(Collectors.toMap(
                         ss -> ss.getPlayer().getId(),
                         ScoutingShortlist::getStatus,
@@ -138,11 +141,11 @@ public class ScoutingRecommendationService {
                             today
                     );
                 })
-                .filter(dto -> dto.age() <= effectiveMaxAge)
-                .filter(dto -> dto.minutesPct() >= effectiveMinMinutes)
-                .filter(dto -> dto.salaryTierEstimate() <= effectiveMaxSalary)
+                .filter(dto -> dto.age() == null || dto.age() <= effectiveMaxAge)
+                .filter(dto -> effectiveMinMinutes <= 0.0 || (dto.minutesPct() != null && dto.minutesPct() >= effectiveMinMinutes))
+                .filter(dto -> dto.salaryTierEstimate() == null || dto.salaryTierEstimate() <= effectiveMaxSalary)
                 .sorted(Comparator.comparingDouble(RecommendedPlayerDto::fitScore).reversed()
-                        .thenComparing(Comparator.comparingDouble(RecommendedPlayerDto::minutesPct).reversed()))
+                        .thenComparing(RecommendedPlayerDto::minutesPct, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(effectiveLimit)
                 .toList();
 
@@ -185,6 +188,7 @@ public class ScoutingRecommendationService {
 
         int reliableCount = 0;
         double ageSum = 0.0;
+        int ageCount = 0;
         boolean hasLeftFooted = false;
         PlayerStint benchmarkStint = null;
         PlayerSeasonSummary benchmarkSummary = null;
@@ -192,33 +196,39 @@ public class ScoutingRecommendationService {
 
         for (PlayerStint stint : sectorStints) {
             Player p = stint.getPlayer();
-            ageSum += PlayerMetricsMapper.computeAge(p.getBirthDate(), today);
+            Integer computedAge = PlayerMetricsMapper.computeAge(p.getBirthDate(), today);
+            if (computedAge != null) {
+                ageSum += computedAge;
+                ageCount++;
+            }
             if (p.getPreferredFoot() == Foot.LEFT || p.getPreferredFoot() == Foot.BOTH) {
                 hasLeftFooted = true;
             }
             PlayerSeasonSummary summary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
                     p.getId(), stint.getClub().getId(), stint.getSeason().getId()
             ));
-            double minPct = summary != null ? summary.getMinutesPct().doubleValue() : 0.0;
-            if (minPct >= RELIABLE_MINUTES_THRESHOLD) {
-                reliableCount++;
-            }
-            if (minPct > bestMinutesPct) {
-                bestMinutesPct = minPct;
-                benchmarkStint = stint;
-                benchmarkSummary = summary;
+            if (summary != null) {
+                double minPct = summary.getMinutesPct().doubleValue();
+                if (minPct >= RELIABLE_MINUTES_THRESHOLD) {
+                    reliableCount++;
+                }
+                if (minPct > bestMinutesPct) {
+                    bestMinutesPct = minPct;
+                    benchmarkStint = stint;
+                    benchmarkSummary = summary;
+                }
             }
         }
 
-        double sectorAvgAge = FitScoreCalculator.round2(ageSum / sectorStints.size());
+        Double sectorAvgAge = ageCount > 0 ? FitScoreCalculator.round2(ageSum / ageCount) : null;
         String benchmarkName = benchmarkStint != null ? benchmarkStint.getPlayer().getName() : null;
-        Double benchmarkMinutesPct = benchmarkStint != null ? FitScoreCalculator.round2(bestMinutesPct) : null;
+        Double benchmarkMinutesPct = benchmarkSummary != null ? FitScoreCalculator.round2(bestMinutesPct) : null;
         Double benchmarkProd = null;
-        if (benchmarkStint != null) {
-            double g90 = benchmarkSummary != null ? benchmarkSummary.getGoalsPer90().doubleValue() : 0.0;
-            double a90 = benchmarkSummary != null ? benchmarkSummary.getAssistsPer90().doubleValue() : 0.0;
-            double c90 = benchmarkSummary != null ? benchmarkSummary.getCardsPer90().doubleValue() : 0.0;
-            double consistency = benchmarkSummary != null ? benchmarkSummary.getConsistencyScore().doubleValue() : 0.0;
+        if (benchmarkSummary != null) {
+            double g90 = benchmarkSummary.getGoalsPer90().doubleValue();
+            double a90 = benchmarkSummary.getAssistsPer90().doubleValue();
+            double c90 = benchmarkSummary.getCardsPer90().doubleValue();
+            double consistency = benchmarkSummary.getConsistencyScore().doubleValue();
             benchmarkProd = FitScoreCalculator.round2(
                     fitScoreCalculator.calculateBaseProductionScore(position, g90, a90, c90, consistency)
             );
@@ -247,29 +257,33 @@ public class ScoutingRecommendationService {
             LocalDate today
     ) {
         Player player = stint.getPlayer();
-        int age = PlayerMetricsMapper.computeAge(player.getBirthDate(), today);
-        int totalMinutes = summary != null ? summary.getTotalMinutes() : 0;
-        double minutesPct = summary != null ? summary.getMinutesPct().doubleValue() : 0.0;
-        double g90 = summary != null ? summary.getGoalsPer90().doubleValue() : 0.0;
-        double a90 = summary != null ? summary.getAssistsPer90().doubleValue() : 0.0;
-        double c90 = summary != null ? summary.getCardsPer90().doubleValue() : 0.0;
-        double consistency = summary != null ? summary.getConsistencyScore().doubleValue() : 0.0;
+        Integer age = PlayerMetricsMapper.computeAge(player.getBirthDate(), today);
+        boolean hasOfficialStats = summary != null;
+        Integer totalMinutes = hasOfficialStats ? summary.getTotalMinutes() : null;
+        Double minutesPct = hasOfficialStats ? summary.getMinutesPct().doubleValue() : null;
+        Double g90 = hasOfficialStats ? summary.getGoalsPer90().doubleValue() : null;
+        Double a90 = hasOfficialStats ? summary.getAssistsPer90().doubleValue() : null;
+        Double c90 = hasOfficialStats ? summary.getCardsPer90().doubleValue() : null;
+        Double consistency = hasOfficialStats ? summary.getConsistencyScore().doubleValue() : null;
+
         int candidateCompTier = stint.getSeason().getCompetition().getTierLevel();
         boolean isSecondaryMatch = player.getPrimaryPosition() != targetPosition
                 && player.getSecondaryPosition() == targetPosition;
 
         SectorContext ctx = sectorContext != null ? sectorContext : SectorContext.empty();
-        double candidateAdjustedProd25 = fitScoreCalculator.calculateAdjustedProduction25(
-                targetPosition, totalMinutes, g90, a90, c90, consistency, candidateCompTier, targetClubTier
-        );
+        Double candidateAdjustedProd25 = hasOfficialStats
+                ? fitScoreCalculator.calculateAdjustedProduction25(
+                        targetPosition, totalMinutes, g90, a90, c90, consistency, candidateCompTier, targetClubTier
+                )
+                : null;
 
-        Double deltaMinutesPct = ctx.benchmarkMinutesPct() != null
+        Double deltaMinutesPct = (minutesPct != null && ctx.benchmarkMinutesPct() != null)
                 ? FitScoreCalculator.round2(minutesPct - ctx.benchmarkMinutesPct())
                 : null;
-        Double deltaProductionScore = ctx.benchmarkProductionScore() != null
+        Double deltaProductionScore = (candidateAdjustedProd25 != null && ctx.benchmarkProductionScore() != null)
                 ? FitScoreCalculator.round2(candidateAdjustedProd25 - ctx.benchmarkProductionScore())
                 : null;
-        Double deltaAge = ctx.sectorAvgAge() != null
+        Double deltaAge = (age != null && ctx.sectorAvgAge() != null)
                 ? FitScoreCalculator.round2(age - ctx.sectorAvgAge())
                 : null;
 
@@ -280,6 +294,7 @@ public class ScoutingRecommendationService {
                         targetPosition,
                         age,
                         maxAge,
+                        hasOfficialStats,
                         minutesPct,
                         totalMinutes,
                         g90,
@@ -322,15 +337,19 @@ public class ScoutingRecommendationService {
                 contractMonthsRemaining,
                 preContractEligible,
                 stint.getSalaryTierEstimate(),
-                summary != null ? summary.getMatchesPlayed() : 0,
+                hasOfficialStats,
+                hasOfficialStats ? summary.getMatchesPlayed() : null,
                 totalMinutes,
                 minutesPct,
-                summary != null ? summary.getGoals() : 0,
-                summary != null ? summary.getAssists() : 0,
+                hasOfficialStats ? summary.getGoals() : null,
+                hasOfficialStats ? summary.getAssists() : null,
                 g90,
                 a90,
                 c90,
                 consistency,
+                PlayerMetricsMapper.resolveConfidence(stint, player),
+                PlayerMetricsMapper.resolveDataSource(stint, player),
+                PlayerMetricsMapper.resolveSourceNote(stint, player),
                 scoreResult.totalScore(),
                 scoreResult.breakdown(),
                 squadRoleTag,
@@ -342,7 +361,10 @@ public class ScoutingRecommendationService {
         );
     }
 
-    private SquadRoleTag classifySquadRole(int reliableCount, Double deltaProduction, double minutesPct) {
+    private SquadRoleTag classifySquadRole(int reliableCount, Double deltaProduction, Double minutesPct) {
+        if (minutesPct == null) {
+            return reliableCount == 0 ? SquadRoleTag.CONTENDER : SquadRoleTag.DEPTH;
+        }
         if (reliableCount == 0 || (deltaProduction != null && deltaProduction >= 2.0 && minutesPct >= 55.0)) {
             return SquadRoleTag.STARTER;
         }

@@ -34,13 +34,16 @@ class Club:
 class Player:
     external_id: str
     name: str
-    birth_date: str
+    birth_date: str | None
     nationality: str
     primary_position: str
     secondary_position: str | None = None
     preferred_foot: str | None = None
     height_cm: int | None = None
     photo_url: str | None = None
+    data_confidence: str = "OFFICIAL"
+    data_source: str | None = None
+    source_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -51,7 +54,10 @@ class PlayerStint:
     shirt_number: int | None
     contract_until: str | None
     availability_status: str
-    salary_tier_estimate: int
+    salary_tier_estimate: int | None = None
+    data_confidence: str = "OFFICIAL"
+    data_source: str | None = None
+    source_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +91,9 @@ class PlayerSeasonSummary:
     assists_per_90: float
     cards_per_90: float
     consistency_score: float
+    data_confidence: str = "OFFICIAL"
+    data_source: str | None = None
+    source_note: str | None = None
 
 
 @dataclass(frozen=True)

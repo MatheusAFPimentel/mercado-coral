@@ -2,6 +2,7 @@ package com.scoutcoral.service;
 
 import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.Club;
+import com.scoutcoral.domain.DataConfidence;
 import com.scoutcoral.domain.Player;
 import com.scoutcoral.domain.PlayerSeasonSummary;
 import com.scoutcoral.domain.PlayerStint;
@@ -36,9 +37,9 @@ public final class PlayerMetricsMapper {
         );
     }
 
-    public static int computeAge(LocalDate birthDate, LocalDate referenceDate) {
+    public static Integer computeAge(LocalDate birthDate, LocalDate referenceDate) {
         if (birthDate == null) {
-            return 25;
+            return null;
         }
         return Math.max(15, Period.between(birthDate, referenceDate).getYears());
     }
@@ -74,15 +75,31 @@ public final class PlayerMetricsMapper {
         ));
     }
 
+    public static DataConfidence resolveConfidence(PlayerStint stint, Player player) {
+        if (stint.getDataConfidence() != null && stint.getDataConfidence() != DataConfidence.UNAVAILABLE) {
+            return stint.getDataConfidence();
+        }
+        return player.getDataConfidence() != null ? player.getDataConfidence() : DataConfidence.UNAVAILABLE;
+    }
+
+    public static String resolveDataSource(PlayerStint stint, Player player) {
+        return stint.getDataSource() != null ? stint.getDataSource() : player.getDataSource();
+    }
+
+    public static String resolveSourceNote(PlayerStint stint, Player player) {
+        return stint.getSourceNote() != null ? stint.getSourceNote() : player.getSourceNote();
+    }
+
     public static SquadPlayerDto toSquadPlayerDto(
             PlayerStint stint,
             PlayerSeasonSummary summary,
             LocalDate referenceDate
     ) {
         Player p = stint.getPlayer();
-        int age = computeAge(p.getBirthDate(), referenceDate);
+        Integer age = computeAge(p.getBirthDate(), referenceDate);
         Integer contractMonthsRemaining = computeContractMonthsRemaining(stint.getContractUntil());
         boolean preContractEligible = isPreContractEligible(stint.getAvailabilityStatus(), contractMonthsRemaining);
+        boolean hasOfficialStats = summary != null;
 
         return new SquadPlayerDto(
                 p.getId(),
@@ -99,16 +116,20 @@ public final class PlayerMetricsMapper {
                 stint.getAvailabilityStatus(),
                 stint.getSalaryTierEstimate(),
                 stint.getSeason().getCompetition().getName(),
-                summary != null ? summary.getMatchesPlayed() : 0,
-                summary != null ? summary.getMatchesStarted() : 0,
-                summary != null ? summary.getTotalMinutes() : 0,
-                summary != null ? summary.getMinutesPct().doubleValue() : 0.0,
-                summary != null ? summary.getGoals() : 0,
-                summary != null ? summary.getAssists() : 0,
-                summary != null ? summary.getGoalsPer90().doubleValue() : 0.0,
-                summary != null ? summary.getAssistsPer90().doubleValue() : 0.0,
-                summary != null ? summary.getCardsPer90().doubleValue() : 0.0,
-                summary != null ? summary.getConsistencyScore().doubleValue() : 0.0
+                hasOfficialStats,
+                hasOfficialStats ? summary.getMatchesPlayed() : null,
+                hasOfficialStats ? summary.getMatchesStarted() : null,
+                hasOfficialStats ? summary.getTotalMinutes() : null,
+                hasOfficialStats ? summary.getMinutesPct().doubleValue() : null,
+                hasOfficialStats ? summary.getGoals() : null,
+                hasOfficialStats ? summary.getAssists() : null,
+                hasOfficialStats ? summary.getGoalsPer90().doubleValue() : null,
+                hasOfficialStats ? summary.getAssistsPer90().doubleValue() : null,
+                hasOfficialStats ? summary.getCardsPer90().doubleValue() : null,
+                hasOfficialStats ? summary.getConsistencyScore().doubleValue() : null,
+                resolveConfidence(stint, p),
+                resolveDataSource(stint, p),
+                resolveSourceNote(stint, p)
         );
     }
 }

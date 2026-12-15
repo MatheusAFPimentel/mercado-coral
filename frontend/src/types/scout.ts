@@ -5,6 +5,30 @@ export type ShortlistStatus = "SUGGESTED" | "WATCHING" | "CONTACTED" | "DISCARDE
 export type Foot = "RIGHT" | "LEFT" | "BOTH";
 export type ScoutingProfile = "BALANCED" | "WIN_NOW" | "VALUE_MARKET" | "YOUTH_UPSIDE";
 export type SquadRoleTag = "STARTER" | "CONTENDER" | "DEPTH";
+export type DataConfidence = "OFFICIAL" | "NEWS_RUMOR" | "ESTIMATE" | "UNAVAILABLE";
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresInSeconds: number;
+  user: AuthUser;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+}
 
 export const POSITION_LABELS: Record<Position, string> = {
   GOL: "Goleiro",
@@ -82,7 +106,7 @@ export interface ClubSummary {
 export interface SquadPlayer {
   playerId: number;
   name: string;
-  age: number;
+  age: number | null;
   primaryPosition: Position;
   secondaryPosition: Position | null;
   preferredFoot: Foot | null;
@@ -92,18 +116,22 @@ export interface SquadPlayer {
   contractMonthsRemaining: number | null;
   preContractEligible: boolean;
   availabilityStatus: AvailabilityStatus;
-  salaryTierEstimate: number;
+  salaryTierEstimate: number | null;
   competitionName: string;
-  matchesPlayed: number;
-  matchesStarted: number;
-  totalMinutes: number;
-  minutesPct: number;
-  goals: number;
-  assists: number;
-  goalsPer90: number;
-  assistsPer90: number;
-  cardsPer90: number;
-  consistencyScore: number;
+  hasOfficialStats: boolean;
+  matchesPlayed: number | null;
+  matchesStarted: number | null;
+  totalMinutes: number | null;
+  minutesPct: number | null;
+  goals: number | null;
+  assists: number | null;
+  goalsPer90: number | null;
+  assistsPer90: number | null;
+  cardsPer90: number | null;
+  consistencyScore: number | null;
+  dataConfidence: DataConfidence;
+  dataSource: string | null;
+  sourceNote: string | null;
 }
 
 export interface PositionGap {
@@ -112,8 +140,8 @@ export interface PositionGap {
   totalPlayers: number;
   reliablePlayers: number;
   expiringContracts: number;
-  averageAge: number;
-  averageMinutesPct: number;
+  averageAge: number | null;
+  averageMinutesPct: number | null;
   gapSeverity: Priority;
   diagnosis: string;
 }
@@ -133,8 +161,9 @@ export interface ClubNeed {
 export interface SquadAnalysisResponse {
   club: ClubSummary;
   squadSize: number;
-  averageAge: number;
+  averageAge: number | null;
   expiringContractsCount: number;
+  officialStatsCount: number;
   positionGaps: PositionGap[];
   players: SquadPlayer[];
   configuredNeeds: ClubNeed[];
@@ -160,7 +189,7 @@ export interface ScoreBreakdown {
 export interface RecommendedPlayer {
   playerId: number;
   name: string;
-  age: number;
+  age: number | null;
   primaryPosition: Position;
   secondaryPosition: Position | null;
   preferredFoot: Foot | null;
@@ -173,16 +202,20 @@ export interface RecommendedPlayer {
   contractUntil: string | null;
   contractMonthsRemaining: number | null;
   preContractEligible: boolean;
-  salaryTierEstimate: number;
-  matchesPlayed: number;
-  totalMinutes: number;
-  minutesPct: number;
-  goals: number;
-  assists: number;
-  goalsPer90: number;
-  assistsPer90: number;
-  cardsPer90: number;
-  consistencyScore: number;
+  salaryTierEstimate: number | null;
+  hasOfficialStats: boolean;
+  matchesPlayed: number | null;
+  totalMinutes: number | null;
+  minutesPct: number | null;
+  goals: number | null;
+  assists: number | null;
+  goalsPer90: number | null;
+  assistsPer90: number | null;
+  cardsPer90: number | null;
+  consistencyScore: number | null;
+  dataConfidence: DataConfidence;
+  dataSource: string | null;
+  sourceNote: string | null;
   fitScore: number;
   breakdown: ScoreBreakdown;
   squadRoleTag: SquadRoleTag;

@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import type {
   ClubNeed,
   PlayerComparisonResponse,
@@ -22,6 +23,7 @@ import {
 import {
   AvailabilityBadge,
   Card,
+  DataConfidenceBadge,
   DeltaPill,
   FitScoreBadge,
   MinutesBar,
@@ -56,6 +58,7 @@ export function PlayerComparePage({
   onShortlistChanged,
   onNotify,
 }: Props) {
+  const { isAuthenticated, openAuthModal } = useAuth();
   const [comparison, setComparison] = useState<PlayerComparisonResponse | null>(null);
   const [status, setStatus] = useState<ShortlistStatus>("WATCHING");
   const [notes, setNotes] = useState<string>("");
@@ -98,6 +101,12 @@ export function PlayerComparePage({
 
   async function handleSave() {
     if (!comparison) return;
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para salvar pareceres na sua shortlist pessoal.",
+      });
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -241,6 +250,11 @@ export function PlayerComparePage({
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{candidate.name}</h2>
                 <SquadRoleBadge role={candidate.squadRoleTag} />
+                <DataConfidenceBadge
+                  confidence={candidate.dataConfidence}
+                  source={candidate.dataSource}
+                  note={candidate.sourceNote}
+                />
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
                   {candidate.primaryPosition}
                 </span>
@@ -260,11 +274,15 @@ export function PlayerComparePage({
               <p className="mt-1.5 text-sm text-slate-600">
                 <strong className="text-slate-900">{candidate.currentClubName}</strong> (
                 {candidate.competitionName}) ·{" "}
-                <span className="tabular-nums">{candidate.age} anos</span>
+                <span className="tabular-nums">
+                  {candidate.age !== null ? `${candidate.age} anos` : "Idade não divulgada"}
+                </span>
                 {candidate.preferredFoot ? ` · ${FOOT_LABELS[candidate.preferredFoot]}` : ""}
                 {candidate.secondaryPosition ? ` · Também atua como ${candidate.secondaryPosition}` : ""}
                 {candidate.heightCm ? ` · ${candidate.heightCm} cm` : ""}
-                {candidate.contractUntil ? ` · Contrato até ${candidate.contractUntil}` : ""}
+                {candidate.contractUntil
+                  ? ` · Contrato até ${candidate.contractUntil}`
+                  : " · Contrato não divulgado"}
               </p>
 
               <p className="mt-2 text-xs text-slate-700">
@@ -386,10 +404,17 @@ export function PlayerComparePage({
             <tbody className="divide-y divide-slate-100">
               <tr className="bg-red-50/50 font-medium">
                 <td className="px-3 py-3 text-slate-900">
-                  {candidate.name}{" "}
-                  <span className="ml-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    ALVO
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span>{candidate.name}</span>
+                    <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      ALVO
+                    </span>
+                    <DataConfidenceBadge
+                      confidence={candidate.dataConfidence}
+                      source={candidate.dataSource}
+                      note={candidate.sourceNote}
+                    />
+                  </div>
                 </td>
                 <td className="px-3 py-3">
                   <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-semibold text-white">
@@ -398,8 +423,8 @@ export function PlayerComparePage({
                 </td>
                 <td className="px-3 py-3 text-slate-700">{candidate.currentClubShortName}</td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  <div>{candidate.age}</div>
-                  {benchmark && (
+                  <div>{candidate.age !== null ? candidate.age : "—"}</div>
+                  {benchmark && candidate.age !== null && benchmark.age !== null && (
                     <div className="mt-0.5">
                       <DeltaPill
                         value={candidate.age - benchmark.age}
@@ -410,64 +435,102 @@ export function PlayerComparePage({
                   )}
                 </td>
                 <td className="px-3 py-3">
-                  <MinutesBar pct={candidate.minutesPct} />
-                  {benchmark && (
-                    <div className="mt-1">
-                      <DeltaPill
-                        value={candidate.minutesPct - benchmark.minutesPct}
-                        suffix="%"
-                      />
-                    </div>
-                  )}
+                  <MinutesBar
+                    pct={candidate.hasOfficialStats ? candidate.minutesPct : null}
+                  />
+                  {benchmark &&
+                    candidate.hasOfficialStats &&
+                    benchmark.hasOfficialStats &&
+                    candidate.minutesPct !== null &&
+                    benchmark.minutesPct !== null && (
+                      <div className="mt-1">
+                        <DeltaPill
+                          value={candidate.minutesPct - benchmark.minutesPct}
+                          suffix="%"
+                        />
+                      </div>
+                    )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  <div>{candidate.goalsPer90.toFixed(2)}</div>
-                  {benchmark && (
-                    <div className="mt-0.5">
-                      <DeltaPill
-                        value={candidate.goalsPer90 - benchmark.goalsPer90}
-                        suffix=""
-                        decimals={2}
-                      />
-                    </div>
-                  )}
+                  <div>
+                    {candidate.hasOfficialStats && candidate.goalsPer90 !== null
+                      ? candidate.goalsPer90.toFixed(2)
+                      : "—"}
+                  </div>
+                  {benchmark &&
+                    candidate.hasOfficialStats &&
+                    benchmark.hasOfficialStats &&
+                    candidate.goalsPer90 !== null &&
+                    benchmark.goalsPer90 !== null && (
+                      <div className="mt-0.5">
+                        <DeltaPill
+                          value={candidate.goalsPer90 - benchmark.goalsPer90}
+                          suffix=""
+                          decimals={2}
+                        />
+                      </div>
+                    )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  <div>{candidate.assistsPer90.toFixed(2)}</div>
-                  {benchmark && (
-                    <div className="mt-0.5">
-                      <DeltaPill
-                        value={candidate.assistsPer90 - benchmark.assistsPer90}
-                        suffix=""
-                        decimals={2}
-                      />
-                    </div>
-                  )}
+                  <div>
+                    {candidate.hasOfficialStats && candidate.assistsPer90 !== null
+                      ? candidate.assistsPer90.toFixed(2)
+                      : "—"}
+                  </div>
+                  {benchmark &&
+                    candidate.hasOfficialStats &&
+                    benchmark.hasOfficialStats &&
+                    candidate.assistsPer90 !== null &&
+                    benchmark.assistsPer90 !== null && (
+                      <div className="mt-0.5">
+                        <DeltaPill
+                          value={candidate.assistsPer90 - benchmark.assistsPer90}
+                          suffix=""
+                          decimals={2}
+                        />
+                      </div>
+                    )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  <div>{candidate.cardsPer90.toFixed(2)}</div>
-                  {benchmark && (
-                    <div className="mt-0.5">
-                      <DeltaPill
-                        value={candidate.cardsPer90 - benchmark.cardsPer90}
-                        suffix=""
-                        decimals={2}
-                        invertGood
-                      />
-                    </div>
-                  )}
+                  <div>
+                    {candidate.hasOfficialStats && candidate.cardsPer90 !== null
+                      ? candidate.cardsPer90.toFixed(2)
+                      : "—"}
+                  </div>
+                  {benchmark &&
+                    candidate.hasOfficialStats &&
+                    benchmark.hasOfficialStats &&
+                    candidate.cardsPer90 !== null &&
+                    benchmark.cardsPer90 !== null && (
+                      <div className="mt-0.5">
+                        <DeltaPill
+                          value={candidate.cardsPer90 - benchmark.cardsPer90}
+                          suffix=""
+                          decimals={2}
+                          invertGood
+                        />
+                      </div>
+                    )}
                 </td>
                 <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
-                  <div>{candidate.consistencyScore.toFixed(1)}</div>
-                  {benchmark && (
-                    <div className="mt-0.5">
-                      <DeltaPill
-                        value={candidate.consistencyScore - benchmark.consistencyScore}
-                        suffix=""
-                        decimals={1}
-                      />
-                    </div>
-                  )}
+                  <div>
+                    {candidate.hasOfficialStats && candidate.consistencyScore !== null
+                      ? candidate.consistencyScore.toFixed(1)
+                      : "—"}
+                  </div>
+                  {benchmark &&
+                    candidate.hasOfficialStats &&
+                    benchmark.hasOfficialStats &&
+                    candidate.consistencyScore !== null &&
+                    benchmark.consistencyScore !== null && (
+                      <div className="mt-0.5">
+                        <DeltaPill
+                          value={candidate.consistencyScore - benchmark.consistencyScore}
+                          suffix=""
+                          decimals={1}
+                        />
+                      </div>
+                    )}
                 </td>
                 <td className="px-3 py-3">
                   <SalaryTierPips tier={candidate.salaryTierEstimate} />
@@ -489,10 +552,17 @@ export function PlayerComparePage({
                   return (
                     <tr key={inc.playerId}>
                       <td className="px-3 py-3 font-medium text-slate-900">
-                        {inc.name}{" "}
-                        <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                          {idx === 0 ? "TITULAR REF." : "ELENCO"}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{inc.name}</span>
+                          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                            {idx === 0 ? "TITULAR REF." : "ELENCO"}
+                          </span>
+                          <DataConfidenceBadge
+                            confidence={inc.dataConfidence}
+                            source={inc.dataSource}
+                            note={inc.sourceNote}
+                          />
+                        </div>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">
@@ -505,21 +575,31 @@ export function PlayerComparePage({
                         )}
                       </td>
                       <td className="px-3 py-3 text-slate-700">{targetClub.shortName}</td>
-                      <td className="px-3 py-3 text-right tabular-nums">{inc.age}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {inc.age !== null ? inc.age : "—"}
+                      </td>
                       <td className="px-3 py-3">
-                        <MinutesBar pct={inc.minutesPct} />
+                        <MinutesBar pct={inc.hasOfficialStats ? inc.minutesPct : null} />
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {inc.goalsPer90.toFixed(2)}
+                        {inc.hasOfficialStats && inc.goalsPer90 !== null
+                          ? inc.goalsPer90.toFixed(2)
+                          : "—"}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {inc.assistsPer90.toFixed(2)}
+                        {inc.hasOfficialStats && inc.assistsPer90 !== null
+                          ? inc.assistsPer90.toFixed(2)
+                          : "—"}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {inc.cardsPer90.toFixed(2)}
+                        {inc.hasOfficialStats && inc.cardsPer90 !== null
+                          ? inc.cardsPer90.toFixed(2)
+                          : "—"}
                       </td>
                       <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">
-                        {inc.consistencyScore.toFixed(1)}
+                        {inc.hasOfficialStats && inc.consistencyScore !== null
+                          ? inc.consistencyScore.toFixed(1)
+                          : "—"}
                       </td>
                       <td className="px-3 py-3">
                         <SalaryTierPips tier={inc.salaryTierEstimate} />

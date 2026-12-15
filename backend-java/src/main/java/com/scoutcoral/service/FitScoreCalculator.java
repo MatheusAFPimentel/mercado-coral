@@ -13,6 +13,7 @@ import java.util.List;
 /**
  * Computes a transparent 0-100 FitScore balancing real playing time, positional output,
  * age profile, contractual availability, budget tier fit, and squad complementarity.
+ * Gracefully handles NULL values without inventing data.
  */
 @Component
 public class FitScoreCalculator {
@@ -21,16 +22,17 @@ public class FitScoreCalculator {
 
     public record FitScoreInput(
             Position position,
-            int age,
+            Integer age,
             int maxAge,
-            double minutesPct,
-            int totalMinutes,
-            double goalsPer90,
-            double assistsPer90,
-            double cardsPer90,
-            double consistencyScore,
+            boolean hasOfficialStats,
+            Double minutesPct,
+            Integer totalMinutes,
+            Double goalsPer90,
+            Double assistsPer90,
+            Double cardsPer90,
+            Double consistencyScore,
             AvailabilityStatus availabilityStatus,
-            int salaryTierEstimate,
+            Integer salaryTierEstimate,
             int maxSalaryTier,
             int candidateCompTier,
             int targetClubTier,
@@ -48,27 +50,47 @@ public class FitScoreCalculator {
         ScoutingProfile profile = in.profile() != null ? in.profile() : ScoutingProfile.BALANCED;
         List<String> riskAlerts = new ArrayList<>();
 
-        double minutesRatio = scoreMinutesRatio(in.minutesPct());
-        double minutesScore = round2(minutesRatio * profile.getMinutesWeight());
+        double minutesScore;
+        double productionScore;
 
-        double baseProd25 = calculateBaseProductionScore(
-                in.position(), in.goalsPer90(), in.assistsPer90(), in.cardsPer90(), in.consistencyScore()
-        );
-        double sampleConfidence = 1.0;
-        if (in.totalMinutes() < MIN_RELIABLE_SAMPLE_MINUTES) {
-            sampleConfidence = Math.min(1.0, Math.max(0, in.totalMinutes()) / (double) MIN_RELIABLE_SAMPLE_MINUTES);
-            riskAlerts.add("Poucos minutos na temporada (< 450 min) — números por 90 min podem enganar.");
+        if (!in.hasOfficialStats()) {
+            minutesScore = 0.0;
+            productionScore = 0.0;
+            riskAlerts.add("Sem estatísticas oficiais sincronizadas — aguardar ingestão API-Football.");
+        } else {
+            double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
+            int totalMinutesVal = in.totalMinutes() != null ? in.totalMinutes() : 0;
+            double g90 = in.goalsPer90() != null ? in.goalsPer90() : 0.0;
+            double a90 = in.assistsPer90() != null ? in.assistsPer90() : 0.0;
+            double c90 = in.cardsPer90() != null ? in.cardsPer90() : 0.0;
+            double consistency = in.consistencyScore() != null ? in.consistencyScore() : 0.0;
+
+            double minutesRatio = scoreMinutesRatio(minutesPctVal);
+            minutesScore = round2(minutesRatio * profile.getMinutesWeight());
+
+            double baseProd25 = calculateBaseProductionScore(in.position(), g90, a90, c90, consistency);
+            double sampleConfidence = 1.0;
+            if (totalMinutesVal < MIN_RELIABLE_SAMPLE_MINUTES) {
+                sampleConfidence = Math.min(1.0, Math.max(0, totalMinutesVal) / (double) MIN_RELIABLE_SAMPLE_MINUTES);
+                riskAlerts.add("Poucos minutos na temporada (< 450 min) — números por 90 min podem enganar.");
+            }
+
+            double tierFactor = computeTierTransitionFactor(in.candidateCompTier(), in.targetClubTier());
+            if (in.candidateCompTier() > in.targetClubTier()) {
+                riskAlerts.add("Números feitos em divisão abaixo — validar adaptação.");
+            }
+
+            double adjustedProdRatio = clamp((baseProd25 * sampleConfidence * tierFactor) / 25.0, 0.0, 1.0);
+            productionScore = round2(adjustedProdRatio * profile.getProductionWeight());
         }
 
-        double tierFactor = computeTierTransitionFactor(in.candidateCompTier(), in.targetClubTier());
-        if (in.candidateCompTier() > in.targetClubTier()) {
-            riskAlerts.add("Números feitos em divisão abaixo — validar adaptação.");
+        double ageRatio;
+        if (in.age() == null) {
+            ageRatio = 0.5;
+            riskAlerts.add("Data de nascimento não confirmada — idade avaliada em neutro.");
+        } else {
+            ageRatio = scoreAgeRatio(in.age(), in.maxAge(), profile);
         }
-
-        double adjustedProdRatio = clamp((baseProd25 * sampleConfidence * tierFactor) / 25.0, 0.0, 1.0);
-        double productionScore = round2(adjustedProdRatio * profile.getProductionWeight());
-
-        double ageRatio = scoreAgeRatio(in.age(), in.maxAge(), profile);
         double ageScore = round2(ageRatio * profile.getAgeWeight());
 
         double availabilityRatio = clamp(in.availabilityStatus().getFitPoints() / 15.0, 0.0, 1.0);
@@ -77,7 +99,13 @@ public class FitScoreCalculator {
             riskAlerts.add("Contrato vigente — exige negociação com o clube atual.");
         }
 
-        double budgetRatio = scoreBudgetFit10(in.salaryTierEstimate(), in.maxSalaryTier(), in.candidateCompTier()) / 10.0;
+        double budgetRatio;
+        if (in.salaryTierEstimate() == null) {
+            budgetRatio = 0.5;
+            riskAlerts.add("Faixa salarial não divulgada — orçamento avaliado em neutro.");
+        } else {
+            budgetRatio = scoreBudgetFit10(in.salaryTierEstimate(), in.maxSalaryTier(), in.candidateCompTier()) / 10.0;
+        }
         double budgetFitScore = round2(budgetRatio * profile.getBudgetWeight());
 
         double squadFitAdjustment = computeSquadFitAdjustment(in, riskAlerts);
@@ -213,7 +241,7 @@ public class FitScoreCalculator {
 
     private double computeSquadFitAdjustment(FitScoreInput in, List<String> riskAlerts) {
         double adj = 0.0;
-        if (in.sectorAvgAge() != null && in.sectorAvgAge() >= 30.0 && in.age() <= 25) {
+        if (in.sectorAvgAge() != null && in.sectorAvgAge() >= 30.0 && in.age() != null && in.age() <= 25) {
             adj += 3.0;
         }
         boolean leftFootValuablePosition =
@@ -242,20 +270,25 @@ public class FitScoreCalculator {
             ScoutingProfile profile
     ) {
         List<String> notes = new ArrayList<>();
-        if (in.minutesPct() >= 65.0) {
-            notes.add("alta minutagem (" + Math.round(in.minutesPct()) + "%)");
-        } else if (in.minutesPct() < 35.0) {
-            notes.add("alerta de baixa minutagem (" + Math.round(in.minutesPct()) + "%)");
-        }
-        if (productionScore >= profile.getProductionWeight() * 0.72) {
-            notes.add("forte entrega na função");
+        if (!in.hasOfficialStats()) {
+            notes.add("aguardando estatísticas oficiais");
+        } else {
+            double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
+            if (minutesPctVal >= 65.0) {
+                notes.add("alta minutagem (" + Math.round(minutesPctVal) + "%)");
+            } else if (minutesPctVal < 35.0) {
+                notes.add("alerta de baixa minutagem (" + Math.round(minutesPctVal) + "%)");
+            }
+            if (productionScore >= profile.getProductionWeight() * 0.72) {
+                notes.add("forte entrega na função");
+            }
         }
         if (in.availabilityStatus() == AvailabilityStatus.FREE_AGENT) {
             notes.add("livre no mercado");
         } else if (in.availabilityStatus() == AvailabilityStatus.EXPIRING) {
             notes.add("contrato perto do fim");
         }
-        if (budgetFitScore < profile.getBudgetWeight() * 0.5) {
+        if (in.salaryTierEstimate() != null && budgetFitScore < profile.getBudgetWeight() * 0.5) {
             notes.add("acima do teto salarial");
         }
         if (squadFitAdjustment >= 3.0) {
@@ -263,7 +296,7 @@ public class FitScoreCalculator {
         } else if (squadFitAdjustment <= -3.0) {
             notes.add("atua como posição secundária");
         }
-        if (notes.isEmpty() && minutesScore >= profile.getMinutesWeight() * 0.42) {
+        if (notes.isEmpty() && in.hasOfficialStats() && minutesScore >= profile.getMinutesWeight() * 0.42) {
             notes.add("perfil equilibrado dentro do orçamento");
         }
         return String.join(" · ", notes);

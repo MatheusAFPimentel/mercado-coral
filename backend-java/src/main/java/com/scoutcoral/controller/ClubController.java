@@ -36,6 +36,12 @@ public class ClubController {
         return squadAnalysisService.listClubs();
     }
 
+    @GetMapping("/focus")
+    @Operation(summary = "Retorna o clube foco exclusivo do MVP público (Santa Cruz FC)")
+    public ClubSummaryDto getFocusClub() {
+        return squadAnalysisService.getFocusClub();
+    }
+
     @GetMapping("/{clubId}/squad-analysis")
     @Operation(summary = "Raio-X do elenco do clube com detecção automática de carências por posição")
     public SquadAnalysisResponse analyzeSquad(@PathVariable @Positive Long clubId) {

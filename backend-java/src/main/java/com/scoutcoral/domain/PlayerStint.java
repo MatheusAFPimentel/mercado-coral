@@ -33,8 +33,18 @@ public class PlayerStint {
     @Column(name = "availability_status", nullable = false, length = 20)
     private AvailabilityStatus availabilityStatus;
 
-    @Column(name = "salary_tier_estimate", nullable = false)
+    @Column(name = "salary_tier_estimate")
     private Integer salaryTierEstimate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "data_confidence", nullable = false, length = 20)
+    private DataConfidence dataConfidence = DataConfidence.UNAVAILABLE;
+
+    @Column(name = "data_source", length = 120)
+    private String dataSource;
+
+    @Column(name = "source_note", length = 300)
+    private String sourceNote;
 
     public Long getId() { return id; }
     public Player getPlayer() { return player; }
@@ -44,4 +54,7 @@ public class PlayerStint {
     public LocalDate getContractUntil() { return contractUntil; }
     public AvailabilityStatus getAvailabilityStatus() { return availabilityStatus; }
     public Integer getSalaryTierEstimate() { return salaryTierEstimate; }
+    public DataConfidence getDataConfidence() { return dataConfidence; }
+    public String getDataSource() { return dataSource; }
+    public String getSourceNote() { return sourceNote; }
 }

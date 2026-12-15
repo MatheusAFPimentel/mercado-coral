@@ -55,8 +55,13 @@ class ApiFootballClient:
         return self._get("/players/squads", params={"team": team_id}).get("response", [])
 
     def fetch_players_by_league(
-        self, league_id: int, season: int, page: int = 1
+        self,
+        league_id: int,
+        season: int,
+        page: int = 1,
+        team_id: int | None = None,
     ) -> dict[str, Any]:
-        return self._get(
-            "/players", params={"league": league_id, "season": season, "page": page}
-        )
+        params: dict[str, Any] = {"league": league_id, "season": season, "page": page}
+        if team_id is not None:
+            params["team"] = team_id
+        return self._get("/players", params=params)

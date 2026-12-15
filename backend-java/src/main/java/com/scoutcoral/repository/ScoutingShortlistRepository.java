@@ -13,12 +13,14 @@ public interface ScoutingShortlistRepository extends JpaRepository<ScoutingShort
         SELECT ss FROM ScoutingShortlist ss
         JOIN FETCH ss.clubNeed cn
         JOIN FETCH ss.player p
-        WHERE cn.club.id = :clubId
+        WHERE ss.user.id = :userId AND cn.club.id = :clubId
         ORDER BY ss.fitScore DESC
         """)
-    List<ScoutingShortlist> findByClubId(@Param("clubId") Long clubId);
+    List<ScoutingShortlist> findByUserIdAndClubId(@Param("userId") Long userId, @Param("clubId") Long clubId);
 
-    Optional<ScoutingShortlist> findByClubNeedIdAndPlayerId(Long clubNeedId, Long playerId);
+    Optional<ScoutingShortlist> findByUserIdAndClubNeedIdAndPlayerId(Long userId, Long clubNeedId, Long playerId);
+
+    Optional<ScoutingShortlist> findByIdAndUserId(Long id, Long userId);
 
     void deleteByClubNeedId(Long clubNeedId);
 }

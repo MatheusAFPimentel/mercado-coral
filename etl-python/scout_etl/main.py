@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from scout_etl.api_football_client import ApiFootballClient
+from scout_etl.api_football_ingestor import ingest_from_api_football
 from scout_etl.config import Settings
 from scout_etl.db_loader import export_seed_sql, upsert_postgres
 from scout_etl.demo_dataset import build_santa_cruz_2027_dataset
@@ -30,11 +31,46 @@ def parse_args() -> argparse.Namespace:
         help="Output path when --target sql-seed is used.",
     )
     parser.add_argument(
+        "--league-ids",
+        type=str,
+        default="72",
+        help="Comma-separated API-Football league IDs (e.g., 72 for Brasileirão Série B).",
+    )
+    parser.add_argument(
+        "--season",
+        type=int,
+        default=2026,
+        help="Season year to query in API-Football.",
+    )
+    parser.add_argument(
+        "--max-pages",
+        type=int,
+        default=5,
+        help="Maximum pages per league to protect free-tier API-Football daily quota.",
+    )
+    parser.add_argument(
+        "--team-id",
+        type=int,
+        default=None,
+        help="Optional API-Football team ID filter (e.g., Santa Cruz FC).",
+    )
+    parser.add_argument(
         "--check-coverage",
         action="store_true",
         help="Query API-Football /leagues?country=Brazil to verify Pernambucano & Série B coverage.",
     )
     return parser.parse_args()
+
+
+def _parse_league_ids(raw: str) -> list[int]:
+    ids: list[int] = []
+    for token in raw.split(","):
+        cleaned = token.strip()
+        if cleaned:
+            ids.append(int(cleaned))
+    if not ids:
+        raise ValueError("At least one league ID must be provided via --league-ids.")
+    return ids
 
 
 def run_coverage_check(settings: Settings) -> None:
@@ -69,12 +105,21 @@ def main() -> None:
         return
 
     if args.source == "api-football":
-        raise SystemExit(
-            "Run --check-coverage with API_FOOTBALL_KEY first to lock league IDs, "
-            "or use --source demo for the offline Pernambucano + Série B 2027 dataset."
-        )
+        league_ids = _parse_league_ids(args.league_ids)
+        client = ApiFootballClient(settings.api_football_key, settings.api_football_base_url)
+        try:
+            dataset = ingest_from_api_football(
+                client=client,
+                league_ids=league_ids,
+                season_year=args.season,
+                max_pages=args.max_pages,
+                team_id=args.team_id,
+            )
+        finally:
+            client.close()
+    else:
+        dataset = build_santa_cruz_2027_dataset()
 
-    dataset = build_santa_cruz_2027_dataset()
     if args.target == "sql-seed":
         export_seed_sql(dataset, args.export_sql)
         print(
@@ -83,7 +128,9 @@ def main() -> None:
         )
     else:
         upsert_postgres(settings.database_url, dataset)
-        print(f"Upserted {len(dataset.players)} players into PostgreSQL.")
+        print(
+            f"Upserted {len(dataset.players)} players and {len(dataset.summaries)} official summaries into PostgreSQL."
+        )
 
 
 if __name__ == "__main__":

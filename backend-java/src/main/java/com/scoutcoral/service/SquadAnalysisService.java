@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 @Service
 public class SquadAnalysisService {
 
+    public static final String FOCUS_CLUB_EXTERNAL_ID = "club-sta";
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
 
     private final ClubRepository clubRepository;
@@ -41,6 +42,13 @@ public class SquadAnalysisService {
     }
 
     @Transactional(readOnly = true)
+    public ClubSummaryDto getFocusClub() {
+        Club focus = clubRepository.findByExternalId(FOCUS_CLUB_EXTERNAL_ID)
+                .orElseThrow(() -> new ResourceNotFoundException("Clube foco (Santa Cruz FC) não encontrado."));
+        return PlayerMetricsMapper.toClubSummary(focus);
+    }
+
+    @Transactional(readOnly = true)
     public SquadAnalysisResponse analyzeClubSquad(Long clubId) {
         Club club = clubRepository.findById(clubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + clubId));
@@ -58,13 +66,20 @@ public class SquadAnalysisService {
                     return PlayerMetricsMapper.toSquadPlayerDto(stint, summaryIndex.get(key), today);
                 })
                 .sorted(Comparator.comparing(SquadPlayerDto::primaryPosition)
-                        .thenComparing(Comparator.comparingDouble(SquadPlayerDto::minutesPct).reversed()))
+                        .thenComparing(SquadPlayerDto::minutesPct, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(SquadPlayerDto::name))
                 .toList();
 
-        double averageAge = squadPlayers.stream()
-                .mapToInt(SquadPlayerDto::age)
-                .average()
-                .orElse(0.0);
+        OptionalDouble avgAgeOpt = squadPlayers.stream()
+                .map(SquadPlayerDto::age)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .average();
+        Double averageAge = avgAgeOpt.isPresent() ? Math.round(avgAgeOpt.getAsDouble() * 10.0) / 10.0 : null;
+
+        int officialStatsCount = (int) squadPlayers.stream()
+                .filter(SquadPlayerDto::hasOfficialStats)
+                .count();
 
         int expiringCount = (int) squadPlayers.stream()
                 .filter(p -> p.availabilityStatus() == AvailabilityStatus.EXPIRING)
@@ -94,7 +109,8 @@ public class SquadAnalysisService {
         return new SquadAnalysisResponse(
                 PlayerMetricsMapper.toClubSummary(club),
                 squadPlayers.size(),
-                Math.round(averageAge * 10.0) / 10.0,
+                averageAge,
+                officialStatsCount,
                 expiringCount,
                 positionGaps,
                 squadPlayers,
@@ -104,41 +120,72 @@ public class SquadAnalysisService {
 
     private PositionGapDto buildPositionGap(Position position, List<SquadPlayerDto> players) {
         int total = players.size();
-        int reliable = (int) players.stream()
-                .filter(p -> p.minutesPct() >= RELIABLE_MINUTES_THRESHOLD)
-                .count();
         int expiring = (int) players.stream()
                 .filter(p -> p.availabilityStatus() == AvailabilityStatus.EXPIRING)
                 .count();
-        double avgAge = players.stream().mapToInt(SquadPlayerDto::age).average().orElse(0.0);
-        double avgMinutes = players.stream().mapToDouble(SquadPlayerDto::minutesPct).average().orElse(0.0);
-        double secondBestMinutes = players.stream()
-                .mapToDouble(SquadPlayerDto::minutesPct)
-                .boxed()
-                .sorted(Comparator.reverseOrder())
-                .skip(1)
-                .findFirst()
-                .orElse(0.0);
+
+        OptionalDouble avgAgeOpt = players.stream()
+                .map(SquadPlayerDto::age)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .average();
+        Double avgAge = avgAgeOpt.isPresent() ? Math.round(avgAgeOpt.getAsDouble() * 10.0) / 10.0 : null;
+
+        List<SquadPlayerDto> playersWithStats = players.stream()
+                .filter(SquadPlayerDto::hasOfficialStats)
+                .toList();
+
+        int reliable = (int) playersWithStats.stream()
+                .filter(p -> p.minutesPct() != null && p.minutesPct() >= RELIABLE_MINUTES_THRESHOLD)
+                .count();
+
+        OptionalDouble avgMinOpt = playersWithStats.stream()
+                .map(SquadPlayerDto::minutesPct)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .average();
+        Double avgMinutes = avgMinOpt.isPresent() ? Math.round(avgMinOpt.getAsDouble() * 10.0) / 10.0 : null;
 
         Priority severity;
         String diagnosis;
-        if (total == 0 || reliable == 0) {
+        if (total == 0) {
             severity = Priority.HIGH;
-            diagnosis = "Sem titular consolidado (>=45% min) nesta posição.";
-        } else if (reliable == 1) {
-            if (total < 2 || expiring >= 1 || avgAge >= 30.0 || secondBestMinutes < 30.0) {
+            diagnosis = "Nenhum atleta cadastrado nesta posição.";
+        } else if (playersWithStats.isEmpty()) {
+            if (total == 1) {
                 severity = Priority.HIGH;
-                diagnosis = "Dependência de 1 jogador confiável; reposição curta (<30% min) ou contrato expirando.";
+                diagnosis = "Apenas 1 atleta listado no setor; aguardando sincronização de estatísticas oficiais (API-Football).";
             } else {
                 severity = Priority.MEDIUM;
-                diagnosis = "Apenas 1 jogador acima de 45% de minutagem; monitorar reposição imediata.";
+                diagnosis = total + " atletas listados no setor; aguardando sincronização de estatísticas oficiais (API-Football) para avaliar minutagem.";
             }
-        } else if (avgAge >= 30.5 || expiring >= 2) {
-            severity = Priority.MEDIUM;
-            diagnosis = "Setor envelhecido ou com contratos vencendo na temporada.";
+        } else if (reliable == 0) {
+            severity = Priority.HIGH;
+            diagnosis = "Sem titular consolidado (>=45% min) nesta posição.";
         } else {
-            severity = Priority.LOW;
-            diagnosis = "Setor equilibrado em minutagem e reposição.";
+            double secondBestMinutes = playersWithStats.stream()
+                    .map(SquadPlayerDto::minutesPct)
+                    .filter(Objects::nonNull)
+                    .sorted(Comparator.reverseOrder())
+                    .skip(1)
+                    .findFirst()
+                    .orElse(0.0);
+
+            if (reliable == 1) {
+                if (total < 2 || expiring >= 1 || (avgAge != null && avgAge >= 30.0) || secondBestMinutes < 30.0) {
+                    severity = Priority.HIGH;
+                    diagnosis = "Dependência de 1 jogador confiável; reposição curta (<30% min) ou contrato expirando.";
+                } else {
+                    severity = Priority.MEDIUM;
+                    diagnosis = "Apenas 1 jogador acima de 45% de minutagem; monitorar reposição imediata.";
+                }
+            } else if ((avgAge != null && avgAge >= 30.5) || expiring >= 2) {
+                severity = Priority.MEDIUM;
+                diagnosis = "Setor envelhecido ou com contratos vencendo na temporada.";
+            } else {
+                severity = Priority.LOW;
+                diagnosis = "Setor equilibrado em minutagem e reposição.";
+            }
         }
 
         return new PositionGapDto(
@@ -147,8 +194,8 @@ public class SquadAnalysisService {
                 total,
                 reliable,
                 expiring,
-                Math.round(avgAge * 10.0) / 10.0,
-                Math.round(avgMinutes * 10.0) / 10.0,
+                avgAge,
+                avgMinutes,
                 severity,
                 diagnosis
         );

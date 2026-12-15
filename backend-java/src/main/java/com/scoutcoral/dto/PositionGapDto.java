@@ -9,8 +9,8 @@ public record PositionGapDto(
         int totalPlayers,
         int reliablePlayers,
         int expiringContracts,
-        double averageAge,
-        double averageMinutesPct,
+        Double averageAge,
+        Double averageMinutesPct,
         Priority gapSeverity,
         String diagnosis
 ) {}

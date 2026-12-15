@@ -4,10 +4,14 @@ import {
   CheckCircle2,
   ChevronRight,
   Compass,
+  Info,
+  LogIn,
+  LogOut,
   Shield,
+  User as UserIcon,
   Users,
 } from "lucide-react";
-import type { ClubSummary } from "../types/scout";
+import type { AuthUser, ClubSummary } from "../types/scout";
 
 export type AppTab = "squad" | "radar" | "compare" | "shortlist";
 export type PrimaryTab = "squad" | "radar" | "shortlist";
@@ -19,13 +23,14 @@ export interface AppErrorState {
 }
 
 interface Props {
-  clubs: ClubSummary[];
-  selectedClubId: number;
-  onSelectClub: (clubId: number) => void;
+  focusClub: ClubSummary | null;
   activeTab: AppTab;
   compareOrigin: CompareOrigin;
   onNavigate: (tab: PrimaryTab) => void;
   shortlistCount: number;
+  user: AuthUser | null;
+  onOpenAuth: () => void;
+  onLogout: () => void;
   error: AppErrorState | null;
   toast: string | null;
   children: React.ReactNode;
@@ -68,18 +73,21 @@ const STEPS: StepItem[] = [
 ];
 
 export function AppShell({
-  clubs,
-  selectedClubId,
-  onSelectClub,
+  focusClub,
   activeTab,
   compareOrigin,
   onNavigate,
   shortlistCount,
+  user,
+  onOpenAuth,
+  onLogout,
   error,
   toast,
   children,
 }: Props) {
-  const selectedClub = clubs.find((c) => c.id === selectedClubId) ?? null;
+  const clubName = focusClub?.name ?? "Santa Cruz FC";
+  const clubState = focusClub?.state ?? "PE";
+  const firstName = user?.name.trim().split(/\s+/)[0] ?? "";
 
   const isStepActive = (stepId: PrimaryTab) => {
     if (activeTab === stepId) return true;
@@ -106,7 +114,7 @@ export function AppShell({
                   ScoutCoral
                 </span>
                 <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                  MVP 2027
+                  2027
                 </span>
               </div>
               <p className="truncate text-xs text-slate-600">
@@ -116,31 +124,26 @@ export function AppShell({
           </div>
         </div>
 
-        {/* Highlighted Club Selector */}
+        {/* Institutional Focus Club Card (Santa Cruz FC) */}
         <div className="border-b border-slate-200 p-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3">
-            <label
-              htmlFor="desktop-club-select"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600"
-            >
-              Clube-alvo
-            </label>
-            <select
-              id="desktop-club-select"
-              aria-label="Clube-alvo"
-              value={selectedClubId}
-              onChange={(e) => onSelectClub(Number(e.target.value))}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-            >
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.state})
-                </option>
-              ))}
-            </select>
-            {selectedClub && (
-              <p className="mt-2 text-xs font-medium text-slate-600 tabular-nums">
-                Prateleira {selectedClub.budgetTier}/5
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Clube em foco
+              </span>
+              <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                Building in Public
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm font-bold text-slate-900">
+              {clubName} ({clubState})
+            </p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Recife/{clubState} · Temporada 2027
+            </p>
+            {focusClub && (
+              <p className="mt-1.5 text-[11px] font-medium text-slate-600 tabular-nums">
+                Prateleira orçamentária {focusClub.budgetTier}/5
               </p>
             )}
           </div>
@@ -184,7 +187,7 @@ export function AppShell({
                       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span className="truncate">{item.desktopLabel}</span>
                     </span>
-                    {item.id === "shortlist" && (
+                    {item.id === "shortlist" && user && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                           active
@@ -208,34 +211,86 @@ export function AppShell({
             );
           })}
         </nav>
+
+        {/* Sidebar Account Footer */}
+        <div className="border-t border-slate-200 p-4">
+          {user ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white">
+                  <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-900">
+                    {user.name}
+                  </p>
+                  <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Sair da conta"
+                aria-label="Sair da conta"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              >
+                <LogOut className="h-3 w-3" aria-hidden="true" />
+                Sair
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              Entrar / Criar conta
+            </button>
+          )}
+        </div>
       </aside>
 
       {/* Mobile Compact Sticky Header */}
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur lg:hidden">
         <div className="px-3 py-2">
-          {/* Line 1: Brand + Club Selector */}
+          {/* Line 1: Brand + Santa Cruz FC + Account Action */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
                 <Shield className="h-4 w-4" aria-hidden="true" />
               </div>
-              <span className="text-sm font-bold tracking-tight text-slate-900">
-                ScoutCoral
+              <span className="truncate text-sm font-bold tracking-tight text-slate-900">
+                ScoutCoral <span className="font-normal text-slate-400">·</span>{" "}
+                <span className="text-red-700">{clubName}</span>
               </span>
             </div>
 
-            <select
-              aria-label="Clube-alvo"
-              value={selectedClubId}
-              onChange={(e) => onSelectClub(Number(e.target.value))}
-              className="max-w-[190px] truncate rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-            >
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.state})
-                </option>
-              ))}
-            </select>
+            {user ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className="max-w-[96px] truncate rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800">
+                  {firstName}
+                </span>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  aria-label="Sair da conta"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sair
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                Entrar
+              </button>
+            )}
           </div>
 
           {/* Line 2: 3 Compact Equal Navigation Steps */}
@@ -246,7 +301,7 @@ export function AppShell({
             {STEPS.map((item) => {
               const active = isStepActive(item.id);
               const label =
-                item.id === "shortlist"
+                item.id === "shortlist" && user
                   ? `${item.step}. ${item.mobileLabel} (${shortlistCount})`
                   : `${item.step}. ${item.mobileLabel}`;
               return (
@@ -272,6 +327,26 @@ export function AppShell({
       {/* Main Content Wrapper */}
       <div className="app-shell-content lg:pl-64 print:pl-0">
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+          {/* Discreet Transparency Banner (hidden in print) */}
+          <div
+            role="note"
+            aria-label="Aviso de transparência de dados"
+            className="no-print mb-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-2xs"
+          >
+            <Info
+              className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed">
+              <strong className="font-semibold text-slate-900">
+                Building in Public · {clubName}
+              </strong>{" "}
+              — Nenhuma métrica é inventada; dados não públicos aparecem como{" "}
+              <em>&ldquo;Não divulgado&rdquo;</em> ou marcados como{" "}
+              <em>&ldquo;Notícia / Imprensa&rdquo;</em>.
+            </p>
+          </div>
+
           {/* Breadcrumb on Compare */}
           {activeTab === "compare" && (
             <nav

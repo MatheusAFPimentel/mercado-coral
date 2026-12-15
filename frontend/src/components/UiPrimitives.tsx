@@ -1,6 +1,7 @@
 import React from "react";
 import type {
   AvailabilityStatus,
+  DataConfidence,
   Foot,
   Priority,
   ShortlistStatus,
@@ -153,7 +154,49 @@ export function FitScoreBadge({ score }: { score: number }) {
   );
 }
 
-export function MinutesBar({ pct }: { pct: number }) {
+export function DataConfidenceBadge({
+  confidence,
+  source,
+  note,
+}: {
+  confidence: DataConfidence;
+  source?: string | null;
+  note?: string | null;
+}) {
+  const styles: Record<DataConfidence, string> = {
+    OFFICIAL: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    NEWS_RUMOR: "bg-amber-50 text-amber-800 border-amber-200",
+    ESTIMATE: "bg-sky-50 text-sky-800 border-sky-200",
+    UNAVAILABLE: "bg-slate-100 text-slate-600 border-slate-200",
+  };
+  const labels: Record<DataConfidence, string> = {
+    OFFICIAL: "Oficial",
+    NEWS_RUMOR: "Notícia / Imprensa",
+    ESTIMATE: "Estimativa",
+    UNAVAILABLE: "Não divulgado",
+  };
+  const tooltip = [source, note].filter(Boolean).join(" — ") || labels[confidence];
+  return (
+    <span
+      title={tooltip}
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${styles[confidence]}`}
+    >
+      {labels[confidence]}
+    </span>
+  );
+}
+
+export function MinutesBar({ pct }: { pct: number | null }) {
+  if (pct === null) {
+    return (
+      <span
+        title="Estatísticas oficiais ainda não sincronizadas para este atleta"
+        className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 whitespace-nowrap"
+      >
+        Aguardando API-Football
+      </span>
+    );
+  }
   const color =
     pct >= 65 ? "bg-emerald-500" : pct >= 40 ? "bg-amber-500" : "bg-rose-500";
   return (
@@ -230,7 +273,12 @@ export function DeltaPill({
   );
 }
 
-export function SalaryTierPips({ tier }: { tier: number }) {
+export function SalaryTierPips({ tier }: { tier: number | null }) {
+  if (tier === null) {
+    return (
+      <span className="text-xs text-slate-500 whitespace-nowrap">Não divulgado</span>
+    );
+  }
   return (
     <div className="inline-flex items-center gap-0.5" title={`Prateleira salarial ${tier}/5`}>
       {[1, 2, 3, 4, 5].map((i) => (

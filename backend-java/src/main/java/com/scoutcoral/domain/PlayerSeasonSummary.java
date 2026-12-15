@@ -54,6 +54,16 @@ public class PlayerSeasonSummary {
     @Column(name = "consistency_score", nullable = false, precision = 5, scale = 2)
     private BigDecimal consistencyScore;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "data_confidence", nullable = false, length = 20)
+    private DataConfidence dataConfidence = DataConfidence.UNAVAILABLE;
+
+    @Column(name = "data_source", length = 120)
+    private String dataSource;
+
+    @Column(name = "source_note", length = 300)
+    private String sourceNote;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
@@ -71,5 +81,8 @@ public class PlayerSeasonSummary {
     public BigDecimal getAssistsPer90() { return assistsPer90; }
     public BigDecimal getCardsPer90() { return cardsPer90; }
     public BigDecimal getConsistencyScore() { return consistencyScore; }
+    public DataConfidence getDataConfidence() { return dataConfidence; }
+    public String getDataSource() { return dataSource; }
+    public String getSourceNote() { return sourceNote; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

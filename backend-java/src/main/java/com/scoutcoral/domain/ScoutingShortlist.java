@@ -7,13 +7,17 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
     name = "scouting_shortlists",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"club_need_id", "player_id"})
+    uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "club_need_id", "player_id"})
 )
 public class ScoutingShortlist {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "club_need_id", nullable = false)
@@ -40,6 +44,8 @@ public class ScoutingShortlist {
     private LocalDateTime updatedAt;
 
     public Long getId() { return id; }
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
     public ClubNeed getClubNeed() { return clubNeed; }
     public void setClubNeed(ClubNeed clubNeed) { this.clubNeed = clubNeed; }
     public Player getPlayer() { return player; }

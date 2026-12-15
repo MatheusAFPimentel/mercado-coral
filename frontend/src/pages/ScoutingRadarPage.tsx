@@ -6,12 +6,14 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronUp,
+  Database,
   GitCompare,
   RotateCcw,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import type {
   AvailabilityStatus,
   ClubNeed,
@@ -28,6 +30,7 @@ import {
 } from "../types/scout";
 import {
   Card,
+  DataConfidenceBadge,
   DeltaPill,
   FitScoreBadge,
   MinutesBar,
@@ -61,7 +64,8 @@ export function ScoutingRadarPage({
   onShortlistChanged,
   onNotify,
 }: Props) {
-  const [position, setPosition] = useState<Position | "">(initialPosition || "LAT");
+  const { isAuthenticated, openAuthModal } = useAuth();
+  const [position, setPosition] = useState<Position | "">(initialPosition || "");
   const [maxSalaryTier, setMaxSalaryTier] = useState<number>(3);
   const [maxAge, setMaxAge] = useState<number>(28);
   const [minMinutesPct, setMinMinutesPct] = useState<number>(35);
@@ -176,6 +180,12 @@ export function ScoutingRadarPage({
   }
 
   async function handleSaveShortlist(candidate: RecommendedPlayer) {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para salvar sua shortlist pessoal.",
+      });
+      return;
+    }
     setSavingId(candidate.playerId);
     setError(null);
     try {
@@ -452,23 +462,53 @@ export function ScoutingRadarPage({
 
       {/* Empty State */}
       {!loading && data && data.recommendations.length === 0 && (
-        <Card className="p-10 text-center">
-          <Search className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900">
-            Nenhum candidato passou nos filtros atuais
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Tente reduzir a minutagem mínima, ampliar a idade máxima ou limpar os filtros para visualizar mais opções.
-          </p>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Limpar filtros
-          </button>
-        </Card>
+        data.totalCandidatesEvaluated === 0 ? (
+          <Card className="p-8 sm:p-10 text-center">
+            <Database className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
+            <h2 className="mt-3 text-base font-semibold text-slate-900">
+              Nenhum atleta de mercado sincronizado ainda
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-xl text-sm text-slate-600">
+              No ScoutCoral <strong>nenhum dado fictício é exibido</strong>. Os candidatos de
+              outros clubes e suas estatísticas oficiais aparecerão aqui assim que o ETL real da{" "}
+              <strong>API-Football</strong> for executado com sua chave{" "}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-slate-800">
+                API_FOOTBALL_KEY
+              </code>
+              .
+            </p>
+            <div className="mx-auto mt-4 max-w-2xl overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 px-4 py-3 text-left text-xs font-mono text-slate-100">
+              <code>
+                python -m scout_etl.main --source api-football --target postgres --league-ids 72
+                --season 2026 --max-pages 5
+              </code>
+            </div>
+            <p className="mt-3 text-xs text-slate-500">
+              Configure <code className="font-mono">API_FOOTBALL_KEY</code> no arquivo{" "}
+              <code className="font-mono">.env</code> e rode o comando acima na pasta{" "}
+              <code className="font-mono">etl-python/</code>.
+            </p>
+          </Card>
+        ) : (
+          <Card className="p-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
+            <h2 className="mt-3 text-base font-semibold text-slate-900">
+              Nenhum candidato passou nos filtros atuais
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Tente reduzir a minutagem mínima, ampliar a idade máxima ou limpar os filtros para
+              visualizar mais opções.
+            </p>
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar filtros
+            </button>
+          </Card>
+        )
       )}
 
       {/* Clean 3-Zone Candidate Cards */}
@@ -505,6 +545,11 @@ export function ScoutingRadarPage({
                     </span>
                     <h2 className="text-base font-bold text-slate-900">{player.name}</h2>
                     <SquadRoleBadge role={player.squadRoleTag} />
+                    <DataConfidenceBadge
+                      confidence={player.dataConfidence}
+                      source={player.dataSource}
+                      note={player.sourceNote}
+                    />
                     <ShortlistBadge status={player.shortlistStatus} />
                   </div>
 
@@ -516,7 +561,9 @@ export function ScoutingRadarPage({
                     <span aria-hidden="true">·</span>
                     <span>{player.competitionName}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{player.age} anos</span>
+                    <span className="tabular-nums">
+                      {player.age !== null ? `${player.age} anos` : "Idade não divulgada"}
+                    </span>
                     {player.preferredFoot && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -530,13 +577,16 @@ export function ScoutingRadarPage({
                           {contractPill}
                         </span>
                       </>
+                    ) : player.contractUntil ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Contrato até {player.contractUntil}</span>
+                      </>
                     ) : (
-                      player.contractUntil && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>Contrato até {player.contractUntil}</span>
-                        </>
-                      )
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Contrato não divulgado</span>
+                      </>
                     )}
                   </div>
 
@@ -563,25 +613,35 @@ export function ScoutingRadarPage({
                     <div className="col-span-2 sm:col-span-1">
                       <div className="text-[11px] text-slate-600">Minutagem</div>
                       <div className="mt-1">
-                        <MinutesBar pct={player.minutesPct} />
+                        <MinutesBar
+                          pct={player.hasOfficialStats ? player.minutesPct : null}
+                        />
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-slate-600">Jogos / Min</div>
                       <div className="mt-1 text-xs font-semibold tabular-nums text-slate-900">
-                        {player.matchesPlayed} · {player.totalMinutes}&apos;
+                        {player.hasOfficialStats &&
+                        player.matchesPlayed !== null &&
+                        player.totalMinutes !== null
+                          ? `${player.matchesPlayed} · ${player.totalMinutes}'`
+                          : "—"}
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-slate-600">G/90</div>
                       <div className="mt-1 text-xs font-semibold tabular-nums text-slate-900">
-                        {player.goalsPer90.toFixed(2)}
+                        {player.hasOfficialStats && player.goalsPer90 !== null
+                          ? player.goalsPer90.toFixed(2)
+                          : "—"}
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-slate-600">A/90</div>
                       <div className="mt-1 text-xs font-semibold tabular-nums text-slate-900">
-                        {player.assistsPer90.toFixed(2)}
+                        {player.hasOfficialStats && player.assistsPer90 !== null
+                          ? player.assistsPer90.toFixed(2)
+                          : "—"}
                       </div>
                     </div>
                     <div>

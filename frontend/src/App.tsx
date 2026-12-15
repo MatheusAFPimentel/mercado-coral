@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, scoutApi } from "./api/client";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import type {
   ClubSummary,
   Position,
@@ -15,18 +16,30 @@ import {
   type AppTab,
   type CompareOrigin,
 } from "./components/AppShell";
+import { AuthModal } from "./components/AuthModal";
 import { SquadAnalysisPage } from "./pages/SquadAnalysisPage";
 import { ScoutingRadarPage } from "./pages/ScoutingRadarPage";
 import { PlayerComparePage } from "./pages/PlayerComparePage";
 import { ShortlistPage } from "./pages/ShortlistPage";
 
-export function App() {
-  const [clubs, setClubs] = useState<ClubSummary[]>([]);
-  const [selectedClubId, setSelectedClubId] = useState<number>(1);
+function toAppError(err: unknown): AppErrorState {
+  if (err instanceof ApiError) {
+    return { message: err.detail, isNetwork: err.isNetworkError };
+  }
+  return {
+    message: err instanceof Error ? err.message : "Erro inesperado ao comunicar com a API.",
+    isNetwork: false,
+  };
+}
+
+function AppContent() {
+  const { user, isAuthenticated, logout, openAuthModal } = useAuth();
+
+  const [focusClub, setFocusClub] = useState<ClubSummary | null>(null);
   const [analysis, setAnalysis] = useState<SquadAnalysisResponse | null>(null);
   const [shortlist, setShortlist] = useState<ShortlistItem[]>([]);
   const [activeTab, setActiveTab] = useState<AppTab>("squad");
-  const [radarPosition, setRadarPosition] = useState<Position | "">("LAT");
+  const [radarPosition, setRadarPosition] = useState<Position | "">("");
   const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>("BALANCED");
   const [comparePlayerId, setComparePlayerId] = useState<number | null>(null);
   const [compareOrigin, setCompareOrigin] = useState<CompareOrigin>("radar");
@@ -35,7 +48,8 @@ export function App() {
   const [updatingShortlistId, setUpdatingShortlistId] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const clubContextAbortRef = useRef<AbortController | null>(null);
+  const squadAbortRef = useRef<AbortController | null>(null);
+  const shortlistAbortRef = useRef<AbortController | null>(null);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -48,30 +62,18 @@ export function App() {
     }, 3000);
   }, []);
 
-  const toAppError = (err: unknown): AppErrorState => {
-    if (err instanceof ApiError) {
-      return { message: err.detail, isNetwork: err.isNetworkError };
-    }
-    return {
-      message: err instanceof Error ? err.message : "Erro inesperado ao comunicar com a API.",
-      isNetwork: false,
-    };
-  };
-
-  const loadClubContext = useCallback((clubId: number) => {
-    clubContextAbortRef.current?.abort();
+  const loadSquadAnalysis = useCallback((clubId: number) => {
+    squadAbortRef.current?.abort();
     const controller = new AbortController();
-    clubContextAbortRef.current = controller;
+    squadAbortRef.current = controller;
 
     setError(null);
-    Promise.all([
-      scoutApi.getSquadAnalysis(clubId, controller.signal),
-      scoutApi.listShortlist(clubId, controller.signal),
-    ])
-      .then(([squadRes, shortlistRes]) => {
-        if (controller.signal.aborted) return;
-        setAnalysis(squadRes);
-        setShortlist(shortlistRes);
+    scoutApi
+      .getSquadAnalysis(clubId, controller.signal)
+      .then((squadRes) => {
+        if (!controller.signal.aborted) {
+          setAnalysis(squadRes);
+        }
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") {
@@ -83,35 +85,96 @@ export function App() {
       });
   }, []);
 
+  const loadShortlist = useCallback((clubId: number) => {
+    shortlistAbortRef.current?.abort();
+    const controller = new AbortController();
+    shortlistAbortRef.current = controller;
+
+    scoutApi
+      .listShortlist(clubId, controller.signal)
+      .then((shortlistRes) => {
+        if (!controller.signal.aborted) {
+          setShortlist(shortlistRes);
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (err instanceof ApiError && err.status === 401) {
+          setShortlist([]);
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setError(toAppError(err));
+        }
+      });
+  }, []);
+
   useEffect(() => {
     return () => {
-      clubContextAbortRef.current?.abort();
+      squadAbortRef.current?.abort();
+      shortlistAbortRef.current?.abort();
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
 
+  // Boot: load focus club (Santa Cruz FC)
   useEffect(() => {
+    const controller = new AbortController();
     scoutApi
-      .listClubs()
-      .then((list) => {
-        setClubs(list);
-        const santa = list.find((c) => c.shortName === "STA") ?? list[0];
-        if (santa) {
-          setSelectedClubId(santa.id);
+      .getFocusClub(controller.signal)
+      .then((club) => {
+        if (!controller.signal.aborted) {
+          setFocusClub(club);
         }
       })
-      .catch((err: unknown) => setError(toAppError(err)));
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setError(toAppError(err));
+        }
+      });
+    return () => {
+      controller.abort();
+    };
   }, []);
 
+  // Load public squad analysis when focus club is available
   useEffect(() => {
-    if (selectedClubId) {
-      loadClubContext(selectedClubId);
+    if (focusClub) {
+      loadSquadAnalysis(focusClub.id);
     }
-  }, [selectedClubId, loadClubContext]);
+  }, [focusClub, loadSquadAnalysis]);
+
+  // Load private shortlist only when authenticated
+  useEffect(() => {
+    if (!focusClub) return;
+    if (isAuthenticated) {
+      loadShortlist(focusClub.id);
+    } else {
+      shortlistAbortRef.current?.abort();
+      setShortlist([]);
+    }
+  }, [focusClub, isAuthenticated, loadShortlist]);
+
+  function handleLogout() {
+    logout();
+    setShortlist([]);
+    showToast("Você saiu da sua conta.");
+  }
 
   async function handleInlineStatusChange(item: ShortlistItem, nextStatus: ShortlistStatus) {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para gerenciar sua shortlist pessoal.",
+      });
+      return;
+    }
     setUpdatingShortlistId(item.id);
     setError(null);
     try {
@@ -133,10 +196,17 @@ export function App() {
   }
 
   async function handleRemoveShortlistItem(item: ShortlistItem) {
+    if (!focusClub) return;
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para gerenciar sua shortlist pessoal.",
+      });
+      return;
+    }
     setUpdatingShortlistId(item.id);
     setError(null);
     try {
-      await scoutApi.deleteShortlistEntry(item.id, selectedClubId);
+      await scoutApi.deleteShortlistEntry(item.id, focusClub.id);
       setShortlist((prev) => prev.filter((row) => row.id !== item.id));
       showToast(`${item.playerName} removido da shortlist.`);
     } catch (err) {
@@ -146,90 +216,114 @@ export function App() {
     }
   }
 
-  const selectedClubName =
-    analysis?.club.name ?? clubs.find((c) => c.id === selectedClubId)?.name ?? "Clube";
+  const clubId = focusClub?.id ?? null;
+  const clubName = analysis?.club.name ?? focusClub?.name ?? "Santa Cruz FC";
+
+  const refreshClubData = useCallback(() => {
+    if (!clubId) return;
+    loadSquadAnalysis(clubId);
+    if (isAuthenticated) {
+      loadShortlist(clubId);
+    }
+  }, [clubId, isAuthenticated, loadSquadAnalysis, loadShortlist]);
 
   return (
-    <AppShell
-      clubs={clubs}
-      selectedClubId={selectedClubId}
-      onSelectClub={(clubId) => {
-        setSelectedClubId(clubId);
-        setActiveTab("squad");
-      }}
-      activeTab={activeTab}
-      compareOrigin={compareOrigin}
-      onNavigate={(tab) => setActiveTab(tab)}
-      shortlistCount={shortlist.length}
-      error={error}
-      toast={toast}
-    >
-      {activeTab === "squad" && analysis && (
-        <SquadAnalysisPage
-          key={analysis.club.id}
-          analysis={analysis}
-          onExplorePosition={(pos) => {
-            setRadarPosition(pos);
-            setActiveTab("radar");
-          }}
-          onNeedsChanged={() => loadClubContext(selectedClubId)}
-          onNotify={showToast}
-        />
-      )}
+    <>
+      <AppShell
+        focusClub={focusClub}
+        activeTab={activeTab}
+        compareOrigin={compareOrigin}
+        onNavigate={(tab) => setActiveTab(tab)}
+        shortlistCount={shortlist.length}
+        user={user}
+        onOpenAuth={() => openAuthModal({ mode: "login" })}
+        onLogout={handleLogout}
+        error={error}
+        toast={toast}
+      >
+        {activeTab === "squad" && (
+          analysis ? (
+            <SquadAnalysisPage
+              key={analysis.club.id}
+              analysis={analysis}
+              onExplorePosition={(pos) => {
+                setRadarPosition(pos);
+                setActiveTab("radar");
+              }}
+              onNeedsChanged={refreshClubData}
+              onNotify={showToast}
+            />
+          ) : !error ? (
+            <p className="text-sm text-slate-600">
+              Carregando Raio-X do {clubName}...
+            </p>
+          ) : null
+        )}
 
-      {activeTab === "radar" && (
-        <ScoutingRadarPage
-          clubId={selectedClubId}
-          clubBudgetTier={analysis?.club.budgetTier ?? 2}
-          initialPosition={radarPosition}
-          profile={scoutingProfile}
-          onProfileChange={setScoutingProfile}
-          configuredNeeds={analysis?.configuredNeeds ?? []}
-          onComparePlayer={(pid) => {
-            setComparePlayerId(pid);
-            setCompareOrigin("radar");
-            setActiveTab("compare");
-          }}
-          onShortlistChanged={() => loadClubContext(selectedClubId)}
-          onNotify={showToast}
-        />
-      )}
+        {activeTab === "radar" && clubId !== null && (
+          <ScoutingRadarPage
+            clubId={clubId}
+            clubBudgetTier={analysis?.club.budgetTier ?? focusClub?.budgetTier ?? 2}
+            initialPosition={radarPosition}
+            profile={scoutingProfile}
+            onProfileChange={setScoutingProfile}
+            configuredNeeds={analysis?.configuredNeeds ?? []}
+            onComparePlayer={(pid) => {
+              setComparePlayerId(pid);
+              setCompareOrigin("radar");
+              setActiveTab("compare");
+            }}
+            onShortlistChanged={refreshClubData}
+            onNotify={showToast}
+          />
+        )}
 
-      {activeTab === "compare" && comparePlayerId !== null && (
-        <PlayerComparePage
-          clubId={selectedClubId}
-          playerId={comparePlayerId}
-          profile={scoutingProfile}
-          onProfileChange={setScoutingProfile}
-          configuredNeeds={analysis?.configuredNeeds ?? []}
-          backLabel={
-            compareOrigin === "shortlist"
-              ? "Voltar para a Shortlist"
-              : "Voltar para o Radar de Mercado"
-          }
-          onBack={() => setActiveTab(compareOrigin)}
-          onShortlistChanged={() => loadClubContext(selectedClubId)}
-          onNotify={showToast}
-        />
-      )}
+        {activeTab === "compare" && clubId !== null && comparePlayerId !== null && (
+          <PlayerComparePage
+            clubId={clubId}
+            playerId={comparePlayerId}
+            profile={scoutingProfile}
+            onProfileChange={setScoutingProfile}
+            configuredNeeds={analysis?.configuredNeeds ?? []}
+            backLabel={
+              compareOrigin === "shortlist"
+                ? "Voltar para a Shortlist"
+                : "Voltar para o Radar de Mercado"
+            }
+            onBack={() => setActiveTab(compareOrigin)}
+            onShortlistChanged={refreshClubData}
+            onNotify={showToast}
+          />
+        )}
 
-      {activeTab === "shortlist" && (
-        <ShortlistPage
-          key={selectedClubId}
-          clubName={selectedClubName}
-          items={shortlist}
-          updatingId={updatingShortlistId}
-          onStatusChange={handleInlineStatusChange}
-          onRemove={handleRemoveShortlistItem}
-          onComparePlayer={(pid) => {
-            setComparePlayerId(pid);
-            setCompareOrigin("shortlist");
-            setActiveTab("compare");
-          }}
-          onGoToRadar={() => setActiveTab("radar")}
-        />
-      )}
-    </AppShell>
+        {activeTab === "shortlist" && (
+          <ShortlistPage
+            key={clubId ?? "santa-cruz"}
+            clubName={clubName}
+            items={shortlist}
+            updatingId={updatingShortlistId}
+            onStatusChange={handleInlineStatusChange}
+            onRemove={handleRemoveShortlistItem}
+            onComparePlayer={(pid) => {
+              setComparePlayerId(pid);
+              setCompareOrigin("shortlist");
+              setActiveTab("compare");
+            }}
+            onGoToRadar={() => setActiveTab("radar")}
+          />
+        )}
+      </AppShell>
+
+      <AuthModal onSuccess={showToast} />
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 

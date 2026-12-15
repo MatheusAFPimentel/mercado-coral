@@ -45,7 +45,8 @@ public class PlayerComparisonService {
     public PlayerComparisonResponse compareWithClubSquad(
             Long candidatePlayerId,
             Long targetClubId,
-            ScoutingProfile profile
+            ScoutingProfile profile,
+            Long currentUserId
     ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
@@ -72,7 +73,9 @@ public class PlayerComparisonService {
                 PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByPlayerIdIn(relevantPlayerIds));
 
         LocalDate today = LocalDate.now();
-        ScoutingShortlist existingShortlist = shortlistRepository.findByClubId(targetClubId).stream()
+        ScoutingShortlist existingShortlist = currentUserId == null
+                ? null
+                : shortlistRepository.findByUserIdAndClubId(currentUserId, targetClubId).stream()
                 .filter(ss -> ss.getPlayer().getId().equals(candidatePlayerId))
                 .findFirst()
                 .orElse(null);
@@ -112,7 +115,8 @@ public class PlayerComparisonService {
                         )),
                         today
                 ))
-                .sorted(Comparator.comparingDouble(SquadPlayerDto::minutesPct).reversed())
+                .sorted(Comparator.comparing(SquadPlayerDto::minutesPct, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(SquadPlayerDto::name))
                 .toList();
 
         return new PlayerComparisonResponse(

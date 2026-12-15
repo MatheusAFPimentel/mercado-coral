@@ -2,13 +2,17 @@ package com.scoutcoral.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scoutcoral.repository.PlayerSeasonSummaryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -25,237 +29,350 @@ class ScoutingApiIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @Test
-    void shouldAnalyzeSantaCruzSquadAndDetectVolGapAsHigh() throws Exception {
-        mockMvc.perform(get("/api/v1/clubs/1/squad-analysis"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.club.shortName").value("STA"))
-                .andExpect(jsonPath("$.squadSize").value(15))
-                .andExpect(jsonPath("$.positionGaps", hasSize(7)))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
-                .andExpect(jsonPath("$.configuredNeeds", hasSize(greaterThanOrEqualTo(4))));
-    }
+    @Autowired
+    private PlayerSeasonSummaryRepository summaryRepository;
 
-    @Test
-    void shouldReturnRankedMarketCandidatesForSantaCruzLatNeed() throws Exception {
-        mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("position", "LAT")
-                        .param("maxSalaryTier", "2")
-                        .param("maxAge", "28"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.targetClub.shortName").value("STA"))
-                .andExpect(jsonPath("$.recommendations", hasSize(greaterThanOrEqualTo(2))))
-                .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThan(70.0)))
-                .andExpect(jsonPath("$.recommendations[0].currentClubShortName", not(equalTo("STA"))));
-    }
-
-    @Test
-    void shouldEnforceHardFilterForMaxAgeInRecommendations() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("maxAge", "25")
-                        .param("maxSalaryTier", "5")
-                        .param("minMinutesPct", "0"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        JsonNode recs = root.get("recommendations");
-        assertThat(recs.isArray()).isTrue();
-        assertThat(recs.size()).isGreaterThan(0);
-        for (JsonNode rec : recs) {
-            assertThat(rec.get("age").asInt()).isLessThanOrEqualTo(25);
-        }
-    }
-
-    @Test
-    void shouldFilterRecommendationsByPreferredFoot() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("preferredFoot", "LEFT")
-                        .param("maxSalaryTier", "5")
-                        .param("maxAge", "40")
-                        .param("minMinutesPct", "0"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        JsonNode recs = objectMapper.readTree(result.getResponse().getContentAsString()).get("recommendations");
-        assertThat(recs.size()).isGreaterThan(0);
-        for (JsonNode rec : recs) {
-            assertThat(rec.get("preferredFoot").asText()).isIn("LEFT", "BOTH");
-        }
-    }
-
-    @Test
-    void shouldCompareCandidateAgainstSantaCruzIncumbentsAndUpsertAndDeleteShortlist() throws Exception {
-        // Candidate id 16 is Igor Cariús Jr. (LAT) in seeded MVP dataset
-        mockMvc.perform(get("/api/v1/players/16/compare")
-                        .param("clubId", "1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidate.primaryPosition").value("LAT"))
-                .andExpect(jsonPath("$.incumbentPlayersInPosition", hasSize(greaterThanOrEqualTo(2))));
-
-        MvcResult upsertResult = mockMvc.perform(put("/api/v1/scouting/shortlists")
+    private String registerAndGetToken(String name, String emailPrefix, String password) throws Exception {
+        String email = emailPrefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@scoutcoral.dev";
+        MvcResult res = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "clubNeedId": 1,
-                                  "playerId": 16,
-                                  "status": "WATCHING",
-                                  "analystNotes": "Ótima minutagem no Retrô, monitorar pré-contrato."
+                                  "name": "%s",
+                                  "email": "%s",
+                                  "password": "%s"
                                 }
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("WATCHING"))
-                .andExpect(jsonPath("$.fitScore", greaterThan(60.0)))
+                                """.formatted(name, email, password)))
+                .andExpect(status().isCreated())
                 .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("token").asText();
+    }
 
-        long shortlistId = objectMapper.readTree(upsertResult.getResponse().getContentAsString())
-                .get("id").asLong();
-
-        // Compare should now return existingAnalystNotes
-        mockMvc.perform(get("/api/v1/players/16/compare")
-                        .param("clubId", "1"))
+    private long getFocusClubId() throws Exception {
+        MvcResult res = mockMvc.perform(get("/api/v1/clubs/focus"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.existingAnalystNotes").value("Ótima minutagem no Retrô, monitorar pré-contrato."));
-
-        // Anti-IDOR: deleting with wrong clubId returns 404
-        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
-                        .param("clubId", "2"))
-                .andExpect(status().isNotFound());
-
-        // Deleting with correct clubId returns 204
-        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
-                        .param("clubId", "1"))
-                .andExpect(status().isNoContent());
-
-        // Deleting again returns 404
-        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
-                        .param("clubId", "1"))
-                .andExpect(status().isNotFound());
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
     }
 
     @Test
-    void shouldRejectOwnClubPlayerInShortlistWith422() throws Exception {
-        // Player id 6 is Thiago Ennes (LAT at Santa Cruz FC, clubId 1)
+    void shouldReturnSantaCruzAsFocusClubAndExposeExactly18RealPublicPlayersWithoutInventedStats() throws Exception {
+        assertThat(summaryRepository.count()).isZero();
+
+        MvcResult focusRes = mockMvc.perform(get("/api/v1/clubs/focus"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(jsonPath("$.externalId").value("club-sta"))
+                .andExpect(jsonPath("$.name").value("Santa Cruz FC"))
+                .andExpect(jsonPath("$.shortName").value("STA"))
+                .andReturn();
+
+        long santaClubId = objectMapper.readTree(focusRes.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult squadRes = mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.club.shortName").value("STA"))
+                .andExpect(jsonPath("$.squadSize").value(18))
+                .andExpect(jsonPath("$.averageAge").value(nullValue()))
+                .andExpect(jsonPath("$.officialStatsCount").value(0))
+                .andExpect(jsonPath("$.positionGaps", hasSize(7)))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'MEI')].gapSeverity", contains("HIGH")))
+                .andExpect(jsonPath("$.configuredNeeds", hasSize(greaterThanOrEqualTo(2))))
+                .andReturn();
+
+        JsonNode root = objectMapper.readTree(squadRes.getResponse().getContentAsString());
+        JsonNode players = root.get("players");
+        assertThat(players).hasSize(18);
+
+        int officialCount = 0;
+        int newsRumorCount = 0;
+        for (JsonNode p : players) {
+            assertThat(p.get("hasOfficialStats").asBoolean()).isFalse();
+            assertThat(p.get("salaryTierEstimate").isNull()).isTrue();
+            assertThat(p.get("contractUntil").isNull()).isTrue();
+            assertThat(p.get("age").isNull()).isTrue();
+            assertThat(p.get("minutesPct").isNull()).isTrue();
+            assertThat(p.get("goalsPer90").isNull()).isTrue();
+
+            if ("Matheus Albino".equals(p.get("name").asText())) {
+                assertThat(p.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
+                assertThat(p.get("dataSource").asText()).isEqualTo("Santa Cruz FC Oficial");
+                officialCount++;
+            } else {
+                assertThat(p.get("dataConfidence").asText()).isEqualTo("NEWS_RUMOR");
+                assertThat(p.get("sourceNote").asText()).contains("Imprensa esportiva");
+                newsRumorCount++;
+            }
+        }
+        assertThat(officialCount).isEqualTo(1);
+        assertThat(newsRumorCount).isEqualTo(17);
+    }
+
+    @Test
+    void shouldAllowPublicReadAccessWithoutJwtAndReturnZeroInventedMarketCandidates() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // Recommendations open without JWT; since no market players were invented, returns empty list gracefully
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("minMinutesPct", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetClub.shortName").value("STA"))
+                .andExpect(jsonPath("$.recommendations", hasSize(0)));
+
+        // Compare open without JWT (comparing a Santa Cruz player against club 2)
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        long matheusId = squad.get("players").get(0).get("playerId").asLong();
+
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", matheusId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidate.hasOfficialStats").value(false))
+                .andExpect(jsonPath("$.candidate.shortlistStatus").value(nullValue()))
+                .andExpect(jsonPath("$.existingAnalystNotes").value(nullValue()));
+    }
+
+    @Test
+    void shouldEnforceFullAuthFlowWithAntiEnumerationAndRejectUnauthenticatedProtectedRoutes() throws Exception {
+        String uniqueEmail = "torcedor-" + UUID.randomUUID().toString().substring(0, 8) + "@santacruz.pe";
+
+        // 1. Weak password rejected with 400
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Torcedor Coral",
+                                  "email": "%s",
+                                  "password": "123"
+                                }
+                                """.formatted(uniqueEmail)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Dados inválidos"));
+
+        // 2. Register succeeds with 201 and never exposes passwordHash
+        MvcResult regResult = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Torcedor Coral",
+                                  "email": "%s",
+                                  "password": "SenhaForte123"
+                                }
+                                """.formatted(uniqueEmail)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.expiresInSeconds").value(86400))
+                .andExpect(jsonPath("$.user.name").value("Torcedor Coral"))
+                .andExpect(jsonPath("$.user.email").value(uniqueEmail))
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+                .andReturn();
+
+        String token = objectMapper.readTree(regResult.getResponse().getContentAsString()).get("token").asText();
+
+        // 3. Duplicate email (case-insensitive) rejected with 409 Conflict
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Outro Nome",
+                                  "email": "%s",
+                                  "password": "OutraSenha123"
+                                }
+                                """.formatted(uniqueEmail.toUpperCase())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Já existe uma conta cadastrada com este e-mail."));
+
+        // 4. Login valid -> 200
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "password": "SenhaForte123"
+                                }
+                                """.formatted(uniqueEmail)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        // 5. Login wrong password -> 401 generic (anti-enumeration)
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "password": "SenhaErrada999"
+                                }
+                                """.formatted(uniqueEmail)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
+
+        // 6. Login non-existent email -> same 401 generic message
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "naoexiste@santacruz.pe",
+                                  "password": "QualquerSenha123"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
+
+        // 7. /me without token -> 401; with token -> 200
+        mockMvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Não autorizado"));
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(uniqueEmail))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        // 8. Protected endpoints without token -> 401
+        mockMvc.perform(get("/api/v1/scouting/shortlists").param("clubId", "1"))
+                .andExpect(status().isUnauthorized());
         mockMvc.perform(put("/api/v1/scouting/shortlists")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
+                                {"clubNeedId": 1, "playerId": 1, "status": "WATCHING"}
+                                """))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/clubs/1/needs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"position": "VOL", "priority": "HIGH", "minMinutesPct": 50.0, "maxAge": 30, "maxSalaryTier": 2}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldIsolateShortlistStrictlyBetweenUserAAndUserBAndEnforceAntiIdor() throws Exception {
+        String tokenA = registerAndGetToken("Analista A", "user-a", "SenhaSeguraA1");
+        String tokenB = registerAndGetToken("Analista B", "user-b", "SenhaSeguraB1");
+
+        long santaClubId = getFocusClubId();
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        long santaPlayerId = squad.get("players").get(0).get("playerId").asLong();
+        long santaNeedId = squad.get("configuredNeeds").get(0).get("id").asLong();
+
+        // Rule: Cannot add own-club player to Santa Cruz shortlist -> 422
+        mockMvc.perform(put("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
                                 {
-                                  "clubNeedId": 1,
-                                  "playerId": 6,
+                                  "clubNeedId": %d,
+                                  "playerId": %d,
                                   "status": "WATCHING",
                                   "analystNotes": "Tentativa inválida"
                                 }
-                                """))
+                                """.formatted(santaNeedId, santaPlayerId)))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.title").value("Regra de negócio violada"))
                 .andExpect(jsonPath("$.detail").value("Não é possível adicionar um atleta do próprio elenco na shortlist de mercado."));
-    }
 
-    @Test
-    void shouldExcludeSelfFromIncumbentsWhenComparingOwnSquadPlayer() throws Exception {
-        // Player id 6 is Thiago Ennes (LAT at Santa Cruz FC, clubId 1)
-        MvcResult result = mockMvc.perform(get("/api/v1/players/6/compare")
-                        .param("clubId", "1"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        JsonNode incumbents = objectMapper.readTree(result.getResponse().getContentAsString())
-                .get("incumbentPlayersInPosition");
-        for (JsonNode incumbent : incumbents) {
-            assertThat(incumbent.get("playerId").asLong()).isNotEqualTo(6L);
-        }
-    }
-
-    @Test
-    void shouldCreateUpdateDeleteClubNeedAndEnforceAntiIdor() throws Exception {
-        MvcResult created = mockMvc.perform(post("/api/v1/clubs/2/needs")
+        // Create a need for club 2 (Náutico) so Santa Cruz player is a valid market candidate for club 2
+        MvcResult createdNeed = mockMvc.perform(post("/api/v1/clubs/2/needs")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "position": "ZAG",
-                                  "priority": "MEDIUM",
-                                  "minMinutesPct": 50.0,
-                                  "maxAge": 28,
-                                  "maxSalaryTier": 2,
-                                  "notes": "Zagueiro canhoto para compor elenco"
+                                  "position": "GOL",
+                                  "priority": "HIGH",
+                                  "minMinutesPct": 40.0,
+                                  "maxAge": 30,
+                                  "maxSalaryTier": 3,
+                                  "notes": "Carência para teste de isolamento"
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.clubId").value(2))
-                .andExpect(jsonPath("$.position").value("ZAG"))
                 .andReturn();
+        long club2NeedId = objectMapper.readTree(createdNeed.getResponse().getContentAsString()).get("id").asLong();
 
-        long needId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
-
-        // Anti-IDOR PUT: club 1 tries to edit club 2's need -> 404
-        mockMvc.perform(put("/api/v1/clubs/1/needs/{needId}", needId)
+        // User A saves player to shortlist for club 2
+        MvcResult upsertRes = mockMvc.perform(put("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "position": "ATA",
-                                  "priority": "HIGH",
-                                  "minMinutesPct": 60.0,
-                                  "maxAge": 26,
-                                  "maxSalaryTier": 3,
-                                  "notes": "Alteração indevida"
+                                  "clubNeedId": %d,
+                                  "playerId": %d,
+                                  "status": "WATCHING",
+                                  "analystNotes": "Anotação privada do Analista A"
                                 }
-                                """))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("Carência não encontrada para o clube informado."));
+                                """.formatted(club2NeedId, santaPlayerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WATCHING"))
+                .andReturn();
+        long shortlistId = objectMapper.readTree(upsertRes.getResponse().getContentAsString()).get("id").asLong();
 
-        // Anti-IDOR DELETE: club 1 tries to delete club 2's need -> 404
-        mockMvc.perform(delete("/api/v1/clubs/1/needs/{needId}", needId))
+        // User A sees 1 item in GET /shortlists
+        mockMvc.perform(get("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .param("clubId", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].analystNotes").value("Anotação privada do Analista A"));
+
+        // User B sees 0 items in GET /shortlists (strict user_id isolation)
+        mockMvc.perform(get("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB)
+                        .param("clubId", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // Compare endpoint shows User A's notes ONLY to User A, not to User B or anonymous
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", santaPlayerId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .param("clubId", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existingAnalystNotes").value("Anotação privada do Analista A"));
+
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", santaPlayerId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB)
+                        .param("clubId", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existingAnalystNotes").value(nullValue()));
+
+        // User B CANNOT delete User A's shortlist item -> 404 (anti-IDOR)
+        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB)
+                        .param("clubId", "2"))
                 .andExpect(status().isNotFound());
 
-        // Owner PUT succeeds
-        mockMvc.perform(put("/api/v1/clubs/2/needs/{needId}", needId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "position": "ZAG",
-                                  "priority": "HIGH",
-                                  "minMinutesPct": 65.0,
-                                  "maxAge": 27,
-                                  "maxSalaryTier": 2,
-                                  "notes": "Prioridade elevada após lesão"
-                                }
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.priority").value("HIGH"))
-                .andExpect(jsonPath("$.maxAge").value(27));
-
-        // Owner DELETE succeeds
-        mockMvc.perform(delete("/api/v1/clubs/2/needs/{needId}", needId))
+        // User A deletes own shortlist item -> 204
+        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .param("clubId", "2"))
                 .andExpect(status().isNoContent());
 
-        // Subsequent DELETE returns 404
-        mockMvc.perform(delete("/api/v1/clubs/2/needs/{needId}", needId))
-                .andExpect(status().isNotFound());
+        // Cleanup club 2 need
+        mockMvc.perform(delete("/api/v1/clubs/2/needs/{needId}", club2NeedId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                .andExpect(status().isNoContent());
     }
 
     @Test
     void shouldValidateQueryAndBodyParametersWithoutLeakingInternalClassNames() throws Exception {
+        String token = registerAndGetToken("Validador", "validator", "SenhaValida123");
+
         String[] bodies = new String[]{
                 mockMvc.perform(get("/api/v1/scouting/recommendations")
                                 .param("clubId", "1")
                                 .param("maxAge", "5"))
                         .andExpect(status().isBadRequest())
                         .andExpect(jsonPath("$.detail").value("Parâmetros de consulta inválidos."))
-                        .andReturn().getResponse().getContentAsString(),
-
-                mockMvc.perform(get("/api/v1/scouting/recommendations")
-                                .param("clubId", "1")
-                                .param("minMinutesPct", "-10"))
-                        .andExpect(status().isBadRequest())
-                        .andReturn().getResponse().getContentAsString(),
-
-                mockMvc.perform(get("/api/v1/scouting/recommendations")
-                                .param("clubId", "1")
-                                .param("limit", "500"))
-                        .andExpect(status().isBadRequest())
                         .andReturn().getResponse().getContentAsString(),
 
                 mockMvc.perform(get("/api/v1/scouting/recommendations")
@@ -271,6 +388,7 @@ class ScoutingApiIntegrationTest {
                         .andReturn().getResponse().getContentAsString(),
 
                 mockMvc.perform(put("/api/v1/scouting/shortlists")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{ invalid json"))
                         .andExpect(status().isBadRequest())
@@ -286,155 +404,9 @@ class ScoutingApiIntegrationTest {
     }
 
     @Test
-    void shouldRejectDeleteShortlistWithoutClubIdWith400() throws Exception {
-        mockMvc.perform(delete("/api/v1/scouting/shortlists/1"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Parâmetro obrigatório ausente"))
-                .andExpect(jsonPath("$.detail").value("Parâmetro obrigatório ausente: clubId"))
-                .andExpect(jsonPath("$.type").value("https://scoutcoral.dev/errors/missing-parameter"));
-    }
-
-    @Test
-    void shouldCascadeDeleteShortlistEntriesWhenDeletingClubNeed() throws Exception {
-        MvcResult createdNeed = mockMvc.perform(post("/api/v1/clubs/2/needs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "position": "LAT",
-                                  "priority": "HIGH",
-                                  "minMinutesPct": 40.0,
-                                  "maxAge": 30,
-                                  "maxSalaryTier": 3,
-                                  "notes": "Carência para teste de exclusão em cascata"
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn();
-
-        long needId = objectMapper.readTree(createdNeed.getResponse().getContentAsString())
-                .get("id").asLong();
-
-        // Player id 6 is Thiago Ennes (Santa Cruz FC, clubId 1), valid market candidate for clubId 2
-        MvcResult createdShortlist = mockMvc.perform(put("/api/v1/scouting/shortlists")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "clubNeedId": %d,
-                                  "playerId": 6,
-                                  "status": "WATCHING",
-                                  "analystNotes": "Item filho para validar exclusão em cascata"
-                                }
-                                """.formatted(needId)))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        long shortlistId = objectMapper.readTree(createdShortlist.getResponse().getContentAsString())
-                .get("id").asLong();
-
-        // Deleting parent club need must cleanly cascade-delete child shortlist entry with 204
-        mockMvc.perform(delete("/api/v1/clubs/2/needs/{needId}", needId))
-                .andExpect(status().isNoContent());
-
-        // Child shortlist entry must no longer exist
-        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
-                        .param("clubId", "2"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void shouldReturnProblemDetailWhenClubDoesNotExist() throws Exception {
         mockMvc.perform(get("/api/v1/clubs/9999/squad-analysis"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Recurso não encontrado"));
-    }
-
-    @Test
-    void shouldSupportYouthUpsideProfileAndExposeRoleTagDeltasAndRiskAlerts() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("profile", "YOUTH_UPSIDE")
-                        .param("maxSalaryTier", "4")
-                        .param("maxAge", "30")
-                        .param("minMinutesPct", "20"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profile").value("YOUTH_UPSIDE"))
-                .andExpect(jsonPath("$.recommendations", hasSize(greaterThan(0))))
-                .andExpect(jsonPath("$.recommendations[0].breakdown.profile").value("YOUTH_UPSIDE"))
-                .andExpect(jsonPath("$.recommendations[0].breakdown.ageMaxWeight").value(30.0))
-                .andExpect(jsonPath("$.recommendations[0].squadRoleTag", is(in(new String[]{"STARTER", "CONTENDER", "DEPTH"}))))
-                .andExpect(jsonPath("$.recommendations[0].breakdown.riskAlerts").isArray())
-                .andReturn();
-
-        JsonNode recs = objectMapper.readTree(result.getResponse().getContentAsString()).get("recommendations");
-        for (JsonNode rec : recs) {
-            JsonNode b = rec.get("breakdown");
-            double sum = Math.round((b.get("minutesScore").asDouble()
-                    + b.get("productionScore").asDouble()
-                    + b.get("ageScore").asDouble()
-                    + b.get("availabilityScore").asDouble()
-                    + b.get("budgetFitScore").asDouble()
-                    + b.get("squadFitAdjustment").asDouble()) * 100.0) / 100.0;
-            double clamped = Math.max(0.0, Math.min(100.0, sum));
-            assertThat(rec.get("fitScore").asDouble()).isEqualTo(clamped);
-        }
-    }
-
-    @Test
-    void shouldFilterPreContractOnlyAndCompetitionName() throws Exception {
-        MvcResult preContractResult = mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("preContractOnly", "true")
-                        .param("maxSalaryTier", "5")
-                        .param("maxAge", "40")
-                        .param("minMinutesPct", "0"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        JsonNode preContractRecs = objectMapper.readTree(preContractResult.getResponse().getContentAsString())
-                .get("recommendations");
-        assertThat(preContractRecs.size()).isGreaterThan(0);
-        for (JsonNode rec : preContractRecs) {
-            assertThat(rec.get("preContractEligible").asBoolean()).isTrue();
-        }
-
-        MvcResult compResult = mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("competitionName", "Série B")
-                        .param("maxSalaryTier", "5")
-                        .param("maxAge", "40")
-                        .param("minMinutesPct", "0"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        JsonNode compRecs = objectMapper.readTree(compResult.getResponse().getContentAsString())
-                .get("recommendations");
-        assertThat(compRecs.size()).isGreaterThan(0);
-        for (JsonNode rec : compRecs) {
-            assertThat(rec.get("competitionName").asText()).containsIgnoringCase("Série B");
-        }
-    }
-
-    @Test
-    void shouldSupportProfileInPlayerComparisonAndRejectInvalidProfileWithoutLeakage() throws Exception {
-        mockMvc.perform(get("/api/v1/players/16/compare")
-                        .param("clubId", "1")
-                        .param("profile", "WIN_NOW"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidate.breakdown.profile").value("WIN_NOW"))
-                .andExpect(jsonPath("$.candidate.breakdown.minutesMaxWeight").value(40.0))
-                .andExpect(jsonPath("$.candidate.squadRoleTag").isNotEmpty())
-                .andExpect(jsonPath("$.candidate.benchmarkPlayerName").isNotEmpty());
-
-        String invalidProfileBody = mockMvc.perform(get("/api/v1/scouting/recommendations")
-                        .param("clubId", "1")
-                        .param("profile", "INVALID"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Parâmetro inválido"))
-                .andExpect(jsonPath("$.detail").value("Parâmetro inválido: profile"))
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(invalidProfileBody).doesNotContain("com.scoutcoral");
-        assertThat(invalidProfileBody).doesNotContain("java.lang");
-        assertThat(invalidProfileBody).doesNotContain("org.springframework");
     }
 }

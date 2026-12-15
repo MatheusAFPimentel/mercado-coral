@@ -1,6 +1,7 @@
 package com.scoutcoral.dto;
 
 import com.scoutcoral.domain.AvailabilityStatus;
+import com.scoutcoral.domain.DataConfidence;
 import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ShortlistStatus;
@@ -24,15 +25,19 @@ public record RecommendedPlayerDto(
         Integer contractMonthsRemaining,
         boolean preContractEligible,
         Integer salaryTierEstimate,
+        boolean hasOfficialStats,
         Integer matchesPlayed,
         Integer totalMinutes,
-        double minutesPct,
+        Double minutesPct,
         Integer goals,
         Integer assists,
-        double goalsPer90,
-        double assistsPer90,
-        double cardsPer90,
-        double consistencyScore,
+        Double goalsPer90,
+        Double assistsPer90,
+        Double cardsPer90,
+        Double consistencyScore,
+        DataConfidence dataConfidence,
+        String dataSource,
+        String sourceNote,
         double fitScore,
         ScoreBreakdownDto breakdown,
         SquadRoleTag squadRoleTag,

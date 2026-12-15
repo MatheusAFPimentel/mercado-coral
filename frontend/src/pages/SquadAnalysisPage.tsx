@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import type {
   ClubNeed,
   ClubNeedPayload,
@@ -24,6 +25,7 @@ import {
   AvailabilityBadge,
   Card,
   ContractExpiryBadge,
+  DataConfidenceBadge,
   FootBadge,
   MinutesBar,
   PriorityBadge,
@@ -54,7 +56,9 @@ export function SquadAnalysisPage({
   onNeedsChanged,
   onNotify,
 }: Props) {
+  const { isAuthenticated, openAuthModal } = useAuth();
   const highGaps = analysis.positionGaps.filter((g) => g.gapSeverity === "HIGH").length;
+  const hasAnyContractDate = analysis.players.some((p) => p.contractUntil !== null);
 
   const [activeSubTab, setActiveSubTab] = useState<SquadSubTab>("gaps");
   const [formOpen, setFormOpen] = useState(false);
@@ -72,6 +76,12 @@ export function SquadAnalysisPage({
     : analysis.players;
 
   function openCreateForm() {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para cadastrar metas de contratação.",
+      });
+      return;
+    }
     setEditingNeedId(null);
     setForm({
       ...DEFAULT_FORM,
@@ -82,6 +92,12 @@ export function SquadAnalysisPage({
   }
 
   function openEditForm(need: ClubNeed) {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para editar metas de contratação.",
+      });
+      return;
+    }
     setEditingNeedId(need.id);
     setForm({
       position: need.position,
@@ -97,6 +113,12 @@ export function SquadAnalysisPage({
 
   async function handleSubmitNeed(e: React.FormEvent) {
     e.preventDefault();
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para salvar metas de contratação.",
+      });
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
     try {
@@ -122,6 +144,12 @@ export function SquadAnalysisPage({
   }
 
   async function handleDeleteNeed(needId: number) {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para excluir metas de contratação.",
+      });
+      return;
+    }
     setDeletingId(needId);
     try {
       await scoutApi.deleteClubNeed(analysis.club.id, needId);
@@ -174,7 +202,7 @@ export function SquadAnalysisPage({
             <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
           </div>
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
-            {analysis.squadSize > 0 ? (
+            {analysis.averageAge !== null ? (
               <>
                 {analysis.averageAge.toFixed(1)}{" "}
                 <span className="text-sm font-medium text-slate-600">anos</span>
@@ -183,7 +211,9 @@ export function SquadAnalysisPage({
               "—"
             )}
           </p>
-          <p className="mt-0.5 text-xs text-slate-600">PE + Série B</p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            {analysis.averageAge !== null ? "PE + Série B" : "Aguardando API-Football"}
+          </p>
         </Card>
 
         <Card className="p-4">
@@ -194,9 +224,11 @@ export function SquadAnalysisPage({
             <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
           </div>
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-amber-700">
-            {analysis.expiringContractsCount}
+            {hasAnyContractDate ? analysis.expiringContractsCount : "—"}
           </p>
-          <p className="mt-0.5 text-xs text-slate-600">Vínculo em risco</p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            {hasAnyContractDate ? "Vínculo em risco" : "Contratos não divulgados"}
+          </p>
         </Card>
 
         <Card className="border-red-200 bg-red-50/40 p-4">
@@ -280,7 +312,9 @@ export function SquadAnalysisPage({
                       <div>
                         <div className="text-[11px] text-slate-600">Idade Méd.</div>
                         <div className="text-sm font-bold text-slate-900">
-                          {gap.averageAge > 0 ? gap.averageAge.toFixed(1) : "—"}
+                          {gap.averageAge !== null && gap.averageAge > 0
+                            ? gap.averageAge.toFixed(1)
+                            : "—"}
                         </div>
                       </div>
                     </div>
@@ -376,6 +410,7 @@ export function SquadAnalysisPage({
                     <tr>
                       <th className="px-4 py-3">Atleta</th>
                       <th className="px-4 py-3">Pos</th>
+                      <th className="px-4 py-3">Fonte</th>
                       <th className="px-4 py-3">Pé</th>
                       <th className="px-4 py-3 text-right">Idade</th>
                       <th className="px-4 py-3">Minutagem</th>
@@ -411,31 +446,59 @@ export function SquadAnalysisPage({
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <FootBadge foot={player.preferredFoot} />
-                        </td>
-                        <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                          {player.age}
+                          <DataConfidenceBadge
+                            confidence={player.dataConfidence}
+                            source={player.dataSource}
+                            note={player.sourceNote}
+                          />
                         </td>
                         <td className="px-4 py-3">
-                          <MinutesBar pct={player.minutesPct} />
+                          {player.preferredFoot ? (
+                            <FootBadge foot={player.preferredFoot} />
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                          {player.matchesPlayed}
+                          {player.age !== null ? player.age : "—"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <MinutesBar
+                            pct={player.hasOfficialStats ? player.minutesPct : null}
+                          />
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                          {player.goalsPer90.toFixed(2)}
+                          {player.hasOfficialStats && player.matchesPlayed !== null
+                            ? player.matchesPlayed
+                            : "—"}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                          {player.assistsPer90.toFixed(2)}
+                          {player.hasOfficialStats && player.goalsPer90 !== null
+                            ? player.goalsPer90.toFixed(2)
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-slate-700">
+                          {player.hasOfficialStats && player.assistsPer90 !== null
+                            ? player.assistsPer90.toFixed(2)
+                            : "—"}
                         </td>
                         <td className="px-4 py-3">
                           <SalaryTierPips tier={player.salaryTierEstimate} />
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <AvailabilityBadge status={player.availabilityStatus} />
-                            <ContractExpiryBadge monthsRemaining={player.contractMonthsRemaining} />
-                          </div>
+                          {player.contractUntil === null &&
+                          player.availabilityStatus === "ACTIVE" ? (
+                            <span className="text-xs text-slate-500 whitespace-nowrap">
+                              Não divulgado
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <AvailabilityBadge status={player.availabilityStatus} />
+                              <ContractExpiryBadge
+                                monthsRemaining={player.contractMonthsRemaining}
+                              />
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}

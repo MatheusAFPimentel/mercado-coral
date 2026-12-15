@@ -7,6 +7,7 @@ import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
 import com.scoutcoral.dto.ShortlistItemDto;
 import com.scoutcoral.dto.ShortlistUpsertRequest;
+import com.scoutcoral.security.AuthenticatedUser;
 import com.scoutcoral.service.ScoutingRecommendationService;
 import com.scoutcoral.service.ShortlistService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,6 +20,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -54,8 +56,10 @@ public class ScoutingController {
             @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
             @RequestParam(required = false, defaultValue = "false") Boolean preContractOnly,
             @RequestParam(required = false) @Size(max = 100) String competitionName,
-            @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit
+            @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
+        Long userId = currentUser != null ? currentUser.id() : null;
         return recommendationService.recommendPlayers(
                 clubId,
                 position,
@@ -67,29 +71,37 @@ public class ScoutingController {
                 profile,
                 preContractOnly,
                 competitionName,
-                limit
+                limit,
+                userId
         );
     }
 
     @GetMapping("/shortlists")
-    @Operation(summary = "Lista os alvos salvos na shortlist de um clube")
-    public List<ShortlistItemDto> listShortlist(@RequestParam @Positive Long clubId) {
-        return shortlistService.listShortlistByClub(clubId);
+    @Operation(summary = "Lista os alvos salvos na shortlist pessoal do usuário autenticado")
+    public List<ShortlistItemDto> listShortlist(
+            @RequestParam @Positive Long clubId,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        return shortlistService.listShortlistByClub(currentUser.id(), clubId);
     }
 
     @PutMapping("/shortlists")
-    @Operation(summary = "Salva ou atualiza o status de um candidato na shortlist do clube")
-    public ShortlistItemDto upsertShortlist(@Valid @RequestBody ShortlistUpsertRequest request) {
-        return shortlistService.upsertShortlist(request);
+    @Operation(summary = "Salva ou atualiza o status de um candidato na shortlist pessoal do usuário autenticado")
+    public ShortlistItemDto upsertShortlist(
+            @Valid @RequestBody ShortlistUpsertRequest request,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        return shortlistService.upsertShortlist(currentUser.id(), request);
     }
 
     @DeleteMapping("/shortlists/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Remove um item da shortlist")
+    @Operation(summary = "Remove um item da shortlist pessoal do usuário autenticado")
     public void deleteShortlistEntry(
             @PathVariable @Positive Long id,
-            @RequestParam @Positive Long clubId
+            @RequestParam @Positive Long clubId,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
-        shortlistService.deleteShortlistEntry(id, clubId);
+        shortlistService.deleteShortlistEntry(currentUser.id(), id, clubId);
     }
 }

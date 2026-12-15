@@ -2,10 +2,12 @@ package com.scoutcoral.controller;
 
 import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.PlayerComparisonResponse;
+import com.scoutcoral.security.AuthenticatedUser;
 import com.scoutcoral.service.PlayerComparisonService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Positive;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,8 +28,10 @@ public class PlayerController {
     public PlayerComparisonResponse compareWithSquad(
             @PathVariable @Positive Long playerId,
             @RequestParam @Positive Long clubId,
-            @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile
+            @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
-        return comparisonService.compareWithClubSquad(playerId, clubId, profile);
+        Long userId = currentUser != null ? currentUser.id() : null;
+        return comparisonService.compareWithClubSquad(playerId, clubId, profile, userId);
     }
 }

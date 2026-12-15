@@ -79,7 +79,7 @@ def export_seed_sql(dataset: DemoDataset, output_path: Path) -> None:
             "INSERT INTO player_stints (player_id, club_id, season_id, shirt_number, contract_until, "
             "availability_status, salary_tier_estimate) "
             f"SELECT p.id, c.id, s.id, {_sql_int(stint.shirt_number)}, {_sql_str(stint.contract_until)}, "
-            f"{_sql_str(stint.availability_status)}, {int(stint.salary_tier_estimate)} "
+            f"{_sql_str(stint.availability_status)}, {_sql_int(stint.salary_tier_estimate)} "
             "FROM players p, clubs c, seasons s JOIN competitions comp ON s.competition_id = comp.id "
             f"WHERE p.external_id = {_sql_str(stint.player_external_id)} "
             f"AND c.external_id = {_sql_str(stint.club_external_id)} "
@@ -167,11 +167,20 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                 cur.execute(
                     """
                     INSERT INTO players (external_id, name, birth_date, nationality, primary_position,
-                                         secondary_position, preferred_foot, height_cm, photo_url)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                         secondary_position, preferred_foot, height_cm, photo_url,
+                                         data_confidence, data_source, source_note)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (external_id) DO UPDATE
-                    SET name = EXCLUDED.name, primary_position = EXCLUDED.primary_position,
-                        secondary_position = EXCLUDED.secondary_position
+                    SET name = EXCLUDED.name,
+                        birth_date = COALESCE(EXCLUDED.birth_date, players.birth_date),
+                        nationality = EXCLUDED.nationality,
+                        primary_position = EXCLUDED.primary_position,
+                        secondary_position = COALESCE(EXCLUDED.secondary_position, players.secondary_position),
+                        height_cm = COALESCE(EXCLUDED.height_cm, players.height_cm),
+                        photo_url = COALESCE(EXCLUDED.photo_url, players.photo_url),
+                        data_confidence = EXCLUDED.data_confidence,
+                        data_source = EXCLUDED.data_source,
+                        source_note = EXCLUDED.source_note
                     """,
                     (
                         player.external_id,
@@ -183,6 +192,9 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                         player.preferred_foot,
                         player.height_cm,
                         player.photo_url,
+                        player.data_confidence,
+                        player.data_source,
+                        player.source_note,
                     ),
                 )
 
@@ -193,22 +205,30 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                 cur.execute(
                     """
                     INSERT INTO player_stints (player_id, club_id, season_id, shirt_number,
-                                               contract_until, availability_status, salary_tier_estimate)
-                    SELECT p.id, c.id, s.id, %s, %s, %s, %s
+                                               contract_until, availability_status, salary_tier_estimate,
+                                               data_confidence, data_source, source_note)
+                    SELECT p.id, c.id, s.id, %s, %s, %s, %s, %s, %s, %s
                     FROM players p, clubs c, seasons s
                     JOIN competitions comp ON s.competition_id = comp.id
                     WHERE p.external_id = %s AND c.external_id = %s
                       AND comp.external_id = %s AND s.season_year = %s
                     ON CONFLICT (player_id, club_id, season_id) DO UPDATE
-                    SET availability_status = EXCLUDED.availability_status,
+                    SET shirt_number = COALESCE(EXCLUDED.shirt_number, player_stints.shirt_number),
+                        availability_status = EXCLUDED.availability_status,
                         salary_tier_estimate = EXCLUDED.salary_tier_estimate,
-                        contract_until = EXCLUDED.contract_until
+                        contract_until = EXCLUDED.contract_until,
+                        data_confidence = EXCLUDED.data_confidence,
+                        data_source = EXCLUDED.data_source,
+                        source_note = EXCLUDED.source_note
                     """,
                     (
                         stint.shirt_number,
                         stint.contract_until,
                         stint.availability_status,
                         stint.salary_tier_estimate,
+                        stint.data_confidence,
+                        stint.data_source,
+                        stint.source_note,
                         stint.player_external_id,
                         stint.club_external_id,
                         season.competition_external_id,
@@ -223,9 +243,10 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                     INSERT INTO player_season_summaries (
                         player_id, club_id, season_id, matches_played, matches_started,
                         total_minutes, minutes_pct, goals, assists, goals_per_90,
-                        assists_per_90, cards_per_90, consistency_score
+                        assists_per_90, cards_per_90, consistency_score,
+                        data_confidence, data_source, source_note
                     )
-                    SELECT p.id, c.id, s.id, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                    SELECT p.id, c.id, s.id, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     FROM players p, clubs c, seasons s
                     JOIN competitions comp ON s.competition_id = comp.id
                     WHERE p.external_id = %s AND c.external_id = %s
@@ -241,6 +262,9 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                         assists_per_90 = EXCLUDED.assists_per_90,
                         cards_per_90 = EXCLUDED.cards_per_90,
                         consistency_score = EXCLUDED.consistency_score,
+                        data_confidence = EXCLUDED.data_confidence,
+                        data_source = EXCLUDED.data_source,
+                        source_note = EXCLUDED.source_note,
                         updated_at = CURRENT_TIMESTAMP
                     """,
                     (
@@ -254,6 +278,9 @@ def upsert_postgres(dsn: str, dataset: DemoDataset) -> None:
                         summary.assists_per_90,
                         summary.cards_per_90,
                         summary.consistency_score,
+                        summary.data_confidence,
+                        summary.data_source,
+                        summary.source_note,
                         summary.player_external_id,
                         summary.club_external_id,
                         season.competition_external_id,

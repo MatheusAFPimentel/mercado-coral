@@ -1,11 +1,15 @@
 import type {
+  AuthResponse,
+  AuthUser,
   AvailabilityStatus,
   ClubNeed,
   ClubNeedPayload,
   ClubSummary,
   Foot,
+  LoginPayload,
   PlayerComparisonResponse,
   Position,
+  RegisterPayload,
   ScoutingProfile,
   ScoutingRecommendationResponse,
   ShortlistItem,
@@ -14,6 +18,33 @@ import type {
 } from "../types/scout";
 
 const API_BASE = "/api/v1";
+const AUTH_TOKEN_KEY = "scoutcoral_auth_token";
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function getAuthToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
 
 export class ApiError extends Error {
   readonly status: number | null;
@@ -29,15 +60,29 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { skipUnauthorizedHandler?: boolean }
+): Promise<T> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
+  if (init?.headers) {
+    const incoming = new Headers(init.headers);
+    incoming.forEach((value, key) => {
+      headers[key] = value;
+    });
+  }
+
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(init?.headers ?? {}),
-      },
+      headers,
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
@@ -51,6 +96,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      !options?.skipUnauthorizedHandler &&
+      !path.startsWith("/auth/login") &&
+      !path.startsWith("/auth/register")
+    ) {
+      setAuthToken(null);
+      unauthorizedHandler?.();
+    }
+
     let message = `Erro HTTP ${response.status}`;
     try {
       const problem = await response.json();
@@ -69,7 +124,32 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const scoutApi = {
+  getFocusClub: (signal?: AbortSignal) => request<ClubSummary>("/clubs/focus", { signal }),
+
   listClubs: () => request<ClubSummary[]>("/clubs"),
+
+  authRegister: (payload: RegisterPayload) =>
+    request<AuthResponse>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      { skipUnauthorizedHandler: true }
+    ),
+
+  authLogin: (payload: LoginPayload) =>
+    request<AuthResponse>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      { skipUnauthorizedHandler: true }
+    ),
+
+  authMe: (signal?: AbortSignal, skipUnauthorizedHandler = false) =>
+    request<AuthUser>("/auth/me", { signal }, { skipUnauthorizedHandler }),
 
   getSquadAnalysis: (clubId: number, signal?: AbortSignal) =>
     request<SquadAnalysisResponse>(`/clubs/${clubId}/squad-analysis`, { signal }),
