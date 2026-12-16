@@ -6,6 +6,7 @@ public record SquadAnalysisResponse(
         ClubSummaryDto club,
         int squadSize,
         Double averageAge,
+        Double averageRating,
         int officialStatsCount,
         int expiringContractsCount,
         List<PositionGapDto> positionGaps,

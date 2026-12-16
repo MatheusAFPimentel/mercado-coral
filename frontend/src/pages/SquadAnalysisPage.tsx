@@ -1,12 +1,13 @@
 import { useState } from "react";
 import {
-  AlertTriangle,
   ArrowRight,
   Clock,
   Pencil,
   Plus,
   Search,
   ShieldAlert,
+  Sparkles,
+  Star,
   Trash2,
   Users,
   X,
@@ -17,6 +18,7 @@ import type {
   ClubNeed,
   ClubNeedPayload,
   Position,
+  PositionGap,
   Priority,
   ShortlistItem,
   SquadAnalysisResponse,
@@ -67,13 +69,17 @@ export function SquadAnalysisPage({
 }: Props) {
   const { isAuthenticated, openAuthModal } = useAuth();
   const highGaps = analysis.positionGaps.filter((g) => g.gapSeverity === "HIGH").length;
-  const hasAnyContractDate = analysis.players.some((p) => p.contractUntil !== null);
+  const configuredPositions = new Set(analysis.configuredNeeds.map((n) => n.position));
+  const suggestedHighGaps = analysis.positionGaps.filter(
+    (g) => g.gapSeverity === "HIGH" && !configuredPositions.has(g.position)
+  );
 
   const [activeSubTab, setActiveSubTab] = useState<SquadSubTab>("pitch");
   const [formOpen, setFormOpen] = useState(false);
   const [editingNeedId, setEditingNeedId] = useState<number | null>(null);
   const [form, setForm] = useState<ClubNeedPayload>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [adoptingPosition, setAdoptingPosition] = useState<Position | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -152,6 +158,34 @@ export function SquadAnalysisPage({
     }
   }
 
+  async function handleAdoptGapAsNeed(gap: PositionGap) {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para adotar metas de contratação.",
+      });
+      return;
+    }
+    setAdoptingPosition(gap.position);
+    setFormError(null);
+    try {
+      const payload: ClubNeedPayload = {
+        position: gap.position,
+        priority: "HIGH",
+        minMinutesPct: 50,
+        maxAge: 28,
+        maxSalaryTier: Math.min(5, Math.max(1, analysis.club.budgetTier)),
+        notes: gap.diagnosis.slice(0, 500),
+      };
+      await scoutApi.createClubNeed(analysis.club.id, payload);
+      onNotify(`Meta de ${gap.positionLabel} adicionada às prioridades do clube.`);
+      onNeedsChanged();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Erro ao adotar meta de contratação.");
+    } finally {
+      setAdoptingPosition(null);
+    }
+  }
+
   async function handleDeleteNeed(needId: number) {
     if (!isAuthenticated) {
       openAuthModal({
@@ -227,17 +261,19 @@ export function SquadAnalysisPage({
         </Card>
 
         <Card className="p-4">
-          <div className="flex items-center justify-between text-amber-800">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">
-              Contratos Vencendo
-            </span>
-            <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 text-slate-600">
+            <MetricLabel
+              label="Nota Média do Elenco"
+              tooltip="Média das notas oficiais da API-Football dos atletas do elenco com estatísticas importadas"
+              className="text-[11px] font-semibold uppercase tracking-wider"
+            />
+            <Star className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
           </div>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-amber-700">
-            {hasAnyContractDate ? analysis.expiringContractsCount : "—"}
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+            {analysis.averageRating != null ? formatDecimalPtBr(analysis.averageRating, 2) : "—"}
           </p>
-          <p className="mt-0.5 text-xs text-slate-600">
-            {hasAnyContractDate ? "Vínculo em risco" : "Contratos não divulgados"}
+          <p className="mt-0.5 text-xs tabular-nums text-slate-600">
+            {analysis.officialStatsCount}/{analysis.squadSize} atletas com dados oficiais
           </p>
         </Card>
 
@@ -632,8 +668,9 @@ export function SquadAnalysisPage({
                 <h2 className="text-base font-semibold text-slate-900">
                   Metas de Contratação ({analysis.configuredNeeds.length})
                 </h2>
-                <p className="text-xs text-slate-600">
-                  Perfis prioritários usados para pré-configurar o Radar e vincular atletas na Shortlist.
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Carências por Setor são calculadas automaticamente pelos números do elenco; aqui
+                  ficam as Metas priorizadas pela diretoria para guiar o Radar.
                 </p>
               </div>
               <button
@@ -881,6 +918,69 @@ export function SquadAnalysisPage({
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {suggestedHighGaps.length > 0 && (
+              <div className="mt-6 border-t border-slate-200 pt-5">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-red-600" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Sugeridas pelo Raio-X (Carência Alta)
+                  </h3>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Setores detectados com carência alta que ainda não possuem meta cadastrada.
+                </p>
+
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  {suggestedHighGaps.map((gap) => {
+                    const isAdopting = adoptingPosition === gap.position;
+                    return (
+                      <div
+                        key={gap.position}
+                        className="flex flex-col justify-between rounded-xl border border-dashed border-red-200 bg-red-50/40 p-4"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
+                                {gap.position}
+                              </span>
+                              <span className="text-sm font-semibold text-slate-900">
+                                {gap.positionLabel}
+                              </span>
+                            </div>
+                            <PriorityBadge priority={gap.gapSeverity} />
+                          </div>
+                          <p className="mt-2 text-xs leading-relaxed text-slate-700">
+                            {gap.diagnosis}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={adoptingPosition !== null}
+                            onClick={() => handleAdoptGapAsNeed(gap)}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isAdopting ? "Adotando..." : "Adotar como Meta"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onExplorePosition(gap.position)}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-slate-900 hover:bg-slate-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                          >
+                            Ver no Radar
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </Card>

@@ -80,6 +80,13 @@ public class SquadAnalysisService {
                 .average();
         Double averageAge = avgAgeOpt.isPresent() ? Math.round(avgAgeOpt.getAsDouble() * 10.0) / 10.0 : null;
 
+        OptionalDouble avgRatingOpt = squadPlayers.stream()
+                .map(SquadPlayerDto::avgRating)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .average();
+        Double averageRating = avgRatingOpt.isPresent() ? Math.round(avgRatingOpt.getAsDouble() * 100.0) / 100.0 : null;
+
         int officialStatsCount = (int) squadPlayers.stream()
                 .filter(SquadPlayerDto::hasOfficialStats)
                 .count();
@@ -113,6 +120,7 @@ public class SquadAnalysisService {
                 PlayerMetricsMapper.toClubSummary(club),
                 squadPlayers.size(),
                 averageAge,
+                averageRating,
                 officialStatsCount,
                 expiringCount,
                 positionGaps,

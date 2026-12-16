@@ -187,6 +187,7 @@ export interface SquadAnalysisResponse {
   club: ClubSummary;
   squadSize: number;
   averageAge: number | null;
+  averageRating?: number | null;
   expiringContractsCount: number;
   officialStatsCount: number;
   positionGaps: PositionGap[];

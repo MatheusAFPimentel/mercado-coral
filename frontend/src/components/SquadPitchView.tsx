@@ -613,10 +613,10 @@ export function SquadPitchView({
 
   return (
     <div className="space-y-5">
-      {/* Executive Before × After Impact Strip (visible in XI Projetado mode) */}
+      {/* Executive Before × After Impact Strip (visible in Simular Reforços mode) */}
       {pitchMode === "projected" && (
         <section
-          aria-label="Impacto no XI Titular (Antes × Depois)"
+          aria-label="Como o time titular muda (Antes × Depois)"
           className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -626,12 +626,12 @@ export function SquadPitchView({
               </span>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Impacto no XI Titular (Antes × Depois)
+                  Como o time titular muda (Antes × Depois)
                 </h3>
                 <p className="text-xs text-slate-600">
                   {simulatedCount > 0
-                    ? `Simulando ${simulatedCount} ${simulatedCount === 1 ? "reforço" : "reforços"} no esquema ${formation}.`
-                    : "Clique em qualquer uma das 11 vagas no campinho para simular reforços da Shortlist ou do Top 3 do Radar."}
+                    ? `Testando ${simulatedCount} ${simulatedCount === 1 ? "reforço" : "reforços"} no esquema ${formation}.`
+                    : "Escolha uma posição no campinho abaixo para comparar o time antes e depois de um reforço."}
                 </p>
               </div>
             </div>
@@ -653,7 +653,7 @@ export function SquadPitchView({
             {/* Idade Média */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                Idade Média do XI
+                Idade Média do Time
               </p>
               <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
                 <span className="text-xs text-slate-500">
@@ -833,7 +833,7 @@ export function SquadPitchView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Mode Toggle: Elenco Atual | XI Projetado */}
+              {/* Mode Toggle: Time Atual | Simular Reforços */}
               <div
                 role="group"
                 aria-label="Modo do campinho"
@@ -849,7 +849,7 @@ export function SquadPitchView({
                       : "text-slate-700 hover:text-slate-900"
                   }`}
                 >
-                  Elenco Atual
+                  Time Atual
                 </button>
                 <button
                   type="button"
@@ -861,7 +861,7 @@ export function SquadPitchView({
                       : "text-slate-700 hover:text-slate-900"
                   }`}
                 >
-                  <span>XI Projetado</span>
+                  <span>Simular Reforços</span>
                   {simulatedCount > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none ${
@@ -903,6 +903,21 @@ export function SquadPitchView({
               </div>
             </div>
           </div>
+
+          {/* Friendly Guide Banner in Simular Reforços mode */}
+          {pitchMode === "projected" && (
+            <div
+              role="note"
+              className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs text-slate-800"
+            >
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
+              <p>
+                Clique em qualquer jogador no campinho para testar como o time titular do{" "}
+                <strong>{analysis.club.name}</strong> ficaria com um reforço do Radar ou da sua
+                Shortlist.
+              </p>
+            </div>
+          )}
 
           {/* Executive Dark Emerald Pitch */}
           <div className="relative mt-4 aspect-[4/4.8] w-full overflow-hidden rounded-2xl border border-emerald-900/80 bg-emerald-950 shadow-inner sm:aspect-[4/4.3]">
@@ -1047,6 +1062,9 @@ export function SquadPitchView({
                         <span className="mt-1 max-w-[96px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[116px]">
                           {shortDisplayName(simulated.name)}
                         </span>
+                        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-300">
+                          Trocar
+                        </span>
                       </button>
 
                       <button
@@ -1093,7 +1111,7 @@ export function SquadPitchView({
                       {slot.label}
                     </span>
                     <span className="text-[10px] font-medium text-white/90 whitespace-nowrap">
-                      {pitchMode === "projected" ? "+ Simular" : "+ Buscar"}
+                      {pitchMode === "projected" ? "+ Testar" : "+ Buscar"}
                     </span>
                   </button>
                 );
@@ -1140,6 +1158,11 @@ export function SquadPitchView({
                     <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
                       {shortDisplayName(starter.name)}
                     </span>
+                    {pitchMode === "projected" && (
+                      <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-300">
+                        Trocar
+                      </span>
+                    )}
                   </button>
 
                   {/* Reserves chip (current mode) */}

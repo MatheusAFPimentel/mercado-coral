@@ -2,6 +2,8 @@ package com.scoutcoral.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scoutcoral.domain.Player;
+import com.scoutcoral.repository.PlayerRepository;
 import com.scoutcoral.repository.PlayerSeasonSummaryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,9 @@ class ScoutingApiIntegrationTest {
 
     @Autowired
     private PlayerSeasonSummaryRepository summaryRepository;
+
+    @Autowired
+    private PlayerRepository playerRepository;
 
     private String registerAndGetToken(String name, String emailPrefix, String password) throws Exception {
         String email = emailPrefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@scoutcoral.dev";
@@ -77,6 +82,8 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.club.shortName").value("STA"))
                 .andExpect(jsonPath("$.squadSize").value(18))
                 .andExpect(jsonPath("$.averageAge").isNumber())
+                .andExpect(jsonPath("$.averageRating").isNumber())
+                .andExpect(jsonPath("$.averageRating", allOf(greaterThan(0.0), lessThanOrEqualTo(10.0))))
                 .andExpect(jsonPath("$.officialStatsCount").value(17))
                 .andExpect(jsonPath("$.positionGaps", hasSize(7)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("LOW")))
@@ -138,6 +145,13 @@ class ScoutingApiIntegrationTest {
         assertThat(newsRumorRosterCount).isEqualTo(17);
         assertThat(withOfficialStats).isEqualTo(17);
         assertThat(withoutStats).isEqualTo(1);
+
+        // V12 UTF-8 hygiene: zero mojibake ('Ã') in players table
+        var allPlayers = playerRepository.findAll();
+        assertThat(allPlayers)
+                .extracting(Player::getName)
+                .noneMatch(name -> name != null && name.contains("Ã"))
+                .contains("João Miguel", "Isaías Pereira", "João Pedro Chermont");
     }
 
     @Test
