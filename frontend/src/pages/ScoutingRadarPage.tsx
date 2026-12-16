@@ -566,7 +566,7 @@ export function ScoutingRadarPage({
             type="button"
             onClick={() => setRealisticOnly((v) => !v)}
             aria-pressed={realisticOnly}
-            title="Oculta titulares consolidados e protagonistas de clubes de ponta da Série A; desligue para ver todos os atletas."
+            title="Oculta estrelas e atletas de alta minutagem da Série A incompatíveis com uma folha de ~R$ 2 milhões/mês. Desligue apenas se quiser explorar todo o mercado."
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
               realisticOnly
                 ? "border-red-600 bg-red-50 text-red-800"
@@ -574,7 +574,11 @@ export function ScoutingRadarPage({
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Filtrar estrelas da Série A</span>
+            <span>
+              {realisticOnly
+                ? "Ocultando fora da folha (~R$ 2M)"
+                : "Ocultar fora da folha (~R$ 2M)"}
+            </span>
           </button>
 
           <button

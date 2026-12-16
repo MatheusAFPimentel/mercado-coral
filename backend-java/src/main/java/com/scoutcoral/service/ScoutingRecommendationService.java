@@ -313,7 +313,14 @@ public class ScoutingRecommendationService {
                             today
                     );
                 })
-                .filter(dto -> !effectiveRealisticOnly || dto.marketRealism() == MarketRealism.REALISTIC)
+                .filter(dto -> {
+                    // Em Custo-Benefício (VALUE_MARKET), nunca sugerir perfis elite/complexos da Série A
+                    // incompatíveis com uma folha de ~R$ 2M/mês, mesmo se o usuário desligar o toggle geral.
+                    if (effectiveProfile == ScoutingProfile.VALUE_MARKET && normalizedSearch == null) {
+                        return dto.marketRealism() == MarketRealism.REALISTIC;
+                    }
+                    return !effectiveRealisticOnly || dto.marketRealism() == MarketRealism.REALISTIC;
+                })
                 .filter(dto -> dto.age() == null || dto.age() <= effectiveMaxAge)
                 .filter(dto -> effectiveMinMinutes <= 0.0 || (dto.minutesPct() != null && dto.minutesPct() >= effectiveMinMinutes))
                 .filter(dto -> dto.salaryTierEstimate() == null || dto.salaryTierEstimate() <= effectiveMaxSalary)

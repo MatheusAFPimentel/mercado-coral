@@ -180,7 +180,9 @@ public class FitScoreCalculator {
                 riskAlerts.add("Poucos minutos na temporada (< " + minReliableSample + " min) — números por 90 min podem enganar.");
             }
 
-            double tierFactor = computeTierTransitionFactor(in.candidateCompTier(), in.targetClubTier());
+            double tierFactor = (profile == ScoutingProfile.VALUE_MARKET && in.candidateCompTier() < in.targetClubTier())
+                    ? 1.0
+                    : computeTierTransitionFactor(in.candidateCompTier(), in.targetClubTier());
             if (in.candidateCompTier() > in.targetClubTier()) {
                 riskAlerts.add("Números feitos em divisão abaixo — validar adaptação.");
             }

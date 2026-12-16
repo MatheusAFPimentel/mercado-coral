@@ -607,9 +607,24 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.recommendations[0].seasonYear").value(2026))
                 .andExpect(jsonPath("$.recommendations[0].opportunityTag", anyOf(is("Empréstimo Sub-24"), is("Pouco espaço · Série A"))))
                 .andExpect(jsonPath("$.recommendations[0].marketRealism").value("REALISTIC"))
-                .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThanOrEqualTo(70.0)))
+                .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThanOrEqualTo(60.0)))
                 .andExpect(jsonPath("$.recommendations[0].breakdown.strengths", hasItem("Atuou na Série A (nível competitivo acima da Série B)")))
                 .andReturn();
+
+        // 2b. VALUE_MARKET (Custo-Benefício) NEVER recommends UNREALISTIC/STRETCH Série A stars even if realisticOnly=false
+        MvcResult valueMarketRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("profile", "VALUE_MARKET")
+                        .param("marketScope", "ALL")
+                        .param("realisticOnly", "false")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        for (JsonNode rec : objectMapper.readTree(valueMarketRes.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("marketRealism").asText()).isEqualTo("REALISTIC");
+            assertThat(rec.get("name").asText()).doesNotContain("Vitor Roque", "Rollheiser");
+        }
 
         JsonNode serieARecs = objectMapper.readTree(serieARes.getResponse().getContentAsString()).get("recommendations");
         for (JsonNode rec : serieARecs) {

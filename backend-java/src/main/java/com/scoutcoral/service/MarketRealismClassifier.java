@@ -80,20 +80,20 @@ public final class MarketRealismClassifier {
         boolean eliteClub = isSerieAEliteClub(clubName);
         int goalContributions = goals + assists;
 
-        // 1. UNREALISTIC
-        if (matchesStarted >= 10) {
+        // 1. UNREALISTIC (fora da realidade de uma folha ~R$ 2M/mês na Série B)
+        if (matchesStarted >= 8 || totalMinutes >= 650) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Perfil elite Série A — titular frequente na 1ª divisão (" + matchesStarted + " jogos como titular)."
+                    "Perfil elite Série A — titular ou rotação frequente na 1ª divisão (" + matchesStarted + " titularidades, " + totalMinutes + " min)."
             );
         }
-        if (goalContributions >= 5) {
+        if (goalContributions >= 4) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
                     "Perfil elite Série A — protagonista ofensivo na 1ª divisão (" + goals + "G/" + assists + "A)."
             );
         }
-        if (avgRating != null && avgRating >= 7.05 && totalMinutes >= 700) {
+        if (avgRating != null && avgRating >= 7.00 && totalMinutes >= 450) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
                     String.format(
@@ -104,27 +104,27 @@ public final class MarketRealismClassifier {
                     )
             );
         }
-        if (eliteClub && age != null && age >= 24 && matchesStarted >= 6) {
+        if (eliteClub && age != null && age >= 23 && (matchesStarted >= 4 || totalMinutes >= 350)) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Perfil elite Série A — atleta consolidado em clube da 1ª divisão (" + clubName + ", " + age + " anos, " + matchesStarted + " titularidades)."
+                    "Perfil elite Série A — ativo consolidado em clube de ponta da 1ª divisão (" + clubName + ", " + age + " anos, " + totalMinutes + " min)."
             );
         }
 
-        // 2. STRETCH
-        if (eliteClub && age != null && age >= 24) {
+        // 2. STRETCH (negociação complexa para folha ~R$ 2M/mês)
+        if (eliteClub && age != null && age >= 23) {
             return new Classification(
                     MarketRealism.STRETCH,
-                    "Negociação complexa: atleta de " + age + " anos com vínculo em clube da elite da Série A (" + clubName + ")."
+                    "Negociação complexa: atleta de " + age + " anos com vínculo em clube de ponta da Série A (" + clubName + ")."
             );
         }
-        if (matchesStarted >= 7) {
+        if (matchesStarted >= 5 || totalMinutes > 450) {
             return new Classification(
                     MarketRealism.STRETCH,
-                    "Negociação complexa: presença regular na Série A (" + matchesStarted + " jogos como titular)."
+                    "Negociação complexa: rotação ativa na Série A (" + matchesStarted + " titularidades, " + totalMinutes + " min)."
             );
         }
-        if (avgRating != null && avgRating >= 6.95 && totalMinutes >= 500) {
+        if (avgRating != null && avgRating >= 6.90 && totalMinutes >= 350) {
             return new Classification(
                     MarketRealism.STRETCH,
                     String.format(
@@ -136,23 +136,23 @@ public final class MarketRealismClassifier {
             );
         }
 
-        // 3. REALISTIC
-        if (age != null && age <= 23 && matchesStarted <= 6 && goalContributions <= 3) {
+        // 3. REALISTIC (alvos viáveis de empréstimo para folha ~R$ 2M/mês)
+        if (eliteClub && age != null && age <= 22 && matchesStarted <= 2 && totalMinutes <= 300 && goalContributions <= 1) {
             return new Classification(
                     MarketRealism.REALISTIC,
-                    "Perfil realista de empréstimo Sub-23 na Série A (" + matchesStarted + " titularidades, buscando rodagem)."
+                    "Empréstimo viável Sub-22 de clube da Série A (" + matchesStarted + " titularidades, " + totalMinutes + " min — buscando rodagem)."
             );
         }
-        if (!eliteClub && matchesStarted <= 6 && goalContributions <= 4) {
+        if (!eliteClub && matchesStarted <= 4 && totalMinutes <= 450 && goalContributions <= 2) {
             return new Classification(
                     MarketRealism.REALISTIC,
-                    "Perfil realista de empréstimo/rodagem da Série A (" + clubName + ", " + matchesStarted + " titularidades)."
+                    "Empréstimo/oportunidade viável da Série A (" + clubName + ", " + matchesStarted + " titularidades, " + totalMinutes + " min)."
             );
         }
 
         return new Classification(
                 MarketRealism.STRETCH,
-                "Negociação complexa na Série A (" + clubName + ") — validar viabilidade de empréstimo."
+                "Negociação complexa na Série A (" + clubName + ") — validar divisão salarial em empréstimo."
         );
     }
 

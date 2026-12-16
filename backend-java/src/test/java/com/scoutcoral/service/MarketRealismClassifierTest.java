@@ -18,18 +18,20 @@ class MarketRealismClassifierTest {
 
     @Test
     void shouldClassifySerieAProtagonistsAsUnrealistic() {
-        var frequentStarter = MarketRealismClassifier.classify(1, "Mirassol", 22, 10, 0, 0, 900, 6.70);
-        var highGoalContrib = MarketRealismClassifier.classify(1, "Palmeiras", 21, 5, 4, 1, 450, 7.00);
-        var highRatingAndMins = MarketRealismClassifier.classify(1, "Fortaleza", 23, 6, 1, 1, 720, 7.05);
-        var eliteExperiencedStarter = MarketRealismClassifier.classify(1, "Santos", 26, 6, 1, 1, 510, 6.85);
+        var frequentStarter = MarketRealismClassifier.classify(1, "Mirassol", 22, 8, 0, 0, 720, 6.70);
+        var highGoalContrib = MarketRealismClassifier.classify(1, "Palmeiras", 21, 5, 3, 1, 450, 7.00);
+        var highRatingAndMins = MarketRealismClassifier.classify(1, "Fortaleza", 23, 5, 1, 1, 500, 7.05);
+        var eliteExperiencedStarter = MarketRealismClassifier.classify(1, "Santos", 26, 4, 1, 1, 400, 6.85);
+        var eliteRotationSub23 = MarketRealismClassifier.classify(1, "Atlético-MG", 23, 5, 0, 1, 739, 6.80);
 
         assertThat(frequentStarter.realism()).isEqualTo(MarketRealism.UNREALISTIC);
         assertThat(highGoalContrib.realism()).isEqualTo(MarketRealism.UNREALISTIC);
         assertThat(highRatingAndMins.realism()).isEqualTo(MarketRealism.UNREALISTIC);
         assertThat(eliteExperiencedStarter.realism()).isEqualTo(MarketRealism.UNREALISTIC);
+        assertThat(eliteRotationSub23.realism()).isEqualTo(MarketRealism.UNREALISTIC);
 
         assertThat(frequentStarter.reason())
-                .contains("Perfil elite Série A — titular frequente na 1ª divisão")
+                .contains("Perfil elite Série A")
                 .doesNotContainIgnoringCase("fora da realidade");
         assertThat(highGoalContrib.reason())
                 .contains("Perfil elite Série A")
@@ -45,8 +47,8 @@ class MarketRealismClassifierTest {
     @Test
     void shouldClassifySerieAStretchTargets() {
         var eliteOlderLowMins = MarketRealismClassifier.classify(1, "São Paulo", 25, 2, 0, 0, 180, 6.60);
-        var regularMidTable = MarketRealismClassifier.classify(1, "Mirassol", 22, 8, 1, 0, 680, 6.75);
-        var solidRatingAndMins = MarketRealismClassifier.classify(1, "Juventude", 22, 5, 1, 1, 520, 6.96);
+        var regularMidTable = MarketRealismClassifier.classify(1, "Mirassol", 22, 6, 1, 0, 520, 6.75);
+        var solidRatingAndMins = MarketRealismClassifier.classify(1, "Juventude", 22, 4, 1, 1, 400, 6.92);
 
         assertThat(eliteOlderLowMins.realism()).isEqualTo(MarketRealism.STRETCH);
         assertThat(regularMidTable.realism()).isEqualTo(MarketRealism.STRETCH);
@@ -55,8 +57,8 @@ class MarketRealismClassifierTest {
 
     @Test
     void shouldClassifySerieALoanProfilesAsRealistic() {
-        var eliteYoungLoan = MarketRealismClassifier.classify(1, "Flamengo", 21, 3, 1, 1, 280, 6.80);
-        var nonEliteDepth = MarketRealismClassifier.classify(1, "Mirassol", 26, 4, 1, 1, 360, 6.75);
+        var eliteYoungLoan = MarketRealismClassifier.classify(1, "Flamengo", 21, 2, 1, 0, 220, 6.75);
+        var nonEliteDepth = MarketRealismClassifier.classify(1, "Mirassol", 26, 3, 1, 1, 320, 6.70);
 
         assertThat(eliteYoungLoan.realism()).isEqualTo(MarketRealism.REALISTIC);
         assertThat(nonEliteDepth.realism()).isEqualTo(MarketRealism.REALISTIC);
