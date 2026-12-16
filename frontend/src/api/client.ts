@@ -195,6 +195,7 @@ export const scoutApi = {
       minRating?: number;
       sortBy?: RadarSortBy;
       limit?: number;
+      page?: number;
     },
     signal?: AbortSignal
   ) => {
@@ -221,6 +222,7 @@ export const scoutApi = {
     if (params.sortBy && params.sortBy !== "FIT_SCORE")
       query.set("sortBy", params.sortBy);
     if (params.limit !== undefined) query.set("limit", String(params.limit));
+    if (params.page !== undefined) query.set("page", String(params.page));
 
     return request<ScoutingRecommendationResponse>(
       `/scouting/recommendations?${query.toString()}`,

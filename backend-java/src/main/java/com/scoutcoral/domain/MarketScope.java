@@ -4,5 +4,6 @@ public enum MarketScope {
     ALL,
     SERIE_B,
     SERIE_A_LOAN,
-    SERIE_C_STANDOUT
+    SERIE_C_STANDOUT,
+    REGIONAL_2026
 }

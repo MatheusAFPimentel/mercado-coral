@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
+  CalendarCheck,
   Check,
   ChevronDown,
   ChevronUp,
@@ -12,6 +13,8 @@ import {
   GitCompare,
   Info,
   LayoutList,
+  Link2,
+  Loader2,
   RotateCcw,
   Scale,
   Search,
@@ -72,7 +75,111 @@ const MARKET_SCOPES: Array<{ id: MarketScope; label: string }> = [
   { id: "SERIE_B", label: "Série B (2026)" },
   { id: "SERIE_A_LOAN", label: "Oportunidades Série A (2026)" },
   { id: "SERIE_C_STANDOUT", label: "Destaques Série C" },
+  { id: "REGIONAL_2026", label: "Estaduais / Nordestão (2026)" },
 ];
+
+const VALID_MARKET_SCOPES = new Set<MarketScope>([
+  "ALL",
+  "SERIE_B",
+  "SERIE_A_LOAN",
+  "SERIE_C_STANDOUT",
+  "REGIONAL_2026",
+]);
+const VALID_POSITIONS = new Set<Position>(["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"]);
+const VALID_SORT_BY = new Set<RadarSortBy>([
+  "FIT_SCORE",
+  "AVG_RATING",
+  "MINUTES",
+  "GOAL_CONTRIBUTIONS",
+  "YOUNGEST",
+]);
+const VALID_PROFILES = new Set<ScoutingProfile>([
+  "BALANCED",
+  "WIN_NOW",
+  "VALUE_MARKET",
+  "YOUTH_UPSIDE",
+]);
+
+const DEFAULT_MAX_AGE = 30;
+const DEFAULT_MIN_MINUTES = 30;
+
+function formatSyncDate(isoDate?: string | null): string {
+  if (!isoDate) return "16/12/2026";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return "16/12/2026";
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function readInitialRadarUrlFilters(initialPosition: Position | "") {
+  try {
+    const params = new URLSearchParams(window.location.search);
+
+    const rawScope = params.get("scope")?.trim().toUpperCase() as MarketScope | undefined;
+    const marketScope: MarketScope =
+      rawScope && VALID_MARKET_SCOPES.has(rawScope) ? rawScope : "ALL";
+
+    const rawPos = params.get("pos")?.trim().toUpperCase() as Position | undefined;
+    const urlPos: Position | "" = rawPos && VALID_POSITIONS.has(rawPos) ? rawPos : "";
+    const position: Position | "" = initialPosition || urlPos;
+
+    const rawAge = params.get("age");
+    const parsedAge = rawAge !== null ? Number(rawAge) : NaN;
+    const hasUrlAge = Number.isInteger(parsedAge) && parsedAge >= 20 && parsedAge <= 40;
+    const maxAge = hasUrlAge ? parsedAge : DEFAULT_MAX_AGE;
+
+    const rawMin = params.get("min");
+    const parsedMin = rawMin !== null ? Number(rawMin) : NaN;
+    const hasUrlMin = Number.isInteger(parsedMin) && parsedMin >= 0 && parsedMin <= 80;
+    const minMinutesPct = hasUrlMin ? parsedMin : DEFAULT_MIN_MINUTES;
+
+    const rawRating = params.get("rating");
+    const parsedRating = rawRating !== null ? Number(rawRating) : NaN;
+    const minRating =
+      Number.isFinite(parsedRating) && parsedRating >= 0 && parsedRating <= 10 ? parsedRating : 0;
+
+    const rawSort = params.get("sort")?.trim().toUpperCase() as RadarSortBy | undefined;
+    const sortBy: RadarSortBy =
+      rawSort && VALID_SORT_BY.has(rawSort) ? rawSort : "FIT_SCORE";
+
+    const rawRealistic = params.get("realistic")?.trim().toLowerCase();
+    const realisticOnly = rawRealistic === "false" || rawRealistic === "0" ? false : true;
+
+    const rawQuery = params.get("q") ?? "";
+    const search = rawQuery.trim().slice(0, 80);
+
+    const rawProfile = params.get("profile")?.trim().toUpperCase() as ScoutingProfile | undefined;
+    const urlProfile: ScoutingProfile | null =
+      rawProfile && VALID_PROFILES.has(rawProfile) ? rawProfile : null;
+
+    return {
+      marketScope,
+      position,
+      maxAge,
+      minMinutesPct,
+      minRating,
+      sortBy,
+      realisticOnly,
+      search,
+      urlProfile,
+      hasUrlAge,
+      hasUrlMin,
+    };
+  } catch {
+    return {
+      marketScope: "ALL" as MarketScope,
+      position: initialPosition || ("" as Position | ""),
+      maxAge: DEFAULT_MAX_AGE,
+      minMinutesPct: DEFAULT_MIN_MINUTES,
+      minRating: 0,
+      sortBy: "FIT_SCORE" as RadarSortBy,
+      realisticOnly: true,
+      search: "",
+      urlProfile: null as ScoutingProfile | null,
+      hasUrlAge: false,
+      hasUrlMin: false,
+    };
+  }
+}
 
 function getOpportunityTagClasses(tag: string): string {
   const normalized = tag.toLowerCase();
@@ -144,26 +251,48 @@ export function ScoutingRadarPage({
   onNotify,
 }: Props) {
   const { isAuthenticated, openAuthModal } = useAuth();
-  const [marketScope, setMarketScope] = useState<MarketScope>("ALL");
-  const [position, setPosition] = useState<Position | "">(initialPosition || "");
-  const [maxAge, setMaxAge] = useState<number>(30);
-  const [minMinutesPct, setMinMinutesPct] = useState<number>(30);
-  const [minRating, setMinRating] = useState<number>(0);
-  const [sortBy, setSortBy] = useState<RadarSortBy>("FIT_SCORE");
-  const [realisticOnly, setRealisticOnly] = useState<boolean>(true);
+  const initialUrlRef = useRef<ReturnType<typeof readInitialRadarUrlFilters> | null>(null);
+  if (initialUrlRef.current === null) {
+    initialUrlRef.current = readInitialRadarUrlFilters(initialPosition);
+  }
+  const initialUrl = initialUrlRef.current;
+
+  const [marketScope, setMarketScope] = useState<MarketScope>(initialUrl.marketScope);
+  const [position, setPosition] = useState<Position | "">(initialUrl.position);
+  const [maxAge, setMaxAge] = useState<number>(initialUrl.maxAge);
+  const [minMinutesPct, setMinMinutesPct] = useState<number>(initialUrl.minMinutesPct);
+  const [minRating, setMinRating] = useState<number>(initialUrl.minRating);
+  const [sortBy, setSortBy] = useState<RadarSortBy>(initialUrl.sortBy);
+  const [realisticOnly, setRealisticOnly] = useState<boolean>(initialUrl.realisticOnly);
   const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
-  const [searchInput, setSearchInput] = useState<string>("");
-  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
+  const [searchInput, setSearchInput] = useState<string>(initialUrl.search);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrl.search);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(
+    initialUrl.minRating > 0 || initialUrl.sortBy !== "FIT_SCORE"
+  );
   const [viewMode, setViewMode] = useState<"list" | "chart">("list");
   const [selectedForH2H, setSelectedForH2H] = useState<
     Array<{ playerId: number; name: string }>
   >([]);
 
+  const [page, setPage] = useState<number>(0);
+  const [items, setItems] = useState<RecommendedPlayer[]>([]);
   const [data, setData] = useState<ScoutingRecommendationResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
+
+  // Sync profile from URL once on mount if present
+  const syncedUrlProfileRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!syncedUrlProfileRef.current) {
+      syncedUrlProfileRef.current = true;
+      if (initialUrl.urlProfile && initialUrl.urlProfile !== profile) {
+        onProfileChange(initialUrl.urlProfile);
+      }
+    }
+  }, [initialUrl.urlProfile, onProfileChange, profile]);
 
   const lastSyncKeyRef = useRef<string>("");
   useEffect(() => {
@@ -177,15 +306,72 @@ export function ScoutingRadarPage({
       setOnlyClubNeeds(false);
       const matchingNeed = configuredNeeds.find((n) => n.position === initialPosition);
       if (matchingNeed) {
-        setMaxAge(matchingNeed.maxAge);
-        setMinMinutesPct(Number(matchingNeed.minMinutesPct));
+        if (!initialUrl.hasUrlAge) {
+          setMaxAge(matchingNeed.maxAge);
+        }
+        if (!initialUrl.hasUrlMin) {
+          setMinMinutesPct(Number(matchingNeed.minMinutesPct));
+        }
       }
     }
 
     if (configuredNeeds.length > 0) {
       lastSyncKeyRef.current = syncKey;
     }
-  }, [clubId, initialPosition, configuredNeeds]);
+  }, [clubId, initialPosition, configuredNeeds, initialUrl.hasUrlAge, initialUrl.hasUrlMin]);
+
+  // Sync Radar filters with URL query parameters via history.replaceState (preserving tab & other params)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+
+      if (marketScope !== "ALL") params.set("scope", marketScope);
+      else params.delete("scope");
+
+      if (position) params.set("pos", position);
+      else params.delete("pos");
+
+      if (profile !== "BALANCED") params.set("profile", profile);
+      else params.delete("profile");
+
+      if (maxAge !== DEFAULT_MAX_AGE) params.set("age", String(maxAge));
+      else params.delete("age");
+
+      if (minMinutesPct !== DEFAULT_MIN_MINUTES) params.set("min", String(minMinutesPct));
+      else params.delete("min");
+
+      if (minRating > 0) params.set("rating", String(minRating));
+      else params.delete("rating");
+
+      if (sortBy !== "FIT_SCORE") params.set("sort", sortBy);
+      else params.delete("sort");
+
+      if (debouncedSearch.length > 0) params.set("q", debouncedSearch);
+      else params.delete("q");
+
+      if (!realisticOnly) params.set("realistic", "false");
+      else params.delete("realistic");
+
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    } catch {
+      // Ignore history API errors in restricted environments
+    }
+  }, [
+    marketScope,
+    position,
+    profile,
+    maxAge,
+    minMinutesPct,
+    minRating,
+    sortBy,
+    debouncedSearch,
+    realisticOnly,
+  ]);
 
   useEffect(() => {
     const trimmed = searchInput.trim();
@@ -197,9 +383,37 @@ export function ScoutingRadarPage({
     };
   }, [searchInput]);
 
+  const filterKey = JSON.stringify([
+    clubId,
+    position,
+    maxAge,
+    minMinutesPct,
+    minRating,
+    sortBy,
+    profile,
+    onlyClubNeeds,
+    marketScope,
+    debouncedSearch,
+    realisticOnly,
+  ]);
+  const prevFilterKeyRef = useRef<string>(filterKey);
+
   useEffect(() => {
+    if (prevFilterKeyRef.current !== filterKey) {
+      prevFilterKeyRef.current = filterKey;
+      if (page !== 0) {
+        setPage(0);
+        return;
+      }
+    }
+
     const controller = new AbortController();
-    setLoading(true);
+    const isLoadMore = page > 0;
+    if (isLoadMore) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
 
     scoutApi
@@ -217,12 +431,22 @@ export function ScoutingRadarPage({
           search: debouncedSearch || undefined,
           realisticOnly,
           limit: 20,
+          page,
         },
         controller.signal
       )
       .then((res) => {
         if (!controller.signal.aborted) {
           setData(res);
+          if (isLoadMore) {
+            setItems((prev) => {
+              const seen = new Set(prev.map((p) => p.playerId));
+              const appended = res.recommendations.filter((p) => !seen.has(p.playerId));
+              return [...prev, ...appended];
+            });
+          } else {
+            setItems(res.recommendations);
+          }
         }
       })
       .catch((err: unknown) => {
@@ -235,7 +459,11 @@ export function ScoutingRadarPage({
       })
       .finally(() => {
         if (!controller.signal.aborted) {
-          setLoading(false);
+          if (isLoadMore) {
+            setLoadingMore(false);
+          } else {
+            setLoading(false);
+          }
         }
       });
 
@@ -243,6 +471,8 @@ export function ScoutingRadarPage({
       controller.abort();
     };
   }, [
+    filterKey,
+    page,
     clubId,
     position,
     maxAge,
@@ -273,7 +503,30 @@ export function ScoutingRadarPage({
     setOnlyClubNeeds(false);
     setSearchInput("");
     setDebouncedSearch("");
+    setPage(0);
     onProfileChange("BALANCED");
+  }
+
+  async function handleCopySearchLink() {
+    const url = window.location.href;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      onNotify("Link da busca copiado!");
+    } catch {
+      onNotify("Não foi possível copiar o link automaticamente.");
+    }
   }
 
   function handleToggleH2H(player: RecommendedPlayer) {
@@ -291,10 +544,17 @@ export function ScoutingRadarPage({
   }
 
   const intentShortcuts: Array<{
-    key: "clubNeeds" | "u23Gems" | "serieALoan" | "ironStarters" | "serieCStandouts";
+    key:
+      | "clubNeeds"
+      | "u23Gems"
+      | "serieALoan"
+      | "ironStarters"
+      | "serieCStandouts"
+      | "regional2026";
     label: string;
     active: boolean;
     onClick: () => void;
+    hideWhenEmpty?: boolean;
   }> = [
     {
       key: "clubNeeds",
@@ -347,6 +607,15 @@ export function ScoutingRadarPage({
         setMarketScope((prev) => (prev === "SERIE_C_STANDOUT" ? "ALL" : "SERIE_C_STANDOUT"));
       },
     },
+    {
+      key: "regional2026",
+      label: "Estaduais / Nordestão 2026",
+      active: marketScope === "REGIONAL_2026",
+      hideWhenEmpty: true,
+      onClick: () => {
+        setMarketScope((prev) => (prev === "REGIONAL_2026" ? "ALL" : "REGIONAL_2026"));
+      },
+    },
   ];
 
   async function handleSaveShortlist(candidate: RecommendedPlayer) {
@@ -381,6 +650,13 @@ export function ScoutingRadarPage({
         analystNotes: `FitScore ${candidate.fitScore.toFixed(1)} · ${candidate.breakdown.explanation}`,
       });
 
+      setItems((prev) =>
+        prev.map((item) =>
+          item.playerId === candidate.playerId
+            ? { ...item, shortlistStatus: saved.status }
+            : item
+        )
+      );
       setData((prev) =>
         prev
           ? {
@@ -408,11 +684,17 @@ export function ScoutingRadarPage({
       {/* Page Title */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Radar de Mercado
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              Radar de Mercado
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
+              <CalendarCheck className="h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
+              Base oficial sincronizada em {formatSyncDate(data?.lastDataSyncDate)}
+            </span>
+          </div>
           <p className="mt-0.5 text-sm text-slate-600">
-            Pesquisa unificada por FitScore nas Séries A/B (2026) e C (2025) com filtros sob demanda.
+            Pesquisa unificada por FitScore nas Séries A/B/Estaduais (2026) e C (2025) com filtros sob demanda.
           </p>
         </div>
 
@@ -491,6 +773,9 @@ export function ScoutingRadarPage({
           {intentShortcuts.map((shortcut) => {
             const count = data?.intentCounts?.[shortcut.key];
             const hasCount = typeof count === "number";
+            if (shortcut.hideWhenEmpty && !shortcut.active && !(hasCount && count > 0)) {
+              return null;
+            }
             return (
               <button
                 key={shortcut.key}
@@ -611,6 +896,17 @@ export function ScoutingRadarPage({
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Limpar
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopySearchLink}
+            aria-label="Copiar link da busca"
+            title="Copiar URL com os filtros atuais do Radar"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+          >
+            <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Copiar link
           </button>
         </div>
 
@@ -747,11 +1043,13 @@ export function ScoutingRadarPage({
 
       {/* Results Count + Lista | Gráfico Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 tabular-nums">
           {loading
             ? "Calculando FitScore..."
             : data
-              ? `${data.recommendations.length} atletas ranqueados (de ${data.totalCandidatesEvaluated} avaliados) · Perfil: ${SCOUTING_PROFILE_META[data.profile].label}`
+              ? `Mostrando ${items.length} de ${
+                  typeof data.totalMatched === "number" ? data.totalMatched : items.length
+                } atletas encontrados · Perfil: ${SCOUTING_PROFILE_META[data.profile].label}`
               : ""}
         </p>
 
@@ -790,7 +1088,7 @@ export function ScoutingRadarPage({
       </div>
 
       {/* Empty State */}
-      {!loading && data && data.recommendations.length === 0 && (
+      {!loading && data && items.length === 0 && (
         data.totalCandidatesEvaluated === 0 ? (
           <Card className="p-8 sm:p-10 text-center">
             <Database className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
@@ -841,9 +1139,9 @@ export function ScoutingRadarPage({
       )}
 
       {/* Scatter Chart Mode */}
-      {!loading && data && data.recommendations.length > 0 && viewMode === "chart" && (
+      {!loading && data && items.length > 0 && viewMode === "chart" && (
         <RadarScatterChart
-          players={data.recommendations}
+          players={items}
           savingId={savingId}
           onComparePlayer={(pid) => onComparePlayer(pid, position)}
           onSaveShortlist={handleSaveShortlist}
@@ -853,7 +1151,7 @@ export function ScoutingRadarPage({
       {/* Executive Scouting Cards */}
       {viewMode === "list" && (
       <div className="grid gap-4">
-        {data?.recommendations.map((player, index) => {
+        {items.map((player, index) => {
           const matchedViaSecondary =
             Boolean(position) &&
             player.primaryPosition !== position &&
@@ -1148,6 +1446,26 @@ export function ScoutingRadarPage({
             </Card>
           );
         })}
+
+        {!loading && data?.hasMore && (
+          <div className="flex justify-center pt-2 pb-4">
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => setPage((prev) => prev + 1)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-slate-900 hover:bg-slate-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              {loadingMore ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  Carregando mais atletas...
+                </>
+              ) : (
+                "Carregar mais (+20)"
+              )}
+            </button>
+          </div>
+        )}
       </div>
       )}
       {/* Floating Head-to-Head Selection Bar */}

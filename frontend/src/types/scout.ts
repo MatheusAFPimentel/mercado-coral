@@ -6,7 +6,12 @@ export type Foot = "RIGHT" | "LEFT" | "BOTH";
 export type ScoutingProfile = "BALANCED" | "WIN_NOW" | "VALUE_MARKET" | "YOUTH_UPSIDE";
 export type SquadRoleTag = "STARTER" | "CONTENDER" | "DEPTH";
 export type DataConfidence = "OFFICIAL" | "NEWS_RUMOR" | "ESTIMATE" | "UNAVAILABLE";
-export type MarketScope = "ALL" | "SERIE_B" | "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
+export type MarketScope =
+  | "ALL"
+  | "SERIE_B"
+  | "SERIE_A_LOAN"
+  | "SERIE_C_STANDOUT"
+  | "REGIONAL_2026";
 export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type MarketRealism = "REALISTIC" | "STRETCH" | "UNREALISTIC";
 export type RadarSortBy =
@@ -299,7 +304,19 @@ export interface ScoutingRecommendationResponse {
   minMinutesPct: number;
   totalCandidatesEvaluated: number;
   recommendations: RecommendedPlayer[];
-  intentCounts?: Record<string, number>;
+  intentCounts?: {
+    clubNeeds?: number;
+    u23Gems?: number;
+    serieALoan?: number;
+    ironStarters?: number;
+    serieCStandouts?: number;
+    regional2026?: number;
+    [key: string]: number | undefined;
+  };
+  totalMatched: number;
+  page: number;
+  hasMore: boolean;
+  lastDataSyncDate: string;
 }
 
 export interface PlayerComparisonResponse {

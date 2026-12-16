@@ -1293,4 +1293,93 @@ class ScoutingApiIntegrationTest {
                     .andExpect(jsonPath("$.recommendations", not(empty())));
         }
     }
+
+    @Test
+    void shouldSupportRealPaginationExpandedSerieCRegional2026AndLastDataSyncDate() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Real pagination: page=0 vs page=1 must not overlap playerIds, with coherent totalMatched, hasMore & lastDataSyncDate
+        MvcResult page0Res = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("limit", "20")
+                        .param("page", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.totalMatched", greaterThan(40)))
+                .andExpect(jsonPath("$.hasMore").value(true))
+                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-16"))
+                .andExpect(jsonPath("$.intentCounts.regional2026", greaterThan(0)))
+                .andExpect(jsonPath("$.recommendations", hasSize(20)))
+                .andReturn();
+
+        MvcResult page1Res = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("limit", "20")
+                        .param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-16"))
+                .andExpect(jsonPath("$.recommendations", hasSize(20)))
+                .andReturn();
+
+        JsonNode page0Json = objectMapper.readTree(page0Res.getResponse().getContentAsString());
+        JsonNode page1Json = objectMapper.readTree(page1Res.getResponse().getContentAsString());
+        assertThat(page1Json.get("totalMatched").asInt()).isEqualTo(page0Json.get("totalMatched").asInt());
+
+        java.util.Set<Long> page0Ids = new java.util.HashSet<>();
+        for (JsonNode rec : page0Json.get("recommendations")) {
+            page0Ids.add(rec.get("playerId").asLong());
+        }
+        assertThat(page0Ids).hasSize(20);
+        for (JsonNode rec : page1Json.get("recommendations")) {
+            assertThat(page0Ids).doesNotContain(rec.get("playerId").asLong());
+        }
+
+        // Beyond last page -> empty recommendations and hasMore=false
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("limit", "20")
+                        .param("page", "500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", empty()))
+                .andExpect(jsonPath("$.hasMore").value(false));
+
+        // 2. Expanded SERIE_C_STANDOUT (V15 expands beyond > 100 evaluated real athletes)
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_C_STANDOUT")
+                        .param("maxAge", "40")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(100)))
+                .andExpect(jsonPath("$.totalMatched", greaterThan(100)))
+                .andExpect(jsonPath("$.hasMore").value(true));
+
+        // 3. REGIONAL_2026 (Paulistão / Carioca 2026 real athletes, tier 3, 2026, OFFICIAL)
+        MvcResult regionalRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "REGIONAL_2026")
+                        .param("maxAge", "36")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(0)))
+                .andExpect(jsonPath("$.totalMatched", greaterThan(0)))
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        for (JsonNode rec : objectMapper.readTree(regionalRes.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("competitionTier").asInt()).isEqualTo(3);
+            assertThat(rec.get("seasonYear").asInt()).isEqualTo(2026);
+            assertThat(rec.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
+            assertThat(rec.get("dataSource").asText()).isEqualTo("API-Football v3");
+            assertThat(rec.get("salaryTierEstimate").isNull()).isTrue();
+            assertThat(rec.get("contractUntil").isNull()).isTrue();
+            assertThat(rec.get("opportunityTag").asText()).endsWith(" 2026");
+        }
+    }
 }

@@ -70,7 +70,8 @@ public class ScoutingController {
             @RequestParam(required = false) Boolean realisticOnly,
             @RequestParam(required = false) @DecimalMin("0.0") @DecimalMax("10.0") Double minRating,
             @RequestParam(required = false, defaultValue = "FIT_SCORE") RadarSortBy sortBy,
-            @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
         Long userId = currentUser != null ? currentUser.id() : null;
@@ -92,6 +93,7 @@ public class ScoutingController {
                 minRating,
                 sortBy,
                 limit,
+                page,
                 userId
         );
     }

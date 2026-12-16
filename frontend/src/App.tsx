@@ -33,18 +33,107 @@ function toAppError(err: unknown): AppErrorState {
   };
 }
 
+const VALID_POSITIONS = new Set<Position>(["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"]);
+const VALID_PROFILES = new Set<ScoutingProfile>([
+  "BALANCED",
+  "WIN_NOW",
+  "VALUE_MARKET",
+  "YOUTH_UPSIDE",
+]);
+
+function parsePositiveInt(value: string | null): number | null {
+  if (!value) return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parsePositionParam(value: string | null): Position | "" {
+  if (!value) return "";
+  const upper = value.trim().toUpperCase() as Position;
+  return VALID_POSITIONS.has(upper) ? upper : "";
+}
+
+function parseProfileParam(value: string | null): ScoutingProfile {
+  if (!value) return "BALANCED";
+  const upper = value.trim().toUpperCase() as ScoutingProfile;
+  return VALID_PROFILES.has(upper) ? upper : "BALANCED";
+}
+
+function readInitialUrlState(): {
+  tab: AppTab;
+  compareId: number | null;
+  comparePos: Position | "";
+  h2hIds: [number, number] | null;
+  profile: ScoutingProfile;
+  radarPos: Position | "";
+} {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawTab = params.get("tab")?.trim().toLowerCase() ?? "";
+    const compareId = parsePositiveInt(params.get("compareId"));
+    const comparePos = parsePositionParam(params.get("comparePos"));
+    const h2hA = parsePositiveInt(params.get("h2hA"));
+    const h2hB = parsePositiveInt(params.get("h2hB"));
+    const h2hIds: [number, number] | null = h2hA && h2hB ? [h2hA, h2hB] : null;
+    const profile = parseProfileParam(params.get("profile"));
+    const radarPos = parsePositionParam(params.get("pos"));
+
+    let tab: AppTab = "squad";
+    if (rawTab === "radar") {
+      tab = "radar";
+    } else if (rawTab === "shortlist") {
+      tab = "shortlist";
+    } else if (rawTab === "compare") {
+      tab = compareId !== null ? "compare" : "radar";
+    } else if (rawTab === "h2h" || rawTab === "head-to-head") {
+      tab = h2hIds !== null ? "head-to-head" : "radar";
+    } else if (rawTab === "squad") {
+      tab = "squad";
+    } else if (compareId !== null) {
+      tab = "compare";
+    } else if (
+      params.has("scope") ||
+      params.has("pos") ||
+      params.has("q") ||
+      params.has("sort") ||
+      params.has("age") ||
+      params.has("min") ||
+      params.has("rating") ||
+      params.has("realistic")
+    ) {
+      tab = "radar";
+    }
+
+    return { tab, compareId, comparePos, h2hIds, profile, radarPos };
+  } catch {
+    return {
+      tab: "squad",
+      compareId: null,
+      comparePos: "",
+      h2hIds: null,
+      profile: "BALANCED",
+      radarPos: "",
+    };
+  }
+}
+
 function AppContent() {
   const { user, isAuthenticated, logout, openAuthModal } = useAuth();
+  const initialUrlStateRef = useRef<ReturnType<typeof readInitialUrlState> | null>(null);
+  if (initialUrlStateRef.current === null) {
+    initialUrlStateRef.current = readInitialUrlState();
+  }
+  const initialUrl = initialUrlStateRef.current;
 
   const [focusClub, setFocusClub] = useState<ClubSummary | null>(null);
   const [analysis, setAnalysis] = useState<SquadAnalysisResponse | null>(null);
   const [shortlist, setShortlist] = useState<ShortlistItem[]>([]);
-  const [activeTab, setActiveTab] = useState<AppTab>("squad");
-  const [radarPosition, setRadarPosition] = useState<Position | "">("");
-  const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>("BALANCED");
-  const [comparePlayerId, setComparePlayerId] = useState<number | null>(null);
-  const [comparePosition, setComparePosition] = useState<Position | "">("");
-  const [headToHeadIds, setHeadToHeadIds] = useState<[number, number] | null>(null);
+  const [activeTab, setActiveTab] = useState<AppTab>(initialUrl.tab);
+  const [radarPosition, setRadarPosition] = useState<Position | "">(initialUrl.radarPos);
+  const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>(initialUrl.profile);
+  const [comparePlayerId, setComparePlayerId] = useState<number | null>(initialUrl.compareId);
+  const [comparePosition, setComparePosition] = useState<Position | "">(initialUrl.comparePos);
+  const [headToHeadIds, setHeadToHeadIds] = useState<[number, number] | null>(initialUrl.h2hIds);
   const [compareOrigin, setCompareOrigin] = useState<CompareOrigin>("radar");
   const [error, setError] = useState<AppErrorState | null>(null);
 
@@ -123,6 +212,51 @@ function AppContent() {
       }
     };
   }, []);
+
+  // Sync active tab and comparison identifiers with URL query string, preserving Radar params
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = activeTab === "head-to-head" ? "h2h" : activeTab;
+      params.set("tab", tabParam);
+
+      if (activeTab === "compare" && comparePlayerId !== null) {
+        params.set("compareId", String(comparePlayerId));
+        if (comparePosition) {
+          params.set("comparePos", comparePosition);
+        } else {
+          params.delete("comparePos");
+        }
+      } else {
+        params.delete("compareId");
+        if (activeTab !== "head-to-head") {
+          params.delete("comparePos");
+        }
+      }
+
+      if (activeTab === "head-to-head" && headToHeadIds !== null) {
+        params.set("h2hA", String(headToHeadIds[0]));
+        params.set("h2hB", String(headToHeadIds[1]));
+        if (comparePosition) {
+          params.set("comparePos", comparePosition);
+        } else {
+          params.delete("comparePos");
+        }
+      } else {
+        params.delete("h2hA");
+        params.delete("h2hB");
+      }
+
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    } catch {
+      // Ignore history API failures in restricted contexts
+    }
+  }, [activeTab, comparePlayerId, comparePosition, headToHeadIds]);
 
   // Boot: load focus club (Santa Cruz FC)
   useEffect(() => {

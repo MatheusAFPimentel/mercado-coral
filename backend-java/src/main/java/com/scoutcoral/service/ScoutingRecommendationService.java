@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 public class ScoutingRecommendationService {
 
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
+    private static final String LAST_DATA_SYNC_DATE = "2026-12-16";
     private static final Pattern COMBINING_DIACRITICS = Pattern.compile("\\p{M}+");
 
     public record SectorContext(
@@ -260,6 +261,51 @@ public class ScoutingRecommendationService {
             int limit,
             Long currentUserId
     ) {
+        return recommendPlayers(
+                targetClubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availabilityFilter,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                marketScope,
+                onlyClubNeeds,
+                search,
+                realisticOnly,
+                minRating,
+                sortBy,
+                limit,
+                0,
+                currentUserId
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ScoutingRecommendationResponse recommendPlayers(
+            Long targetClubId,
+            Position position,
+            Integer maxSalaryTier,
+            Integer maxAge,
+            Double minMinutesPct,
+            AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
+            ScoutingProfile profile,
+            Boolean preContractOnly,
+            String competitionName,
+            MarketScope marketScope,
+            Boolean onlyClubNeeds,
+            String search,
+            Boolean realisticOnly,
+            Double minRating,
+            RadarSortBy sortBy,
+            int limit,
+            int page,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -285,6 +331,7 @@ public class ScoutingRecommendationService {
             throw new BusinessRuleException("maxSalaryTier deve estar entre 1 e 5.");
         }
         int effectiveLimit = Math.max(1, Math.min(50, limit));
+        int effectivePage = Math.max(0, page);
 
         Set<Position> clubNeedPositions = squadAnalysisService.analyzeClubSquad(targetClubId).positionGaps().stream()
                 .filter(gap -> gap.gapSeverity() == Priority.HIGH)
@@ -334,7 +381,7 @@ public class ScoutingRecommendationService {
         int targetClubTier = resolveTargetClubTier(targetClub, clubSquadStints);
         Map<Position, SectorContext> sectorCache = new EnumMap<>(Position.class);
 
-        List<RecommendedPlayerDto> ranked = positionMatches.stream()
+        List<RecommendedPlayerDto> matched = positionMatches.stream()
                 .map(stint -> {
                     Position evalPos = position != null ? position : stint.getPlayer().getPrimaryPosition();
                     SectorContext sector = sectorCache.computeIfAbsent(
@@ -369,8 +416,14 @@ public class ScoutingRecommendationService {
                 .filter(dto -> minRating == null || minRating <= 0.0 || (dto.avgRating() != null && dto.avgRating() >= minRating))
                 .filter(dto -> dto.salaryTierEstimate() == null || dto.salaryTierEstimate() <= effectiveMaxSalary)
                 .sorted(buildComparator(sortBy))
+                .toList();
+
+        int totalMatched = matched.size();
+        List<RecommendedPlayerDto> ranked = matched.stream()
+                .skip((long) effectivePage * effectiveLimit)
                 .limit(effectiveLimit)
                 .toList();
+        boolean hasMore = ((effectivePage + 1L) * effectiveLimit) < totalMatched;
 
         return new ScoutingRecommendationResponse(
                 PlayerMetricsMapper.toClubSummary(targetClub),
@@ -381,7 +434,11 @@ public class ScoutingRecommendationService {
                 effectiveMinMinutes,
                 positionMatches.size(),
                 ranked,
-                intentCounts
+                intentCounts,
+                totalMatched,
+                effectivePage,
+                hasMore,
+                LAST_DATA_SYNC_DATE
         );
     }
 
@@ -562,7 +619,12 @@ public class ScoutingRecommendationService {
                 && Integer.valueOf(2025).equals(summary.getPrevSeasonYear())
                 && Integer.valueOf(2025).equals(stint.getSeason().getSeasonYear());
         Integer seasonYear = refreshedTo2026 ? 2026 : stint.getSeason().getSeasonYear();
-        String opportunityTag = resolveOpportunityTag(candidateCompTier, seasonYear, age);
+        String opportunityTag = resolveOpportunityTag(
+                candidateCompTier,
+                seasonYear,
+                age,
+                stint.getSeason().getCompetition().getName()
+        );
         MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
 
         return new RecommendedPlayerDto(
@@ -633,6 +695,10 @@ public class ScoutingRecommendationService {
                     .filter(s -> Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
                             && Integer.valueOf(2025).equals(s.getSeason().getSeasonYear()))
                     .toList();
+            case REGIONAL_2026 -> allMarketStints.stream()
+                    .filter(s -> Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
+                            && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
+                    .toList();
         };
     }
 
@@ -647,6 +713,7 @@ public class ScoutingRecommendationService {
         int serieALoan = 0;
         int ironStarters = 0;
         int serieCStandouts = 0;
+        int regional2026 = 0;
 
         for (PlayerStint stint : allMarketStints) {
             Player player = stint.getPlayer();
@@ -671,6 +738,9 @@ public class ScoutingRecommendationService {
             if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2025).equals(seasonYear)) {
                 serieCStandouts++;
             }
+            if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
+                regional2026++;
+            }
             if (summary != null && summary.getMinutesPct() != null && summary.getMinutesPct().doubleValue() >= 75.0) {
                 ironStarters++;
             }
@@ -682,6 +752,7 @@ public class ScoutingRecommendationService {
         counts.put("serieALoan", serieALoan);
         counts.put("ironStarters", ironStarters);
         counts.put("serieCStandouts", serieCStandouts);
+        counts.put("regional2026", regional2026);
         return counts;
     }
 
@@ -698,30 +769,79 @@ public class ScoutingRecommendationService {
             case SERIE_B -> stintRepository.findMarketCandidatesExcludingClub(targetClubId);
             case SERIE_A_LOAN -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId);
             case SERIE_C_STANDOUT -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId);
+            case REGIONAL_2026 -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId);
             case ALL -> {
-                Map<Long, PlayerStint> combined = new LinkedHashMap<>();
-                for (PlayerStint s : stintRepository.findMarketCandidatesExcludingClub(targetClubId)) {
-                    combined.putIfAbsent(s.getId(), s);
-                }
+                // Deduplica por playerId priorizando tier mais alto (1 > 2 > 3) e temporada mais recente (2026 > 2025)
+                Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
                 for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId)) {
-                    combined.putIfAbsent(s.getId(), s);
+                    byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                }
+                for (PlayerStint s : stintRepository.findMarketCandidatesExcludingClub(targetClubId)) {
+                    byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                }
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
+                    byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
                 }
                 for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId)) {
-                    combined.putIfAbsent(s.getId(), s);
+                    byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
                 }
-                yield new ArrayList<>(combined.values());
+                yield new ArrayList<>(byPlayerId.values());
             }
         };
     }
 
-    private String resolveOpportunityTag(int candidateCompTier, Integer seasonYear, Integer age) {
+    private String resolveOpportunityTag(
+            int candidateCompTier,
+            Integer seasonYear,
+            Integer age,
+            String competitionName
+    ) {
         if (candidateCompTier == 1) {
             return (age != null && age <= 24) ? "Empréstimo Sub-24" : "Pouco espaço · Série A";
         }
         if (candidateCompTier == 3) {
+            boolean isSerieC = competitionName != null
+                    && (competitionName.equalsIgnoreCase("Brasileirão Série C")
+                    || competitionName.toLowerCase(Locale.ROOT).contains("série c")
+                    || competitionName.toLowerCase(Locale.ROOT).contains("serie c"));
+            if (!isSerieC && Integer.valueOf(2026).equals(seasonYear)) {
+                return resolveRegionalCompetitionShortName(competitionName) + " 2026";
+            }
             return seasonYear != null ? "Destaque Série C " + seasonYear : "Destaque Série C";
         }
         return null;
+    }
+
+    private String resolveRegionalCompetitionShortName(String competitionName) {
+        if (competitionName == null || competitionName.isBlank()) {
+            return "Regional";
+        }
+        String normalized = competitionName.toLowerCase(Locale.ROOT);
+        if (normalized.contains("paulista") || normalized.contains("paulistão")) {
+            return "Paulistão";
+        }
+        if (normalized.contains("nordeste")) {
+            return "Nordestão";
+        }
+        if (normalized.contains("carioca")) {
+            return "Carioca";
+        }
+        if (normalized.contains("mineiro")) {
+            return "Mineiro";
+        }
+        if (normalized.contains("gaúcho") || normalized.contains("gaucho")) {
+            return "Gauchão";
+        }
+        if (normalized.contains("pernambucano")) {
+            return "Pernambucano";
+        }
+        if (normalized.contains("baiano")) {
+            return "Baiano";
+        }
+        if (normalized.contains("cearense")) {
+            return "Cearense";
+        }
+        return "Regional";
     }
 
     private SquadRoleTag classifySquadRole(int reliableCount, Double deltaProduction, Double minutesPct) {

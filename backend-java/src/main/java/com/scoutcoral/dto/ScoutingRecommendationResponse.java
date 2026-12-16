@@ -14,5 +14,9 @@ public record ScoutingRecommendationResponse(
         double minMinutesPct,
         int totalCandidatesEvaluated,
         List<RecommendedPlayerDto> recommendations,
-        Map<String, Integer> intentCounts
+        Map<String, Integer> intentCounts,
+        int totalMatched,
+        int page,
+        boolean hasMore,
+        String lastDataSyncDate
 ) {}

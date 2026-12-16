@@ -104,6 +104,10 @@ public class OpportunityService {
                     if (summary == null || summary.getTotalMinutes() <= 0) {
                         return null;
                     }
+                    if (effectiveTier == OpportunityTier.SERIE_C_STANDOUT
+                            && (summary.getMinutesPct() == null || summary.getMinutesPct().doubleValue() < 55.0)) {
+                        return null;
+                    }
                     Integer age = PlayerMetricsMapper.computeAge(p.getBirthDate(), today);
                     if (position != null && p.getPrimaryPosition() != position && p.getSecondaryPosition() != position) {
                         return null;
