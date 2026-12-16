@@ -28,10 +28,12 @@ import {
   DataConfidenceBadge,
   DataSourceLegend,
   FootBadge,
+  MetricLabel,
   MinutesBar,
   PriorityBadge,
   SalaryTierPips,
 } from "../components/UiPrimitives";
+import { formatDecimalPtBr } from "../utils/modernKpis";
 
 interface Props {
   analysis: SquadAnalysisResponse;
@@ -261,10 +263,10 @@ export function SquadAnalysisPage({
               aria-selected={selected}
               aria-controls={`squad-panel-${tab.id}`}
               onClick={() => setActiveSubTab(tab.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
                 selected
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 hover:text-slate-900"
+                  ? "border-slate-900 bg-slate-900 text-white shadow-xs"
+                  : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
               {tab.label}
@@ -458,8 +460,20 @@ export function SquadAnalysisPage({
                       <th className="px-4 py-3 text-right">Idade</th>
                       <th className="px-4 py-3">Minutagem</th>
                       <th className="px-4 py-3 text-right">Jogos</th>
-                      <th className="px-4 py-3 text-right">G/90</th>
-                      <th className="px-4 py-3 text-right">A/90</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">
+                        <MetricLabel
+                          label="Gols / jogo"
+                          tooltip="Média de gols a cada 90 minutos em campo."
+                          align="right"
+                        />
+                      </th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">
+                        <MetricLabel
+                          label="Assist. / jogo"
+                          tooltip="Média de assistências a cada 90 minutos em campo."
+                          align="right"
+                        />
+                      </th>
                       <th className="px-4 py-3">Prateleira</th>
                       <th className="px-4 py-3">Contrato</th>
                     </tr>
@@ -546,12 +560,12 @@ export function SquadAnalysisPage({
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-slate-700">
                           {player.hasOfficialStats && player.goalsPer90 !== null
-                            ? player.goalsPer90.toFixed(2)
+                            ? formatDecimalPtBr(player.goalsPer90, 2)
                             : "—"}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-slate-700">
                           {player.hasOfficialStats && player.assistsPer90 !== null
-                            ? player.assistsPer90.toFixed(2)
+                            ? formatDecimalPtBr(player.assistsPer90, 2)
                             : "—"}
                         </td>
                         <td className="px-4 py-3">

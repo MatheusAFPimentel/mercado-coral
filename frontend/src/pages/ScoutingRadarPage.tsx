@@ -40,6 +40,7 @@ import {
   DataSourceLegend,
   DeltaPill,
   FitScoreBadge,
+  MetricLabel,
   ShortlistBadge,
   SquadRoleBadge,
 } from "../components/UiPrimitives";
@@ -448,8 +449,8 @@ export function ScoutingRadarPage({
                   title={meta.description}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
                     active
-                      ? "bg-white text-red-700 shadow-xs ring-1 ring-red-200"
-                      : "text-slate-700 hover:text-slate-900"
+                      ? "bg-slate-900 text-white shadow-xs"
+                      : "text-slate-700 hover:bg-white/80 hover:text-slate-900"
                   }`}
                 >
                   {meta.shortLabel}
@@ -748,11 +749,14 @@ export function ScoutingRadarPage({
                     {positionMetrics.map((metric) => (
                       <div
                         key={metric.label}
+                        title={metric.tooltip}
                         className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2.5"
                       >
-                        <span className="truncate text-[11px] font-medium text-slate-500">
-                          {metric.label}
-                        </span>
+                        <MetricLabel
+                          label={metric.label}
+                          tooltip={metric.tooltip}
+                          className="max-w-full text-[11px] font-medium text-slate-600"
+                        />
                         <span className="mt-1 text-sm font-bold tabular-nums tracking-tight text-slate-900 sm:text-[15px]">
                           {metric.value}
                         </span>
@@ -789,7 +793,11 @@ export function ScoutingRadarPage({
                   <div className="space-y-3">
                     {/* FitScore Badge + Squad Adjustment Chip */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <FitScoreBadge score={player.fitScore} label="FIT" />
+                      <FitScoreBadge
+                        score={player.fitScore}
+                        label="FIT"
+                        tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
+                      />
                       {hasSquadAdj && (
                         <span
                           className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${

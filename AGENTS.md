@@ -37,7 +37,9 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
   - `SPEC-002-santa-cruz-real-data-provenance-public-auth.md` (concluída — proveniência, foco Santa Cruz, login público JWT, ETL real API-Football).
   - `SPEC-003-full-2026-data-and-source-clarity.md` (concluída — Série B 2026 completa 44 págs, stats reais 2026 no Santa Cruz, `DataSourceLegend` e coluna "Origem do Dado").
   - `SPEC-004-modern-kpis-and-honest-fitscore.md` (concluída — 9 KPIs modernos da API-Football na `V8`, FitScore sem notas falsas e Dossiê Executivo de Diretoria).
-  - `SPEC-005-market-opportunities-serie-a-and-c.md` (concluída — Aba Oportunidades Série A 2026 + Série C 2025 na `V9`).
+  - `SPEC-005-market-opportunities-serie-a-and-c.md` (concluída e unificada no Radar — Série A 2026 + Série C 2025 na `V9` + calibração de Score da Série A).
+  - `SPEC-006-smart-scouting-cards-and-explainable-fit.md` (concluída — cards executivos por posição, leitura rica de scout e FitScore explicável).
+  - `SPEC-007-ux-clarity-and-human-metrics.md` (concluída — linguagem humana `/ jogo` em `pt-BR`, `MetricLabel` com tooltips, contraste AA nas abas e leitura de scout no Dossiê).
 - **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V5` (`http://localhost:8080`) e frontend Vite (`http://localhost:5173`). `.env` local (gitignored) contém `API_FOOTBALL_KEY` no plano pago.
 
 ## Atribuição de Modelos & Execução em Runtime

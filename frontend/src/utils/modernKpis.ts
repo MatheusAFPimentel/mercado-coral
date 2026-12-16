@@ -31,6 +31,11 @@ interface KpiDefinition {
   label: string;
   shortLabel: string;
   format: KpiFormat;
+  tooltip: string;
+}
+
+export function formatDecimalPtBr(value: number, decimals: number): string {
+  return value.toFixed(decimals).replace(".", ",");
 }
 
 const KPI_DEFS: Record<ModernKpiKey, KpiDefinition> = {
@@ -39,54 +44,63 @@ const KPI_DEFS: Record<ModernKpiKey, KpiDefinition> = {
     label: "Nota Média",
     shortLabel: "Nota",
     format: "rating",
+    tooltip: "Nota média de desempenho por partida na competição oficial (escala de 0 a 10).",
   },
   duelsWonPct: {
     key: "duelsWonPct",
-    label: "% Duelos",
+    label: "Duelos Ganhos",
     shortLabel: "Duelos",
     format: "pct",
+    tooltip: "Percentual de disputas individuais (pelo chão e pelo alto) vencidas pelo atleta.",
   },
   tacklesPer90: {
     key: "tacklesPer90",
-    label: "Desarmes/90",
+    label: "Desarmes",
     shortLabel: "Desarmes",
     format: "per90",
+    tooltip: "Média de desarmes certos a cada 90 minutos jogados.",
   },
   interceptionsPer90: {
     key: "interceptionsPer90",
-    label: "Interceptações/90",
+    label: "Interceptações",
     shortLabel: "Intercep.",
     format: "per90",
+    tooltip: "Média de passes adversários interceptados a cada 90 minutos jogados.",
   },
   keyPassesPer90: {
     key: "keyPassesPer90",
-    label: "Passes-Chave/90",
+    label: "Passes-Chave",
     shortLabel: "Passes-chave",
     format: "per90",
+    tooltip: "Média de passes que geram finalização direta de um companheiro a cada 90 minutos jogados.",
   },
   passAccuracy: {
     key: "passAccuracy",
-    label: "% Passe",
+    label: "Acerto de Passe",
     shortLabel: "Passe",
     format: "pct",
+    tooltip: "Percentual de passes concluídos corretamente pelo atleta na competição.",
   },
   dribblesPer90: {
     key: "dribblesPer90",
-    label: "Dribles/90",
+    label: "Dribles Certos",
     shortLabel: "Dribles",
     format: "per90",
+    tooltip: "Média de dribles completos no 1x1 a cada 90 minutos jogados.",
   },
   shotsOnTargetPer90: {
     key: "shotsOnTargetPer90",
-    label: "Chutes no Alvo/90",
+    label: "Chutes no Alvo",
     shortLabel: "Chutes alvo",
     format: "per90",
+    tooltip: "Média de finalizações na direção do gol a cada 90 minutos jogados.",
   },
   savesPer90: {
     key: "savesPer90",
-    label: "Defesas/90",
+    label: "Defesas",
     shortLabel: "Defesas",
     format: "per90",
+    tooltip: "Média de defesas realizadas pelo goleiro a cada 90 minutos jogados.",
   },
 };
 
@@ -110,22 +124,23 @@ const RADAR_KPI_KEYS_BY_POSITION: Record<Position, ModernKpiKey[]> = {
   ATA: ["shotsOnTargetPer90", "duelsWonPct"],
 };
 
-function formatKpiValue(value: number | null | undefined, format: KpiFormat, compact = false): string {
+function formatKpiValue(value: number | null | undefined, format: KpiFormat): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
   }
   if (format === "rating") {
-    return value.toFixed(2);
+    return formatDecimalPtBr(value, 2);
   }
   if (format === "pct") {
-    return `${value.toFixed(0)}%`;
+    return `${Math.round(value)}%`;
   }
-  return compact ? `${value.toFixed(1)}/90` : value.toFixed(2);
+  return `${formatDecimalPtBr(value, 1)} / jogo`;
 }
 
 export interface DossierKpiItem {
   key: ModernKpiKey;
   label: string;
+  tooltip: string;
   formattedValue: string;
   rawValue: number | null;
   benchmarkFormattedValue: string | null;
@@ -144,17 +159,18 @@ export function getDossierModernKpis(
     return {
       key,
       label: def.label,
-      formattedValue: formatKpiValue(rawValue, def.format, false),
+      tooltip: def.tooltip,
+      formattedValue: formatKpiValue(rawValue, def.format),
       rawValue,
       benchmarkFormattedValue:
-        benchRaw !== null ? formatKpiValue(benchRaw, def.format, false) : null,
+        benchRaw !== null ? formatKpiValue(benchRaw, def.format) : null,
     };
   });
 }
 
 export interface RadarModernKpiSummary {
   avgRatingFormatted: string | null;
-  positionKpis: Array<{ key: ModernKpiKey; label: string; value: string }>;
+  positionKpis: Array<{ key: ModernKpiKey; label: string; value: string; tooltip: string }>;
 }
 
 export function getRadarModernKpis(
@@ -167,10 +183,10 @@ export function getRadarModernKpis(
 
   const avgRating = player.avgRating ?? null;
   const avgRatingFormatted =
-    avgRating !== null && !Number.isNaN(avgRating) ? avgRating.toFixed(2) : null;
+    avgRating !== null && !Number.isNaN(avgRating) ? formatDecimalPtBr(avgRating, 2) : null;
 
   const keys = RADAR_KPI_KEYS_BY_POSITION[position];
-  const positionKpis: Array<{ key: ModernKpiKey; label: string; value: string }> = [];
+  const positionKpis: Array<{ key: ModernKpiKey; label: string; value: string; tooltip: string }> = [];
 
   for (const key of keys) {
     const raw = player[key] ?? null;
@@ -179,7 +195,8 @@ export function getRadarModernKpis(
     positionKpis.push({
       key,
       label: def.shortLabel,
-      value: formatKpiValue(raw, def.format, true),
+      value: formatKpiValue(raw, def.format),
+      tooltip: def.tooltip,
     });
   }
 
@@ -193,6 +210,7 @@ export interface PositionCardMetric {
   value: string;
   subtext: string;
   tone: PositionCardMetricTone;
+  tooltip: string;
 }
 
 function isValidNumber(value: number | null | undefined): value is number {
@@ -200,6 +218,7 @@ function isValidNumber(value: number | null | undefined): value is number {
 }
 
 function buildRatingTile(player: RecommendedPlayer): PositionCardMetric {
+  const tooltip = KPI_DEFS.avgRating.tooltip;
   const rating = player.hasOfficialStats ? player.avgRating : null;
   if (!isValidNumber(rating)) {
     return {
@@ -207,6 +226,7 @@ function buildRatingTile(player: RecommendedPlayer): PositionCardMetric {
       value: "—",
       subtext: "Sem nota oficial",
       tone: "slate",
+      tooltip,
     };
   }
 
@@ -225,9 +245,10 @@ function buildRatingTile(player: RecommendedPlayer): PositionCardMetric {
 
   return {
     label: "Nota Média",
-    value: rating.toFixed(2),
+    value: formatDecimalPtBr(rating, 2),
     subtext,
     tone,
+    tooltip,
   };
 }
 
@@ -235,6 +256,7 @@ function buildPassAccuracyTile(
   player: RecommendedPlayer,
   thresholds: { elite: number; regular: number; eliteLabel?: string }
 ): PositionCardMetric {
+  const tooltip = KPI_DEFS.passAccuracy.tooltip;
   const acc = player.hasOfficialStats ? player.passAccuracy : null;
   if (!isValidNumber(acc)) {
     return {
@@ -242,6 +264,7 @@ function buildPassAccuracyTile(
       value: "—",
       subtext: "Sem registro",
       tone: "slate",
+      tooltip,
     };
   }
 
@@ -260,6 +283,7 @@ function buildPassAccuracyTile(
     value: `${Math.round(acc)}%`,
     subtext,
     tone,
+    tooltip,
   };
 }
 
@@ -267,6 +291,7 @@ function buildDuelsTile(
   player: RecommendedPlayer,
   thresholds: { elite: number; good: number; regular: number }
 ): PositionCardMetric {
+  const tooltip = KPI_DEFS.duelsWonPct.tooltip;
   const duels = player.hasOfficialStats ? player.duelsWonPct : null;
   if (!isValidNumber(duels)) {
     return {
@@ -274,6 +299,7 @@ function buildDuelsTile(
       value: "—",
       subtext: "Sem registro",
       tone: "slate",
+      tooltip,
     };
   }
 
@@ -295,6 +321,7 @@ function buildDuelsTile(
     value: `${Math.round(duels)}%`,
     subtext,
     tone,
+    tooltip,
   };
 }
 
@@ -302,12 +329,14 @@ function buildGoalInvolvementsTile(
   player: RecommendedPlayer,
   label: string
 ): PositionCardMetric {
+  const tooltip = "Soma de gols marcados e assistências diretas na temporada oficial.";
   if (!player.hasOfficialStats || (!isValidNumber(player.goals) && !isValidNumber(player.assists))) {
     return {
       label,
       value: "—",
       subtext: "Sem registro",
       tone: "slate",
+      tooltip,
     };
   }
 
@@ -334,6 +363,7 @@ function buildGoalInvolvementsTile(
     value: `${total} (${goals}G ${assists}A)`,
     subtext,
     tone,
+    tooltip,
   };
 }
 
@@ -345,8 +375,8 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
     const saves = player.hasOfficialStats ? player.savesPer90 : null;
     const savesTile: PositionCardMetric = isValidNumber(saves)
       ? {
-          label: "Defesas / jogo",
-          value: `${saves.toFixed(1)}/90`,
+          label: "Defesas",
+          value: `${formatDecimalPtBr(saves, 1)} / jogo`,
           subtext:
             saves >= 3.0
               ? "Elite na posição"
@@ -356,12 +386,14 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                   ? "Regular"
                   : "Pouco exigido",
           tone: saves >= 2.0 ? "emerald" : saves >= 1.0 ? "slate" : "amber",
+          tooltip: KPI_DEFS.savesPer90.tooltip,
         }
       : {
-          label: "Defesas / jogo",
+          label: "Defesas",
           value: "—",
           subtext: "Sem registro",
           tone: "slate",
+          tooltip: KPI_DEFS.savesPer90.tooltip,
         };
 
     const pct = player.hasOfficialStats ? player.minutesPct : null;
@@ -394,6 +426,7 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
           : pct >= 30
             ? "slate"
             : "amber",
+      tooltip: "Jogos iniciados como titular e percentual de minutos disputados na temporada.",
     };
 
     const consistency = player.hasOfficialStats ? player.consistencyScore : null;
@@ -408,12 +441,14 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                 ? "Regular"
                 : "Atenção",
           tone: consistency >= 80 ? "emerald" : consistency >= 60 ? "slate" : "amber",
+          tooltip: "Índice de regularidade e presença constante em campo na temporada (0 a 100).",
         }
       : {
           label: "Regularidade",
           value: "—",
           subtext: "Sem registro",
           tone: "slate",
+          tooltip: "Índice de regularidade e presença constante em campo na temporada (0 a 100).",
         };
 
     return [ratingTile, savesTile, starterTile, consistencyTile];
@@ -426,10 +461,11 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
     const interceptions = player.hasOfficialStats ? player.interceptionsPer90 : null;
     const hasDefActions = isValidNumber(tackles) || isValidNumber(interceptions);
     const defSum = (isValidNumber(tackles) ? tackles : 0) + (isValidNumber(interceptions) ? interceptions : 0);
+    const defTooltip = "Média de desarmes e interceptações a cada 90 minutos jogados.";
     const defActionsTile: PositionCardMetric = hasDefActions
       ? {
-          label: "Ações Def. / 90",
-          value: `${defSum.toFixed(1)}/90`,
+          label: "Desarmes + Intercep.",
+          value: `${formatDecimalPtBr(defSum, 1)} / jogo`,
           subtext:
             defSum >= 4.0
               ? "Elite na posição"
@@ -439,12 +475,14 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                   ? "Regular"
                   : "Atenção",
           tone: defSum >= 2.8 ? "emerald" : defSum >= 1.8 ? "slate" : "amber",
+          tooltip: defTooltip,
         }
       : {
-          label: "Ações Def. / 90",
+          label: "Desarmes + Intercep.",
           value: "—",
           subtext: "Sem registro",
           tone: "slate",
+          tooltip: defTooltip,
         };
 
     const passTile = buildPassAccuracyTile(player, {
@@ -460,8 +498,8 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
     const keyPasses = player.hasOfficialStats ? player.keyPassesPer90 : null;
     const keyPassesTile: PositionCardMetric = isValidNumber(keyPasses)
       ? {
-          label: "Passes-Chave / 90",
-          value: `${keyPasses.toFixed(1)}/90`,
+          label: "Passes-Chave",
+          value: `${formatDecimalPtBr(keyPasses, 1)} / jogo`,
           subtext:
             keyPasses >= 1.6
               ? "Elite na criação"
@@ -471,12 +509,14 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                   ? "Regular"
                   : "Atenção",
           tone: keyPasses >= 1.0 ? "emerald" : keyPasses >= 0.5 ? "slate" : "amber",
+          tooltip: KPI_DEFS.keyPassesPer90.tooltip,
         }
       : {
-          label: "Passes-Chave / 90",
+          label: "Passes-Chave",
           value: "—",
           subtext: "Sem registro",
           tone: "slate",
+          tooltip: KPI_DEFS.keyPassesPer90.tooltip,
         };
 
     const involvementsTile = buildGoalInvolvementsTile(player, "Participações em Gol");
@@ -493,8 +533,8 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
     const dribbles = player.hasOfficialStats ? player.dribblesPer90 : null;
     const dribblesTile: PositionCardMetric = isValidNumber(dribbles)
       ? {
-          label: "Dribles / 90",
-          value: `${dribbles.toFixed(1)}/90`,
+          label: "Dribles Certos",
+          value: `${formatDecimalPtBr(dribbles, 1)} / jogo`,
           subtext:
             dribbles >= 2.2
               ? "Elite no 1x1"
@@ -504,19 +544,21 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                   ? "Regular"
                   : "Atenção",
           tone: dribbles >= 1.3 ? "emerald" : dribbles >= 0.7 ? "slate" : "amber",
+          tooltip: KPI_DEFS.dribblesPer90.tooltip,
         }
       : {
-          label: "Dribles / 90",
+          label: "Dribles Certos",
           value: "—",
           subtext: "Sem registro",
           tone: "slate",
+          tooltip: KPI_DEFS.dribblesPer90.tooltip,
         };
 
     const keyPasses = player.hasOfficialStats ? player.keyPassesPer90 : null;
     const keyPassesTile: PositionCardMetric = isValidNumber(keyPasses)
       ? {
-          label: "Passes-Chave / 90",
-          value: `${keyPasses.toFixed(1)}/90`,
+          label: "Passes-Chave",
+          value: `${formatDecimalPtBr(keyPasses, 1)} / jogo`,
           subtext:
             keyPasses >= 1.5
               ? "Elite na criação"
@@ -526,12 +568,14 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                   ? "Regular"
                   : "Atenção",
           tone: keyPasses >= 0.9 ? "emerald" : keyPasses >= 0.5 ? "slate" : "amber",
+          tooltip: KPI_DEFS.keyPassesPer90.tooltip,
         }
       : {
-          label: "Passes-Chave / 90",
+          label: "Passes-Chave",
           value: "—",
           subtext: "Sem registro",
           tone: "slate",
+          tooltip: KPI_DEFS.keyPassesPer90.tooltip,
         };
 
     const gaTile = buildGoalInvolvementsTile(player, "Gols + Assist.");
@@ -542,11 +586,12 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
   // ATA
   const goals = player.hasOfficialStats ? player.goals : null;
   const goalsPer90 = player.hasOfficialStats ? player.goalsPer90 : null;
+  const goalsTooltip = "Total de gols na temporada e média de gols a cada 90 minutos jogados.";
   const goalsTile: PositionCardMetric = isValidNumber(goals)
     ? {
         label: "Gols",
         value: isValidNumber(goalsPer90)
-          ? `${goals} · ${goalsPer90.toFixed(2)}/90`
+          ? `${goals} · ${formatDecimalPtBr(goalsPer90, 2)} / jogo`
           : `${goals}`,
         subtext:
           (isValidNumber(goalsPer90) && goalsPer90 >= 0.45) || goals >= 10
@@ -562,19 +607,21 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
             : goals >= 1
               ? "slate"
               : "amber",
+        tooltip: goalsTooltip,
       }
     : {
         label: "Gols",
         value: "—",
         subtext: "Sem registro",
         tone: "slate",
+        tooltip: goalsTooltip,
       };
 
   const shots = player.hasOfficialStats ? player.shotsOnTargetPer90 : null;
   const shotsTile: PositionCardMetric = isValidNumber(shots)
     ? {
-        label: "Chutes no Alvo / 90",
-        value: `${shots.toFixed(1)}/90`,
+        label: "Chutes no Alvo",
+        value: `${formatDecimalPtBr(shots, 1)} / jogo`,
         subtext:
           shots >= 1.3
             ? "Elite na posição"
@@ -584,12 +631,14 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
                 ? "Regular"
                 : "Atenção",
         tone: shots >= 0.8 ? "emerald" : shots >= 0.4 ? "slate" : "amber",
+        tooltip: KPI_DEFS.shotsOnTargetPer90.tooltip,
       }
     : {
-        label: "Chutes no Alvo / 90",
+        label: "Chutes no Alvo",
         value: "—",
         subtext: "Sem registro",
         tone: "slate",
+        tooltip: KPI_DEFS.shotsOnTargetPer90.tooltip,
       };
 
   const duelsTile = buildDuelsTile(player, { elite: 55, good: 48, regular: 40 });

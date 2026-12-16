@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpCircle } from "lucide-react";
 import type {
   AvailabilityStatus,
   DataConfidence,
@@ -137,25 +138,70 @@ export function FootBadge({ foot }: { foot: Foot | null }) {
   );
 }
 
+export function MetricLabel({
+  label,
+  tooltip,
+  className = "",
+  align = "left",
+}: {
+  label: string;
+  tooltip: string;
+  className?: string;
+  align?: "left" | "right";
+}) {
+  return (
+    <span
+      title={tooltip}
+      className={`inline-flex items-center gap-1 ${
+        align === "right" ? "justify-end" : ""
+      } ${className}`}
+    >
+      <span className="truncate">{label}</span>
+      <span
+        tabIndex={0}
+        role="img"
+        aria-label={`${label}: ${tooltip}`}
+        title={tooltip}
+        className="no-print inline-flex shrink-0 items-center text-slate-400 transition hover:text-slate-600 focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-red-600 cursor-help"
+      >
+        <HelpCircle className="h-3 w-3" aria-hidden="true" />
+      </span>
+    </span>
+  );
+}
+
 export function FitScoreBadge({
   score,
   label = "Fit",
+  tooltip,
 }: {
   score: number;
   label?: string;
+  tooltip?: string;
 }) {
   const tone =
     score >= 80
       ? "bg-emerald-600 text-white"
       : score >= 65
         ? "bg-slate-900 text-white"
-        : "bg-amber-500 text-white";
+        : "bg-amber-600 text-white";
   return (
     <div
-      className={`inline-flex flex-col items-center justify-center rounded-xl px-3 py-1.5 tabular-nums ${tone}`}
+      title={tooltip}
+      aria-label={tooltip ? `${label} ${score.toFixed(1).replace(".", ",")} — ${tooltip}` : undefined}
+      className={`inline-flex flex-col items-center justify-center rounded-xl px-3 py-1.5 tabular-nums ${
+        tooltip ? "cursor-help" : ""
+      } ${tone}`}
     >
-      <span className="text-[10px] uppercase tracking-wider opacity-80">{label}</span>
-      <span className="text-lg font-bold leading-none">{score.toFixed(1)}</span>
+      <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-white/90">
+        <span>{label}</span>
+        {tooltip && (
+          <HelpCircle className="no-print h-2.5 w-2.5 text-white/80" aria-hidden="true" />
+        )}
+      </span>
+      <span className="text-lg font-bold leading-none">
+        {score.toFixed(1).replace(".", ",")}
+      </span>
     </div>
   );
 }

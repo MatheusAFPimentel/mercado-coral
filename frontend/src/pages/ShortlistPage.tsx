@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Bookmark, Compass, GitCompare, Lock, LogIn, Trash2 } from "lucide-react";
 import type { ShortlistItem, ShortlistStatus } from "../types/scout";
 import { SHORTLIST_STATUS_LABELS } from "../types/scout";
-import { Card } from "../components/UiPrimitives";
+import { Card, MetricLabel } from "../components/UiPrimitives";
+import { formatDecimalPtBr } from "../utils/modernKpis";
 import { useAuth } from "../context/AuthContext";
 
 interface Props {
@@ -140,14 +141,14 @@ export function ShortlistPage({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
                     active
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      ? "border-slate-900 bg-slate-900 text-white shadow-xs"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   {FILTER_LABELS[st]}{" "}
-                  <span className={active ? "text-slate-300" : "text-slate-500"}>
+                  <span className={active ? "text-slate-200" : "text-slate-600"}>
                     ({count})
                   </span>
                 </button>
@@ -194,7 +195,13 @@ export function ShortlistPage({
                 <tr>
                   <th className="px-4 py-3">Atleta</th>
                   <th className="px-4 py-3">Posição</th>
-                  <th className="px-4 py-3 text-right">FitScore</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">
+                    <MetricLabel
+                      label="FitScore"
+                      tooltip="Nota de 0 a 100 de aderência ao clube considerando ritmo, desempenho na função e faixa etária."
+                      align="right"
+                    />
+                  </th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Parecer</th>
                   <th className="px-4 py-3 text-right">Ações</th>
@@ -212,7 +219,7 @@ export function ShortlistPage({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
-                      {item.fitScore.toFixed(1)}
+                      {formatDecimalPtBr(item.fitScore, 1)}
                     </td>
                     <td className="px-4 py-3">
                       <select

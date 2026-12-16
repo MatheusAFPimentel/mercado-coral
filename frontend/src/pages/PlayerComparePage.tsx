@@ -24,13 +24,14 @@ import {
   SCOUTING_PROFILE_META,
   SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
-import { getDossierModernKpis } from "../utils/modernKpis";
+import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
 import {
   AvailabilityBadge,
   Card,
   DataConfidenceBadge,
   DeltaPill,
   FitScoreBadge,
+  MetricLabel,
   MinutesBar,
   PreContractBadge,
   SalaryTierPips,
@@ -228,6 +229,10 @@ export function PlayerComparePage({
   const strengths = candidate.breakdown.strengths ?? [];
   const riskAlerts = candidate.breakdown.riskAlerts ?? [];
   const missingDataNotes = candidate.breakdown.missingDataNotes ?? [];
+  const fitHeadline = candidate.breakdown.fitHeadline?.trim() || null;
+  const isPositiveHeadline = fitHeadline
+    ? fitHeadline.toLowerCase().startsWith("puxou") || candidate.fitScore >= 80
+    : candidate.fitScore >= 80;
 
   return (
     <div className="space-y-5">
@@ -297,8 +302,11 @@ export function PlayerComparePage({
       <Card className="print-avoid-break p-5 sm:p-6">
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="flex items-start gap-4 lg:col-span-7">
-            <FitScoreBadge score={candidate.fitScore} />
-            <div className="min-w-0">
+            <FitScoreBadge
+              score={candidate.fitScore}
+              tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
+            />
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{candidate.name}</h2>
                 <SquadRoleBadge role={candidate.squadRoleTag} />
@@ -337,9 +345,28 @@ export function PlayerComparePage({
                   : " · Contrato não divulgado"}
               </p>
 
-              <p className="mt-2 text-xs text-slate-700">
-                <strong>Resumo técnico:</strong> {candidate.breakdown.explanation}
-              </p>
+              {/* Scout Reading Strip + Fit Headline (Screen & Print) */}
+              {(candidate.breakdown.explanation || fitHeadline) && (
+                <div className="mt-3 space-y-2 rounded-r-xl border-l-2 border-red-600 bg-slate-50/90 px-3.5 py-2.5">
+                  {candidate.breakdown.explanation && (
+                    <p className="text-xs leading-relaxed text-slate-700">
+                      <span className="font-semibold text-slate-900">Leitura do Scout:</span>{" "}
+                      {candidate.breakdown.explanation}
+                    </p>
+                  )}
+                  {fitHeadline && (
+                    <p
+                      className={`inline-flex rounded-lg border px-2.5 py-1 text-[11px] font-semibold leading-snug ${
+                        isPositiveHeadline
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      {fitHeadline}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Profile & Squad Fit Adjustment */}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -355,8 +382,8 @@ export function PlayerComparePage({
                     }`}
                   >
                     {adj > 0
-                      ? `+${adj.toFixed(1)} pts encaixe no elenco`
-                      : `${adj.toFixed(1)} pts ajuste de posição`}
+                      ? `+${formatDecimalPtBr(adj, 1)} pts encaixe no elenco`
+                      : `${formatDecimalPtBr(adj, 1)} pts ajuste de posição`}
                   </span>
                 )}
               </div>
@@ -400,7 +427,7 @@ export function PlayerComparePage({
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
               Indicadores-chave para {POSITION_LABELS[candidate.primaryPosition]} (
-              {candidate.primaryPosition}) · métricas normalizadas por 90 min
+              {candidate.primaryPosition}) · médias a cada 90 minutos jogados
             </p>
           </div>
         </div>
@@ -412,9 +439,14 @@ export function PlayerComparePage({
           {modernKpis.map((kpi) => (
             <div
               key={kpi.key}
+              title={kpi.tooltip}
               className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
             >
-              <div className="text-[11px] font-medium text-slate-600">{kpi.label}</div>
+              <MetricLabel
+                label={kpi.label}
+                tooltip={kpi.tooltip}
+                className="max-w-full text-[11px] font-medium text-slate-600"
+              />
               <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
                 {kpi.formattedValue}
               </div>
@@ -532,7 +564,7 @@ export function PlayerComparePage({
             {candidate.primaryPosition})
           </h3>
           <p className="text-xs text-slate-600">
-            Números normalizados por 90 minutos na temporada 2027
+            Médias a cada 90 minutos jogados na temporada 2027
             {benchmark
               ? ` · Diferenças na linha do alvo comparadas com ${benchmark.name} (titular de referência).`
               : "."}
@@ -548,10 +580,34 @@ export function PlayerComparePage({
                 <th className="px-3 py-3">Clube</th>
                 <th className="px-3 py-3 text-right">Idade</th>
                 <th className="px-3 py-3">Minutagem</th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">Gols/90</th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">Assist/90</th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">Cartões/90</th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">Consistência</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">
+                  <MetricLabel
+                    label="Gols / jogo"
+                    tooltip="Média de gols marcados a cada 90 minutos em campo."
+                    align="right"
+                  />
+                </th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">
+                  <MetricLabel
+                    label="Assist. / jogo"
+                    tooltip="Média de assistências a cada 90 minutos em campo."
+                    align="right"
+                  />
+                </th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">
+                  <MetricLabel
+                    label="Cartões / jogo"
+                    tooltip="Média de cartões recebidos a cada 90 minutos em campo."
+                    align="right"
+                  />
+                </th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">
+                  <MetricLabel
+                    label="Regularidade"
+                    tooltip="Índice de regularidade e presença constante em campo na temporada (0 a 100)."
+                    align="right"
+                  />
+                </th>
                 <th className="px-3 py-3 whitespace-nowrap">Prateleira</th>
               </tr>
             </thead>
@@ -608,7 +664,7 @@ export function PlayerComparePage({
                 <td className="px-3 py-3 text-right tabular-nums">
                   <div>
                     {candidate.hasOfficialStats && candidate.goalsPer90 !== null
-                      ? candidate.goalsPer90.toFixed(2)
+                      ? formatDecimalPtBr(candidate.goalsPer90, 2)
                       : "—"}
                   </div>
                   {benchmark &&
@@ -628,7 +684,7 @@ export function PlayerComparePage({
                 <td className="px-3 py-3 text-right tabular-nums">
                   <div>
                     {candidate.hasOfficialStats && candidate.assistsPer90 !== null
-                      ? candidate.assistsPer90.toFixed(2)
+                      ? formatDecimalPtBr(candidate.assistsPer90, 2)
                       : "—"}
                   </div>
                   {benchmark &&
@@ -648,7 +704,7 @@ export function PlayerComparePage({
                 <td className="px-3 py-3 text-right tabular-nums">
                   <div>
                     {candidate.hasOfficialStats && candidate.cardsPer90 !== null
-                      ? candidate.cardsPer90.toFixed(2)
+                      ? formatDecimalPtBr(candidate.cardsPer90, 2)
                       : "—"}
                   </div>
                   {benchmark &&
@@ -669,7 +725,7 @@ export function PlayerComparePage({
                 <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
                   <div>
                     {candidate.hasOfficialStats && candidate.consistencyScore !== null
-                      ? candidate.consistencyScore.toFixed(1)
+                      ? formatDecimalPtBr(candidate.consistencyScore, 1)
                       : "—"}
                   </div>
                   {benchmark &&
@@ -737,22 +793,22 @@ export function PlayerComparePage({
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
                         {inc.hasOfficialStats && inc.goalsPer90 !== null
-                          ? inc.goalsPer90.toFixed(2)
+                          ? formatDecimalPtBr(inc.goalsPer90, 2)
                           : "—"}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
                         {inc.hasOfficialStats && inc.assistsPer90 !== null
-                          ? inc.assistsPer90.toFixed(2)
+                          ? formatDecimalPtBr(inc.assistsPer90, 2)
                           : "—"}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
                         {inc.hasOfficialStats && inc.cardsPer90 !== null
-                          ? inc.cardsPer90.toFixed(2)
+                          ? formatDecimalPtBr(inc.cardsPer90, 2)
                           : "—"}
                       </td>
                       <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">
                         {inc.hasOfficialStats && inc.consistencyScore !== null
-                          ? inc.consistencyScore.toFixed(1)
+                          ? formatDecimalPtBr(inc.consistencyScore, 1)
                           : "—"}
                       </td>
                       <td className="px-3 py-3">
