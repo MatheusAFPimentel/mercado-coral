@@ -7,6 +7,7 @@ import type {
   ClubSummary,
   Foot,
   LoginPayload,
+  MarketScope,
   OpportunityResponse,
   OpportunityTier,
   PlayerComparisonResponse,
@@ -185,6 +186,7 @@ export const scoutApi = {
       profile?: ScoutingProfile;
       preContractOnly?: boolean;
       competitionName?: string;
+      marketScope?: MarketScope;
       limit?: number;
     },
     signal?: AbortSignal
@@ -201,6 +203,7 @@ export const scoutApi = {
     if (params.profile) query.set("profile", params.profile);
     if (params.preContractOnly) query.set("preContractOnly", "true");
     if (params.competitionName) query.set("competitionName", params.competitionName);
+    if (params.marketScope) query.set("marketScope", params.marketScope);
     if (params.limit !== undefined) query.set("limit", String(params.limit));
 
     return request<ScoutingRecommendationResponse>(

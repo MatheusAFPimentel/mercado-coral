@@ -6,6 +6,7 @@ export type Foot = "RIGHT" | "LEFT" | "BOTH";
 export type ScoutingProfile = "BALANCED" | "WIN_NOW" | "VALUE_MARKET" | "YOUTH_UPSIDE";
 export type SquadRoleTag = "STARTER" | "CONTENDER" | "DEPTH";
 export type DataConfidence = "OFFICIAL" | "NEWS_RUMOR" | "ESTIMATE" | "UNAVAILABLE";
+export type MarketScope = "ALL" | "SERIE_B" | "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 
 export interface AuthUser {
@@ -213,6 +214,8 @@ export interface RecommendedPlayer {
   currentClubShortName: string;
   competitionName: string;
   competitionTier: number;
+  seasonYear?: number | null;
+  opportunityTag?: string | null;
   availabilityStatus: AvailabilityStatus;
   contractUntil: string | null;
   contractMonthsRemaining: number | null;

@@ -8,15 +8,14 @@ import {
   LogIn,
   LogOut,
   Shield,
-  Sparkles,
   User as UserIcon,
   Users,
 } from "lucide-react";
 import type { AuthUser, ClubSummary } from "../types/scout";
 
-export type AppTab = "squad" | "radar" | "opportunities" | "compare" | "shortlist";
-export type PrimaryTab = "squad" | "radar" | "opportunities" | "shortlist";
-export type CompareOrigin = "radar" | "opportunities" | "shortlist";
+export type AppTab = "squad" | "radar" | "compare" | "shortlist";
+export type PrimaryTab = "squad" | "radar" | "shortlist";
+export type CompareOrigin = "radar" | "shortlist";
 
 export interface AppErrorState {
   message: string;
@@ -64,16 +63,8 @@ const STEPS: StepItem[] = [
     icon: Compass,
   },
   {
-    id: "opportunities",
-    step: 3,
-    desktopLabel: "Oportunidades",
-    mobileLabel: "Oportun.",
-    subtitle: "Série A & Série C",
-    icon: Sparkles,
-  },
-  {
     id: "shortlist",
-    step: 4,
+    step: 3,
     desktopLabel: "Shortlist",
     mobileLabel: "Shortlist",
     subtitle: "Acompanhar alvos",
@@ -158,7 +149,7 @@ export function AppShell({
           </div>
         </div>
 
-        {/* 4-Step Guided Journey */}
+        {/* 3-Step Guided Journey */}
         <nav
           aria-label="Navegação principal"
           className="flex-1 space-y-1.5 px-3 py-4"
@@ -258,7 +249,7 @@ export function AppShell({
             </button>
           )}
           <p className="mt-2.5 text-center text-[11px] text-slate-500">
-            Base: API-Football · Séries A, B e C
+            Base: API-Football · Séries A/B (2026) &amp; C (2025)
           </p>
         </div>
       </aside>
@@ -305,10 +296,10 @@ export function AppShell({
             )}
           </div>
 
-          {/* Line 2: 4 Compact Equal Navigation Steps */}
+          {/* Line 2: 3 Compact Equal Navigation Steps */}
           <nav
             aria-label="Navegação principal mobile"
-            className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1"
+            className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
           >
             {STEPS.map((item) => {
               const active = isStepActive(item.id);
@@ -371,10 +362,8 @@ export function AppShell({
                 className="font-semibold text-slate-700 underline-offset-2 transition hover:text-red-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
               >
                 {compareOrigin === "shortlist"
-                  ? "4. Shortlist"
-                  : compareOrigin === "opportunities"
-                    ? "3. Oportunidades"
-                    : "2. Radar de Mercado"}
+                  ? "3. Shortlist"
+                  : "2. Radar de Mercado"}
               </button>
               <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="font-semibold text-slate-900" aria-current="page">

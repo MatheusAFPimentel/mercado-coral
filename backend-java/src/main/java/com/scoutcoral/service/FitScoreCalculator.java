@@ -25,6 +25,7 @@ import java.util.Locale;
 public class FitScoreCalculator {
 
     public static final int MIN_RELIABLE_SAMPLE_MINUTES = 450;
+    public static final int MIN_HIGHER_TIER_SAMPLE_MINUTES = 300;
 
     public record ModernKpis(
             Double avgRating,
@@ -124,14 +125,16 @@ public class FitScoreCalculator {
             double c90 = in.cardsPer90() != null ? in.cardsPer90() : 0.0;
             double consistency = in.consistencyScore() != null ? in.consistencyScore() : 0.0;
 
-            double minutesRatio = scoreMinutesRatio(minutesPctVal);
+            boolean fromHigherTier = in.candidateCompTier() < in.targetClubTier();
+            double minutesRatio = scoreMinutesRatio(minutesPctVal, fromHigherTier, totalMinutesVal);
             minutesScore = round2(minutesRatio * minutesMaxWeight);
 
             double baseProd25 = calculateBaseProductionScore(in.position(), g90, a90, c90, consistency, kpis);
+            int minReliableSample = fromHigherTier ? MIN_HIGHER_TIER_SAMPLE_MINUTES : MIN_RELIABLE_SAMPLE_MINUTES;
             double sampleConfidence = 1.0;
-            if (totalMinutesVal < MIN_RELIABLE_SAMPLE_MINUTES) {
-                sampleConfidence = Math.min(1.0, Math.max(0, totalMinutesVal) / (double) MIN_RELIABLE_SAMPLE_MINUTES);
-                riskAlerts.add("Poucos minutos na temporada (< 450 min) — números por 90 min podem enganar.");
+            if (totalMinutesVal < minReliableSample) {
+                sampleConfidence = Math.min(1.0, Math.max(0, totalMinutesVal) / (double) minReliableSample);
+                riskAlerts.add("Poucos minutos na temporada (< " + minReliableSample + " min) — números por 90 min podem enganar.");
             }
 
             double tierFactor = computeTierTransitionFactor(in.candidateCompTier(), in.targetClubTier());
@@ -288,11 +291,13 @@ public class FitScoreCalculator {
             int targetClubTier
     ) {
         double base = calculateBaseProductionScore(position, goalsPer90, assistsPer90, cardsPer90, consistencyScore, kpis);
-        double sampleConfidence = totalMinutes < MIN_RELIABLE_SAMPLE_MINUTES
-                ? Math.min(1.0, Math.max(0, totalMinutes) / (double) MIN_RELIABLE_SAMPLE_MINUTES)
+        boolean fromHigherTier = candidateCompTier < targetClubTier;
+        int minReliableSample = fromHigherTier ? MIN_HIGHER_TIER_SAMPLE_MINUTES : MIN_RELIABLE_SAMPLE_MINUTES;
+        double sampleConfidence = totalMinutes < minReliableSample
+                ? Math.min(1.0, Math.max(0, totalMinutes) / (double) minReliableSample)
                 : 1.0;
         double tierFactor = computeTierTransitionFactor(candidateCompTier, targetClubTier);
-        return round2(base * sampleConfidence * tierFactor);
+        return round2(Math.min(25.0, base * sampleConfidence * tierFactor));
     }
 
     private Double computeModernPositionalScore25(Position position, ModernKpis k) {
@@ -363,6 +368,9 @@ public class FitScoreCalculator {
             List<String> strengths
     ) {
         if (in.hasOfficialStats()) {
+            if (in.candidateCompTier() < in.targetClubTier()) {
+                strengths.add("Atuou na Série A (nível competitivo acima da Série B)");
+            }
             double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
             if (minutesPctVal >= 65.0) {
                 strengths.add("Alta minutagem na temporada (" + Math.round(minutesPctVal) + "% dos minutos)");
@@ -443,6 +451,9 @@ public class FitScoreCalculator {
     }
 
     private double computeTierTransitionFactor(int candidateCompTier, int targetClubTier) {
+        if (candidateCompTier < targetClubTier) {
+            return 1.15;
+        }
         int gap = candidateCompTier - targetClubTier;
         if (gap == 1) {
             return 0.88;
@@ -453,9 +464,14 @@ public class FitScoreCalculator {
         return 1.0;
     }
 
-    private double scoreMinutesRatio(double minutesPct) {
-        // Heavily penalizes low-minute "DVD trap" players below 30%
+    private double scoreMinutesRatio(double minutesPct, boolean fromHigherTier, int totalMinutes) {
         double clamped = clamp(minutesPct, 0.0, 100.0);
+        if (fromHigherTier && totalMinutes >= 250) {
+            return clamped >= 20.0
+                    ? Math.min(1.0, 0.65 + ((clamped - 20.0) / 40.0) * 0.35)
+                    : (clamped / 20.0) * 0.65;
+        }
+        // Heavily penalizes low-minute "DVD trap" players below 30%
         double pts35 = clamped < 30.0
                 ? (clamped / 30.0) * 10.0
                 : 10.0 + ((clamped - 30.0) / 70.0) * 25.0;
@@ -536,9 +552,10 @@ public class FitScoreCalculator {
             notes.add("aguardando estatísticas oficiais");
         } else {
             double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
+            boolean fromHigherTier = in.candidateCompTier() < in.targetClubTier();
             if (minutesPctVal >= 65.0) {
                 notes.add("alta minutagem (" + Math.round(minutesPctVal) + "%)");
-            } else if (minutesPctVal < 35.0) {
+            } else if (minutesPctVal < 35.0 && !(fromHigherTier && minutesPctVal >= 15.0)) {
                 notes.add("alerta de baixa minutagem (" + Math.round(minutesPctVal) + "%)");
             }
             if (productionMaxWeight > 0 && productionScore >= productionMaxWeight * 0.72) {

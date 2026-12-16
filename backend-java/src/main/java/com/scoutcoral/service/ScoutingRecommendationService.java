@@ -66,12 +66,48 @@ public class ScoutingRecommendationService {
             int limit,
             Long currentUserId
     ) {
+        return recommendPlayers(
+                targetClubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availabilityFilter,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                MarketScope.ALL,
+                limit,
+                currentUserId
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ScoutingRecommendationResponse recommendPlayers(
+            Long targetClubId,
+            Position position,
+            Integer maxSalaryTier,
+            Integer maxAge,
+            Double minMinutesPct,
+            AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
+            ScoutingProfile profile,
+            Boolean preContractOnly,
+            String competitionName,
+            MarketScope marketScope,
+            int limit,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
+        MarketScope effectiveScope = marketScope != null ? marketScope : MarketScope.ALL;
         int effectiveMaxSalary = maxSalaryTier != null ? maxSalaryTier : Math.min(5, targetClub.getBudgetTier() + 1);
         int effectiveMaxAge = maxAge != null ? maxAge : 29;
-        double effectiveMinMinutes = minMinutesPct != null ? minMinutesPct : 20.0;
+        double effectiveMinMinutes = minMinutesPct != null
+                ? minMinutesPct
+                : (effectiveScope == MarketScope.SERIE_A_LOAN ? 10.0 : 20.0);
         ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
         boolean onlyPreContract = Boolean.TRUE.equals(preContractOnly);
         String normalizedCompFilter = competitionName != null && !competitionName.isBlank()
@@ -84,7 +120,7 @@ public class ScoutingRecommendationService {
         int effectiveLimit = Math.max(1, Math.min(50, limit));
 
         List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(targetClubId);
-        List<PlayerStint> marketStints = stintRepository.findMarketCandidatesExcludingClub(targetClubId);
+        List<PlayerStint> marketStints = loadMarketStints(targetClubId, effectiveScope);
 
         List<PlayerStint> positionMatches = marketStints.stream()
                 .filter(stint -> matchesPosition(stint.getPlayer(), position))
@@ -94,7 +130,7 @@ public class ScoutingRecommendationService {
                 .filter(stint -> !onlyPreContract || isPreContractStint(stint))
                 .toList();
 
-        // Fetch only summaries for the target club's squad and the filtered market candidates
+        // Fetch summaries for the target club's squad and the filtered market candidates across all seasons
         Set<Long> relevantPlayerIds = new HashSet<>();
         for (PlayerStint s : clubSquadStints) {
             relevantPlayerIds.add(s.getPlayer().getId());
@@ -104,7 +140,7 @@ public class ScoutingRecommendationService {
         }
         Map<String, PlayerSeasonSummary> summaryIndex = relevantPlayerIds.isEmpty()
                 ? Map.of()
-                : PlayerMetricsMapper.indexSummaries(summaryRepository.findCurrentByPlayerIdIn(relevantPlayerIds));
+                : PlayerMetricsMapper.indexSummaries(summaryRepository.findByPlayerIdIn(relevantPlayerIds));
 
         Map<Long, ShortlistStatus> shortlistByPlayer = currentUserId == null
                 ? Map.of()
@@ -324,6 +360,9 @@ public class ScoutingRecommendationService {
                 stint.getAvailabilityStatus(), contractMonthsRemaining
         );
 
+        Integer seasonYear = stint.getSeason().getSeasonYear();
+        String opportunityTag = resolveOpportunityTag(candidateCompTier, seasonYear, age);
+
         return new RecommendedPlayerDto(
                 player.getId(),
                 player.getName(),
@@ -370,8 +409,41 @@ public class ScoutingRecommendationService {
                 deltaMinutesPct,
                 deltaProductionScore,
                 deltaAge,
-                shortlistStatus
+                shortlistStatus,
+                seasonYear,
+                opportunityTag
         );
+    }
+
+    private List<PlayerStint> loadMarketStints(Long targetClubId, MarketScope scope) {
+        return switch (scope) {
+            case SERIE_B -> stintRepository.findMarketCandidatesExcludingClub(targetClubId);
+            case SERIE_A_LOAN -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId);
+            case SERIE_C_STANDOUT -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId);
+            case ALL -> {
+                Map<Long, PlayerStint> combined = new LinkedHashMap<>();
+                for (PlayerStint s : stintRepository.findMarketCandidatesExcludingClub(targetClubId)) {
+                    combined.putIfAbsent(s.getId(), s);
+                }
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId)) {
+                    combined.putIfAbsent(s.getId(), s);
+                }
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId)) {
+                    combined.putIfAbsent(s.getId(), s);
+                }
+                yield new ArrayList<>(combined.values());
+            }
+        };
+    }
+
+    private String resolveOpportunityTag(int candidateCompTier, Integer seasonYear, Integer age) {
+        if (candidateCompTier == 1) {
+            return (age != null && age <= 24) ? "Empréstimo Sub-24" : "Pouco espaço · Série A";
+        }
+        if (candidateCompTier == 3) {
+            return seasonYear != null ? "Destaque Série C " + seasonYear : "Destaque Série C";
+        }
+        return null;
     }
 
     private SquadRoleTag classifySquadRole(int reliableCount, Double deltaProduction, Double minutesPct) {

@@ -2,6 +2,7 @@ package com.scoutcoral.controller;
 
 import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.Foot;
+import com.scoutcoral.domain.MarketScope;
 import com.scoutcoral.domain.OpportunityTier;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ScoutingProfile;
@@ -62,6 +63,7 @@ public class ScoutingController {
             @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
             @RequestParam(required = false, defaultValue = "false") Boolean preContractOnly,
             @RequestParam(required = false) @Size(max = 100) String competitionName,
+            @RequestParam(required = false) MarketScope marketScope,
             @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit,
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
@@ -77,6 +79,7 @@ public class ScoutingController {
                 profile,
                 preContractOnly,
                 competitionName,
+                marketScope != null ? marketScope : MarketScope.ALL,
                 limit,
                 userId
         );

@@ -54,5 +54,7 @@ public record RecommendedPlayerDto(
         Double deltaMinutesPct,
         Double deltaProductionScore,
         Double deltaAge,
-        ShortlistStatus shortlistStatus
+        ShortlistStatus shortlistStatus,
+        Integer seasonYear,
+        String opportunityTag
 ) {}

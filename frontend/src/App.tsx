@@ -19,7 +19,6 @@ import {
 import { AuthModal } from "./components/AuthModal";
 import { SquadAnalysisPage } from "./pages/SquadAnalysisPage";
 import { ScoutingRadarPage } from "./pages/ScoutingRadarPage";
-import { OpportunitiesPage } from "./pages/OpportunitiesPage";
 import { PlayerComparePage } from "./pages/PlayerComparePage";
 import { ShortlistPage } from "./pages/ShortlistPage";
 
@@ -279,22 +278,6 @@ function AppContent() {
           />
         )}
 
-        {activeTab === "opportunities" && clubId !== null && (
-          <OpportunitiesPage
-            clubId={clubId}
-            clubName={clubName}
-            clubBudgetTier={analysis?.club.budgetTier ?? focusClub?.budgetTier ?? 2}
-            configuredNeeds={analysis?.configuredNeeds ?? []}
-            onComparePlayer={(pid) => {
-              setComparePlayerId(pid);
-              setCompareOrigin("opportunities");
-              setActiveTab("compare");
-            }}
-            onShortlistChanged={refreshClubData}
-            onNotify={showToast}
-          />
-        )}
-
         {activeTab === "compare" && clubId !== null && comparePlayerId !== null && (
           <PlayerComparePage
             clubId={clubId}
@@ -305,9 +288,7 @@ function AppContent() {
             backLabel={
               compareOrigin === "shortlist"
                 ? "Voltar para a Shortlist"
-                : compareOrigin === "opportunities"
-                  ? "Voltar para Oportunidades"
-                  : "Voltar para o Radar de Mercado"
+                : "Voltar para o Radar de Mercado"
             }
             onBack={() => setActiveTab(compareOrigin)}
             onShortlistChanged={refreshClubData}

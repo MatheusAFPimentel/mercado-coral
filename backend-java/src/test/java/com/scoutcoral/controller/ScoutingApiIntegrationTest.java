@@ -566,4 +566,72 @@ class ScoutingApiIntegrationTest {
                         .param("clubId", String.valueOf(santaClubId)))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void shouldUnifySerieASerieBAndSerieCInRadarRecommendationsByMarketScope() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. ALL (unified radar across Serie B 2026 + Serie A 2026 + Serie C 2025 -> > 1,100 evaluated)
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(1100)))
+                .andExpect(jsonPath("$.recommendations", hasSize(20)))
+                .andExpect(jsonPath("$.recommendations[0].seasonYear", anyOf(is(2025), is(2026))));
+
+        // 2. SERIE_A_LOAN (Serie A 2026 with fair higher-tier scoring and default 10% minMinutesPct)
+        MvcResult serieARes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_A_LOAN")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minMinutesPct").value(10.0))
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(0)))
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andExpect(jsonPath("$.recommendations[0].competitionTier").value(1))
+                .andExpect(jsonPath("$.recommendations[0].seasonYear").value(2026))
+                .andExpect(jsonPath("$.recommendations[0].opportunityTag", anyOf(is("Empréstimo Sub-24"), is("Pouco espaço · Série A"))))
+                .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThanOrEqualTo(75.0)))
+                .andExpect(jsonPath("$.recommendations[0].breakdown.strengths", hasItem("Atuou na Série A (nível competitivo acima da Série B)")))
+                .andReturn();
+
+        JsonNode serieARecs = objectMapper.readTree(serieARes.getResponse().getContentAsString()).get("recommendations");
+        for (JsonNode rec : serieARecs) {
+            assertThat(rec.get("competitionTier").asInt()).isEqualTo(1);
+            assertThat(rec.get("seasonYear").asInt()).isEqualTo(2026);
+            assertThat(rec.get("opportunityTag").asText()).isIn("Empréstimo Sub-24", "Pouco espaço · Série A");
+        }
+
+        // 3. SERIE_C_STANDOUT (Serie C 2025)
+        MvcResult serieCRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_C_STANDOUT")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(0)))
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andExpect(jsonPath("$.recommendations[0].competitionTier").value(3))
+                .andExpect(jsonPath("$.recommendations[0].seasonYear").value(2025))
+                .andExpect(jsonPath("$.recommendations[0].opportunityTag").value("Destaque Série C 2025"))
+                .andReturn();
+
+        JsonNode serieCRecs = objectMapper.readTree(serieCRes.getResponse().getContentAsString()).get("recommendations");
+        for (JsonNode rec : serieCRecs) {
+            assertThat(rec.get("competitionTier").asInt()).isEqualTo(3);
+            assertThat(rec.get("seasonYear").asInt()).isEqualTo(2025);
+            assertThat(rec.get("opportunityTag").asText()).isEqualTo("Destaque Série C 2025");
+        }
+
+        // 4. SERIE_B (Serie B 2026, opportunityTag == null)
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andExpect(jsonPath("$.recommendations[0].competitionTier").value(2))
+                .andExpect(jsonPath("$.recommendations[0].opportunityTag").value(nullValue()));
+    }
 }

@@ -51,6 +51,15 @@ public interface PlayerSeasonSummaryRepository extends JpaRepository<PlayerSeaso
         JOIN FETCH pss.player p
         JOIN FETCH pss.club c
         JOIN FETCH pss.season s
+        WHERE p.id IN :playerIds
+        """)
+    List<PlayerSeasonSummary> findByPlayerIdIn(@Param("playerIds") Collection<Long> playerIds);
+
+    @Query("""
+        SELECT pss FROM PlayerSeasonSummary pss
+        JOIN FETCH pss.player p
+        JOIN FETCH pss.club c
+        JOIN FETCH pss.season s
         JOIN FETCH s.competition comp
         WHERE comp.tierLevel = :tierLevel
           AND s.seasonYear = :seasonYear

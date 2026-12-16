@@ -348,6 +348,39 @@ class FitScoreCalculatorTest {
         assertThat(youthProspect).isGreaterThan(youthVeteran);
     }
 
+    @Test
+    void shouldScoreHigherTierSerieALoanProfileFairlyWithoutLowMinuteDvdTrapPenalty() {
+        var serieAModernKpis = new ModernKpis(7.10, 0.80, 1.50, 84.0, 1.70, 1.10, 58.0, 1.40, 0.0);
+
+        var serieALoanCandidate = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.MEI, 23, 29, true, 28.0, 380, 0.25, 0.25, 0.15, 76.0,
+                serieAModernKpis,
+                AvailabilityStatus.ACTIVE, null, null, 3, 1, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 1.0
+        ));
+
+        var serieCSameMinutesCandidate = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.MEI, 23, 29, true, 28.0, 380, 0.25, 0.25, 0.15, 76.0,
+                serieAModernKpis,
+                AvailabilityStatus.ACTIVE, null, null, 3, 3, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 1.0
+        ));
+
+        assertThat(serieALoanCandidate.totalScore()).isGreaterThanOrEqualTo(75.0);
+        assertThat(serieALoanCandidate.totalScore()).isGreaterThan(serieCSameMinutesCandidate.totalScore() + 20.0);
+        assertThat(serieALoanCandidate.breakdown().strengths())
+                .contains("Atuou na Série A (nível competitivo acima da Série B)");
+        assertThat(serieALoanCandidate.breakdown().explanation())
+                .doesNotContain("alerta de baixa minutagem");
+        assertThat(serieALoanCandidate.breakdown().riskAlerts())
+                .noneMatch(a -> a.contains("Poucos minutos na temporada"));
+
+        assertThat(serieCSameMinutesCandidate.breakdown().explanation())
+                .contains("alerta de baixa minutagem");
+        assertThat(serieCSameMinutesCandidate.breakdown().riskAlerts())
+                .anyMatch(a -> a.contains("< 450 min"));
+    }
+
     private FitScoreCalculator.FitScoreInput withProfile(
             FitScoreCalculator.FitScoreInput in,
             ScoutingProfile profile

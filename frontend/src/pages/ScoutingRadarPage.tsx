@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Database,
   GitCompare,
+  Info,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -18,6 +19,7 @@ import type {
   AvailabilityStatus,
   ClubNeed,
   Foot,
+  MarketScope,
   Position,
   RecommendedPlayer,
   ScoutingProfile,
@@ -55,6 +57,25 @@ interface Props {
 
 const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "VALUE_MARKET", "YOUTH_UPSIDE"];
 
+const MARKET_SCOPES: Array<{ id: MarketScope; label: string }> = [
+  { id: "ALL", label: "Todo o Mercado" },
+  { id: "SERIE_B", label: "Série B (2026)" },
+  { id: "SERIE_A_LOAN", label: "Oportunidades Série A (2026)" },
+  { id: "SERIE_C_STANDOUT", label: "Destaques Série C (2025)" },
+];
+
+function getOpportunityTagClasses(tag: string): string {
+  const normalized = tag.toLowerCase();
+  if (
+    normalized.includes("série c") ||
+    normalized.includes("serie c") ||
+    normalized.includes("2025")
+  ) {
+    return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  }
+  return "border-indigo-200 bg-indigo-50 text-indigo-800";
+}
+
 export function ScoutingRadarPage({
   clubId,
   clubBudgetTier,
@@ -67,6 +88,7 @@ export function ScoutingRadarPage({
   onNotify,
 }: Props) {
   const { isAuthenticated, openAuthModal } = useAuth();
+  const [marketScope, setMarketScope] = useState<MarketScope>("ALL");
   const [position, setPosition] = useState<Position | "">(initialPosition || "");
   const [maxSalaryTier, setMaxSalaryTier] = useState<number>(3);
   const [maxAge, setMaxAge] = useState<number>(28);
@@ -122,6 +144,7 @@ export function ScoutingRadarPage({
           profile,
           preContractOnly,
           competitionName: competitionName || undefined,
+          marketScope,
           limit: 20,
         },
         controller.signal
@@ -159,6 +182,7 @@ export function ScoutingRadarPage({
     profile,
     preContractOnly,
     competitionName,
+    marketScope,
   ]);
 
   const activeAdvancedFiltersCount =
@@ -170,6 +194,7 @@ export function ScoutingRadarPage({
     (minMinutesPct > 0 ? 1 : 0);
 
   function handleResetFilters() {
+    setMarketScope("ALL");
     setPosition("");
     setMaxSalaryTier(5);
     setMaxAge(36);
@@ -243,8 +268,49 @@ export function ScoutingRadarPage({
           Radar de Mercado
         </h1>
         <p className="mt-0.5 text-sm text-slate-600">
-          Ranking por FitScore no Pernambucano e Série B com filtros sob demanda.
+          Pesquisa unificada por FitScore nas Séries A/B (2026) e C (2025) com filtros sob demanda.
         </p>
+      </div>
+
+      {/* Market Scope Pills */}
+      <div className="space-y-2.5">
+        <div
+          role="group"
+          aria-label="Escopo de mercado"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {MARKET_SCOPES.map((scope) => {
+            const active = marketScope === scope.id;
+            return (
+              <button
+                key={scope.id}
+                type="button"
+                onClick={() => setMarketScope(scope.id)}
+                aria-pressed={active}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                  active
+                    ? "border-red-600 bg-red-600 text-white shadow-xs"
+                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900"
+                }`}
+              >
+                {scope.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {marketScope === "SERIE_C_STANDOUT" && (
+          <div
+            role="note"
+            className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-900"
+          >
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span>
+              Exibindo destaques oficiais da Temporada 2025 (Série C 2026 ainda não publicada na
+              API-Football).
+            </span>
+          </div>
+        )}
       </div>
 
       <DataSourceLegend />
@@ -381,7 +447,9 @@ export function ScoutingRadarPage({
                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
                 <option value="">Todas</option>
+                <option value="Série A">Série A</option>
                 <option value="Série B">Série B</option>
+                <option value="Série C">Série C</option>
                 <option value="Pernambucano">Pernambucano</option>
               </select>
             </label>
@@ -568,7 +636,20 @@ export function ScoutingRadarPage({
                     <span aria-hidden="true">·</span>
                     <span className="font-medium text-slate-800">{player.currentClubName}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{player.competitionName}</span>
+                    <span className="tabular-nums">
+                      {player.seasonYear
+                        ? `${player.competitionName} · ${player.seasonYear}`
+                        : player.competitionName}
+                    </span>
+                    {player.opportunityTag && (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getOpportunityTagClasses(
+                          player.opportunityTag
+                        )}`}
+                      >
+                        {player.opportunityTag}
+                      </span>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
                       {player.age !== null ? `${player.age} anos` : "Idade não divulgada"}
