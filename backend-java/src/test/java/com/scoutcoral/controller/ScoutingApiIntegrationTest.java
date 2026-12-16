@@ -695,4 +695,165 @@ class ScoutingApiIntegrationTest {
         assertThat(sawHighHeadline).isTrue();
         assertThat(sawLimiterHeadline).isTrue();
     }
+
+    @Test
+    void shouldReturnRealIntentCountsAndFilterByOnlyClubNeeds() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // Discover HIGH/MEDIUM need positions of Santa Cruz
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        java.util.Set<String> needPositions = new java.util.HashSet<>();
+        for (JsonNode gap : squad.get("positionGaps")) {
+            String severity = gap.get("gapSeverity").asText();
+            if ("HIGH".equals(severity) || "MEDIUM".equals(severity)) {
+                needPositions.add(gap.get("position").asText());
+            }
+        }
+        assertThat(needPositions).isNotEmpty();
+
+        // 1. Full market returns positive intentCounts for all 5 keys
+        MvcResult allRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.intentCounts.clubNeeds", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.u23Gems", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.serieALoan", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.ironStarters", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.serieCStandouts", greaterThan(0)))
+                .andReturn();
+
+        JsonNode allJson = objectMapper.readTree(allRes.getResponse().getContentAsString());
+        int totalAll = allJson.get("totalCandidatesEvaluated").asInt();
+        int expectedClubNeedsCount = allJson.get("intentCounts").get("clubNeeds").asInt();
+
+        // 2. onlyClubNeeds=true filters strictly to HIGH/MEDIUM need positions and keeps real intentCounts
+        MvcResult needsRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("onlyClubNeeds", "true")
+                        .param("limit", "30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidatesEvaluated").value(expectedClubNeedsCount))
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andExpect(jsonPath("$.intentCounts.clubNeeds").value(expectedClubNeedsCount))
+                .andExpect(jsonPath("$.intentCounts.u23Gems", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.serieALoan", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.ironStarters", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.serieCStandouts", greaterThan(0)))
+                .andReturn();
+
+        JsonNode needsJson = objectMapper.readTree(needsRes.getResponse().getContentAsString());
+        assertThat(needsJson.get("totalCandidatesEvaluated").asInt()).isLessThanOrEqualTo(totalAll);
+
+        for (JsonNode rec : needsJson.get("recommendations")) {
+            String primary = rec.get("primaryPosition").asText();
+            String secondary = rec.get("secondaryPosition").isNull() ? null : rec.get("secondaryPosition").asText();
+            assertThat(needPositions.contains(primary) || (secondary != null && needPositions.contains(secondary)))
+                    .as("Candidate %s (%s/%s) should match club needs %s", rec.get("name").asText(), primary, secondary, needPositions)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void shouldReturnRealSerieBPercentilesAndTacticalArchetypeInCompareEndpoint() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Serie B midfielder (MEI -> Construtor vs Marcador)
+        MvcResult meiRecRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("position", "MEI")
+                        .param("minMinutesPct", "40")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        long meiPlayerId = objectMapper.readTree(meiRecRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("playerId").asLong();
+
+        MvcResult compareMeiRes = mockMvc.perform(get("/api/v1/players/{playerId}/compare", meiPlayerId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.metricPercentiles", not(empty())))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryLabel").value("Construtor"))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryLabel").value("Marcador"))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryScore", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(100))))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryScore", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(100))))
+                .andExpect(jsonPath("$.tacticalArchetype.summary", not(emptyOrNullString())))
+                .andReturn();
+
+        JsonNode meiPercentiles = objectMapper.readTree(compareMeiRes.getResponse().getContentAsString())
+                .get("metricPercentiles");
+        for (JsonNode p : meiPercentiles) {
+            assertThat(p.get("key").asText()).isNotBlank();
+            assertThat(p.get("label").asText()).isNotBlank();
+            assertThat(p.get("percentile").asInt()).isBetween(1, 99);
+            assertThat(p.get("summaryText").asText()).isNotBlank();
+        }
+
+        // 2. Serie B defender (ZAG -> Duelos & Imposição vs Saída de Bola)
+        MvcResult zagRecRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("position", "ZAG")
+                        .param("minMinutesPct", "40")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        long zagPlayerId = objectMapper.readTree(zagRecRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("playerId").asLong();
+
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", zagPlayerId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.metricPercentiles", not(empty())))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryLabel").value("Duelos & Imposição"))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryLabel").value("Saída de Bola"));
+
+        // 3. Serie B attacker (ATA -> Finalizador vs Criador)
+        MvcResult ataRecRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("position", "ATA")
+                        .param("minMinutesPct", "40")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        long ataPlayerId = objectMapper.readTree(ataRecRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("playerId").asLong();
+
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", ataPlayerId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.metricPercentiles", not(empty())))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryLabel").value("Finalizador"))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryLabel").value("Criador"));
+
+        // 4. Goalkeeper archetype (Matheus Albino, GOL -> Volume de Defesas vs Regularidade)
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        long matheusId = squad.get("players").get(0).get("playerId").asLong();
+
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", matheusId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.metricPercentiles", not(empty())))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryLabel").value("Volume de Defesas"))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryLabel").value("Regularidade"))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryScore", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(100))))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryScore", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(100))))
+                .andExpect(jsonPath("$.tacticalArchetype.summary", not(emptyOrNullString())));
+    }
 }

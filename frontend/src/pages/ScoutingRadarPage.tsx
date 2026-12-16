@@ -146,6 +146,7 @@ export function ScoutingRadarPage({
   const [availability, setAvailability] = useState<AvailabilityStatus | "">("");
   const [preferredFoot, setPreferredFoot] = useState<Foot | "">("");
   const [preContractOnly, setPreContractOnly] = useState<boolean>(false);
+  const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
   const [competitionName, setCompetitionName] = useState<string>("");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"list" | "chart">("list");
@@ -164,6 +165,7 @@ export function ScoutingRadarPage({
 
     if (initialPosition) {
       setPosition(initialPosition);
+      setOnlyClubNeeds(false);
       const matchingNeed = configuredNeeds.find((n) => n.position === initialPosition);
       if (matchingNeed) {
         setMaxSalaryTier(matchingNeed.maxSalaryTier);
@@ -194,6 +196,7 @@ export function ScoutingRadarPage({
           preferredFoot,
           profile,
           preContractOnly,
+          onlyClubNeeds,
           competitionName: competitionName || undefined,
           marketScope,
           limit: 20,
@@ -232,6 +235,7 @@ export function ScoutingRadarPage({
     preferredFoot,
     profile,
     preContractOnly,
+    onlyClubNeeds,
     competitionName,
     marketScope,
   ]);
@@ -253,9 +257,69 @@ export function ScoutingRadarPage({
     setAvailability("");
     setPreferredFoot("");
     setPreContractOnly(false);
+    setOnlyClubNeeds(false);
     setCompetitionName("");
     onProfileChange("BALANCED");
   }
+
+  const intentShortcuts: Array<{
+    key: "clubNeeds" | "u23Gems" | "serieALoan" | "ironStarters" | "serieCStandouts";
+    label: string;
+    active: boolean;
+    onClick: () => void;
+  }> = [
+    {
+      key: "clubNeeds",
+      label: "Posições carentes do Santa",
+      active: onlyClubNeeds,
+      onClick: () => {
+        if (onlyClubNeeds) {
+          setOnlyClubNeeds(false);
+        } else {
+          setOnlyClubNeeds(true);
+          setPosition("");
+        }
+      },
+    },
+    {
+      key: "u23Gems",
+      label: "Joias Sub-23",
+      active: maxAge === 23 && profile === "YOUTH_UPSIDE",
+      onClick: () => {
+        if (maxAge === 23 && profile === "YOUTH_UPSIDE") {
+          setMaxAge(28);
+          onProfileChange("BALANCED");
+        } else {
+          setMaxAge(23);
+          onProfileChange("YOUTH_UPSIDE");
+        }
+      },
+    },
+    {
+      key: "serieALoan",
+      label: "Empréstimo Série A",
+      active: marketScope === "SERIE_A_LOAN",
+      onClick: () => {
+        setMarketScope((prev) => (prev === "SERIE_A_LOAN" ? "ALL" : "SERIE_A_LOAN"));
+      },
+    },
+    {
+      key: "ironStarters",
+      label: "Titulares absolutos ≥75%",
+      active: minMinutesPct >= 75,
+      onClick: () => {
+        setMinMinutesPct((prev) => (prev >= 75 ? 0 : 75));
+      },
+    },
+    {
+      key: "serieCStandouts",
+      label: "Destaques Série C 2025",
+      active: marketScope === "SERIE_C_STANDOUT",
+      onClick: () => {
+        setMarketScope((prev) => (prev === "SERIE_C_STANDOUT" ? "ALL" : "SERIE_C_STANDOUT"));
+      },
+    },
+  ];
 
   async function handleSaveShortlist(candidate: RecommendedPlayer) {
     if (!isAuthenticated) {
@@ -350,6 +414,45 @@ export function ScoutingRadarPage({
           })}
         </div>
 
+        {/* Intent Quick Shortcuts with Live Counts (Proposta C) */}
+        <div
+          role="group"
+          aria-label="Atalhos rápidos de intenção de busca"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Atalhos rápidos:
+          </span>
+          {intentShortcuts.map((shortcut) => {
+            const count = data?.intentCounts?.[shortcut.key];
+            const hasCount = typeof count === "number";
+            return (
+              <button
+                key={shortcut.key}
+                type="button"
+                onClick={shortcut.onClick}
+                aria-pressed={shortcut.active}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                  shortcut.active
+                    ? "border-slate-900 bg-slate-900 text-white shadow-xs"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                }`}
+              >
+                <span>{shortcut.label}</span>
+                {hasCount && (
+                  <span
+                    className={`tabular-nums text-[11px] font-semibold ${
+                      shortcut.active ? "text-slate-200" : "text-slate-500"
+                    }`}
+                  >
+                    ({count})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {marketScope === "SERIE_C_STANDOUT" && (
           <div
             role="note"
@@ -374,7 +477,13 @@ export function ScoutingRadarPage({
             <select
               aria-label="Posição buscada"
               value={position}
-              onChange={(e) => setPosition(e.target.value as Position | "")}
+              onChange={(e) => {
+                const nextPos = e.target.value as Position | "";
+                setPosition(nextPos);
+                if (nextPos) {
+                  setOnlyClubNeeds(false);
+                }
+              }}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               <option value="">Todas as posições</option>

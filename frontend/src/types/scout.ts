@@ -255,6 +255,21 @@ export interface RecommendedPlayer {
   shortlistStatus: ShortlistStatus | null;
 }
 
+export interface MetricPercentile {
+  key: string;
+  label: string;
+  percentile: number;
+  summaryText: string;
+}
+
+export interface TacticalArchetype {
+  primaryLabel: string;
+  primaryScore: number;
+  secondaryLabel: string;
+  secondaryScore: number;
+  summary: string;
+}
+
 export interface ScoutingRecommendationResponse {
   targetClub: ClubSummary;
   position: Position | null;
@@ -264,6 +279,7 @@ export interface ScoutingRecommendationResponse {
   minMinutesPct: number;
   totalCandidatesEvaluated: number;
   recommendations: RecommendedPlayer[];
+  intentCounts?: Record<string, number>;
 }
 
 export interface PlayerComparisonResponse {
@@ -271,6 +287,8 @@ export interface PlayerComparisonResponse {
   candidate: RecommendedPlayer;
   incumbentPlayersInPosition: SquadPlayer[];
   existingAnalystNotes: string | null;
+  metricPercentiles?: MetricPercentile[];
+  tacticalArchetype?: TacticalArchetype | null;
 }
 
 export interface ShortlistItem {

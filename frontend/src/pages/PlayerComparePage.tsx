@@ -14,6 +14,7 @@ import { scoutApi } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type {
   ClubNeed,
+  MetricPercentile,
   PlayerComparisonResponse,
   ScoutingProfile,
   ShortlistStatus,
@@ -52,6 +53,31 @@ interface Props {
 }
 
 const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "VALUE_MARKET", "YOUTH_UPSIDE"];
+
+function findMetricPercentile(
+  percentiles: MetricPercentile[] | undefined,
+  key: string,
+  label: string
+): MetricPercentile | undefined {
+  if (!percentiles || percentiles.length === 0) return undefined;
+  const normalizedKey = key.trim().toLowerCase();
+  const normalizedLabel = label.trim().toLowerCase();
+  return percentiles.find(
+    (item) =>
+      item.key.trim().toLowerCase() === normalizedKey ||
+      item.label.trim().toLowerCase() === normalizedLabel
+  );
+}
+
+function getPercentileBadgeClasses(percentile: number): string {
+  if (percentile >= 70) {
+    return "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200/80";
+  }
+  if (percentile >= 40) {
+    return "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80";
+  }
+  return "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80";
+}
 
 export function PlayerComparePage({
   clubId,
@@ -178,7 +204,8 @@ export function PlayerComparePage({
     return <p className="text-sm text-slate-600">Carregando comparativo...</p>;
   }
 
-  const { candidate, incumbentPlayersInPosition, targetClub } = comparison;
+  const { candidate, incumbentPlayersInPosition, targetClub, metricPercentiles, tacticalArchetype } =
+    comparison;
   const benchmark = incumbentPlayersInPosition[0] ?? null;
   const adj = candidate.breakdown.squadFitAdjustment;
   const activeProfileMeta = SCOUTING_PROFILE_META[candidate.breakdown.profile];
@@ -436,29 +463,107 @@ export function PlayerComparePage({
             modernKpis.length === 4 ? "lg:grid-cols-4 print:grid-cols-4" : "lg:grid-cols-5 print:grid-cols-5"
           }`}
         >
-          {modernKpis.map((kpi) => (
-            <div
-              key={kpi.key}
-              title={kpi.tooltip}
-              className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
-            >
-              <MetricLabel
-                label={kpi.label}
-                tooltip={kpi.tooltip}
-                className="max-w-full text-[11px] font-medium text-slate-600"
-              />
-              <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
-                {kpi.formattedValue}
-              </div>
-              {benchmark && kpi.benchmarkFormattedValue && (
-                <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                  Ref. {benchmark.name}: {kpi.benchmarkFormattedValue}
+          {modernKpis.map((kpi) => {
+            const percentileMatch = findMetricPercentile(metricPercentiles, kpi.key, kpi.label);
+            return (
+              <div
+                key={kpi.key}
+                title={kpi.tooltip}
+                className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
+              >
+                <MetricLabel
+                  label={kpi.label}
+                  tooltip={kpi.tooltip}
+                  className="max-w-full text-[11px] font-medium text-slate-600"
+                />
+                <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                  {kpi.formattedValue}
                 </div>
-              )}
-            </div>
-          ))}
+                {percentileMatch && (
+                  <div className="mt-1.5">
+                    <span
+                      className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-snug ${getPercentileBadgeClasses(
+                        percentileMatch.percentile
+                      )}`}
+                    >
+                      {percentileMatch.summaryText}
+                    </span>
+                  </div>
+                )}
+                {benchmark && kpi.benchmarkFormattedValue && (
+                  <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    Ref. {benchmark.name}: {kpi.benchmarkFormattedValue}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </Card>
+
+      {/* Tactical Archetype Card (Screen & Print — Proposta D) */}
+      {tacticalArchetype && (
+        <Card className="print-avoid-break p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Perfil Tático (Arquétipo na Função)
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Tendência estilística entre atletas de {POSITION_LABELS[candidate.primaryPosition]} (
+                {candidate.primaryPosition}) na Série B 2026
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3.5 grid gap-4 sm:grid-cols-2 print:grid-cols-2">
+            {[
+              {
+                label: tacticalArchetype.primaryLabel,
+                score: Math.max(0, Math.min(100, Math.round(tacticalArchetype.primaryScore))),
+                barClass: "bg-red-600",
+              },
+              {
+                label: tacticalArchetype.secondaryLabel,
+                score: Math.max(0, Math.min(100, Math.round(tacticalArchetype.secondaryScore))),
+                barClass: "bg-slate-700",
+              },
+            ].map((axis) => (
+              <div
+                key={axis.label}
+                className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-900">{axis.label}</span>
+                  <span className="font-bold tabular-nums text-slate-900">
+                    {axis.score}
+                    <span className="font-normal text-slate-500">/100</span>
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label={`${axis.label}: ${axis.score} de 100`}
+                  aria-valuenow={axis.score}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all ${axis.barClass}`}
+                    style={{ width: `${axis.score}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {tacticalArchetype.summary && (
+            <p className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+              {tacticalArchetype.summary}
+            </p>
+          )}
+        </Card>
+      )}
 
       {/* Executive Verdict for the Board (3 Columns — Screen & Print) */}
       <Card className="print-avoid-break p-4 sm:p-5">

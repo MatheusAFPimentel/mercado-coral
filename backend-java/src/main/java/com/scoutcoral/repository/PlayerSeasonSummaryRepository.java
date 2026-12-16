@@ -1,6 +1,7 @@
 package com.scoutcoral.repository;
 
 import com.scoutcoral.domain.PlayerSeasonSummary;
+import com.scoutcoral.domain.Position;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -80,5 +81,19 @@ public interface PlayerSeasonSummaryRepository extends JpaRepository<PlayerSeaso
             @Param("playerId") Long playerId,
             @Param("clubId") Long clubId,
             @Param("seasonId") Long seasonId
+    );
+
+    @Query("""
+        SELECT pss FROM PlayerSeasonSummary pss
+        JOIN FETCH pss.player p
+        JOIN FETCH pss.club c
+        JOIN FETCH pss.season s
+        WHERE s.isCurrent = true
+          AND p.primaryPosition = :position
+          AND pss.totalMinutes >= :minMinutes
+        """)
+    List<PlayerSeasonSummary> findCurrentByPrimaryPositionAndMinMinutes(
+            @Param("position") Position position,
+            @Param("minMinutes") int minMinutes
     );
 }

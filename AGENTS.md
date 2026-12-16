@@ -40,6 +40,8 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
   - `SPEC-005-market-opportunities-serie-a-and-c.md` (concluída e unificada no Radar — Série A 2026 + Série C 2025 na `V9` + calibração de Score da Série A).
   - `SPEC-006-smart-scouting-cards-and-explainable-fit.md` (concluída — cards executivos por posição, leitura rica de scout e FitScore explicável).
   - `SPEC-007-ux-clarity-and-human-metrics.md` (concluída — linguagem humana `/ jogo` em `pt-BR`, `MetricLabel` com tooltips, contraste AA nas abas e leitura de scout no Dossiê).
+  - `SPEC-008-meuelenco-ux-inspirations-roadmap.md` (concluída — Campinho Tático + Matriz de Profundidade, Modo Gráfico de Quadrantes, Pílulas de Intenção com contadores reais, Percentis da Série B e Arquétipo Tático no Dossiê).
+- **Documentação Consolidada:** ver `docs/PROJECT_STATUS.md` para o inventário completo de dados, funcionalidades, testes e pendências pré-deploy.
 - **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V5` (`http://localhost:8080`) e frontend Vite (`http://localhost:5173`). `.env` local (gitignored) contém `API_FOOTBALL_KEY` no plano pago.
 
 ## Atribuição de Modelos & Execução em Runtime

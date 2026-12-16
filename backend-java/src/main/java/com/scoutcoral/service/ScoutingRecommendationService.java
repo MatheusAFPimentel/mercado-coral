@@ -1,6 +1,7 @@
 package com.scoutcoral.service;
 
 import com.scoutcoral.domain.*;
+import com.scoutcoral.dto.PositionGapDto;
 import com.scoutcoral.dto.RecommendedPlayerDto;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
 import com.scoutcoral.exception.BusinessRuleException;
@@ -36,19 +37,22 @@ public class ScoutingRecommendationService {
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ScoutingShortlistRepository shortlistRepository;
     private final FitScoreCalculator fitScoreCalculator;
+    private final SquadAnalysisService squadAnalysisService;
 
     public ScoutingRecommendationService(
             ClubRepository clubRepository,
             PlayerStintRepository stintRepository,
             PlayerSeasonSummaryRepository summaryRepository,
             ScoutingShortlistRepository shortlistRepository,
-            FitScoreCalculator fitScoreCalculator
+            FitScoreCalculator fitScoreCalculator,
+            SquadAnalysisService squadAnalysisService
     ) {
         this.clubRepository = clubRepository;
         this.stintRepository = stintRepository;
         this.summaryRepository = summaryRepository;
         this.shortlistRepository = shortlistRepository;
         this.fitScoreCalculator = fitScoreCalculator;
+        this.squadAnalysisService = squadAnalysisService;
     }
 
     @Transactional(readOnly = true)
@@ -99,6 +103,41 @@ public class ScoutingRecommendationService {
             int limit,
             Long currentUserId
     ) {
+        return recommendPlayers(
+                targetClubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availabilityFilter,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                marketScope,
+                false,
+                limit,
+                currentUserId
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ScoutingRecommendationResponse recommendPlayers(
+            Long targetClubId,
+            Position position,
+            Integer maxSalaryTier,
+            Integer maxAge,
+            Double minMinutesPct,
+            AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
+            ScoutingProfile profile,
+            Boolean preContractOnly,
+            String competitionName,
+            MarketScope marketScope,
+            Boolean onlyClubNeeds,
+            int limit,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -110,6 +149,7 @@ public class ScoutingRecommendationService {
                 : (effectiveScope == MarketScope.SERIE_A_LOAN ? 10.0 : 20.0);
         ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
         boolean onlyPreContract = Boolean.TRUE.equals(preContractOnly);
+        boolean filterOnlyClubNeeds = Boolean.TRUE.equals(onlyClubNeeds);
         String normalizedCompFilter = competitionName != null && !competitionName.isBlank()
                 ? competitionName.trim().toLowerCase(Locale.ROOT)
                 : null;
@@ -119,23 +159,32 @@ public class ScoutingRecommendationService {
         }
         int effectiveLimit = Math.max(1, Math.min(50, limit));
 
+        Set<Position> clubNeedPositions = squadAnalysisService.analyzeClubSquad(targetClubId).positionGaps().stream()
+                .filter(gap -> gap.gapSeverity() == Priority.HIGH || gap.gapSeverity() == Priority.MEDIUM)
+                .map(PositionGapDto::position)
+                .collect(Collectors.toSet());
+
         List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(targetClubId);
-        List<PlayerStint> marketStints = loadMarketStints(targetClubId, effectiveScope);
+        List<PlayerStint> allMarketStints = loadMarketStints(targetClubId, MarketScope.ALL);
+        List<PlayerStint> marketStints = effectiveScope == MarketScope.ALL
+                ? allMarketStints
+                : filterByScope(allMarketStints, effectiveScope);
 
         List<PlayerStint> positionMatches = marketStints.stream()
                 .filter(stint -> matchesPosition(stint.getPlayer(), position))
+                .filter(stint -> !filterOnlyClubNeeds || matchesClubNeed(stint.getPlayer(), clubNeedPositions))
                 .filter(stint -> matchesPreferredFoot(stint.getPlayer(), preferredFoot))
                 .filter(stint -> availabilityFilter == null || stint.getAvailabilityStatus() == availabilityFilter)
                 .filter(stint -> matchesCompetition(stint, normalizedCompFilter))
                 .filter(stint -> !onlyPreContract || isPreContractStint(stint))
                 .toList();
 
-        // Fetch summaries for the target club's squad and the filtered market candidates across all seasons
+        // Fetch summaries for the target club's squad and the full market universe (used for both ranking and intentCounts)
         Set<Long> relevantPlayerIds = new HashSet<>();
         for (PlayerStint s : clubSquadStints) {
             relevantPlayerIds.add(s.getPlayer().getId());
         }
-        for (PlayerStint s : positionMatches) {
+        for (PlayerStint s : allMarketStints) {
             relevantPlayerIds.add(s.getPlayer().getId());
         }
         Map<String, PlayerSeasonSummary> summaryIndex = relevantPlayerIds.isEmpty()
@@ -152,6 +201,7 @@ public class ScoutingRecommendationService {
                 ));
 
         LocalDate today = LocalDate.now();
+        Map<String, Integer> intentCounts = computeIntentCounts(allMarketStints, summaryIndex, clubNeedPositions, today);
         int targetClubTier = resolveTargetClubTier(targetClub, clubSquadStints);
         Map<Position, SectorContext> sectorCache = new EnumMap<>(Position.class);
 
@@ -193,7 +243,8 @@ public class ScoutingRecommendationService {
                 effectiveMaxAge,
                 effectiveMinMinutes,
                 positionMatches.size(),
-                ranked
+                ranked,
+                intentCounts
         );
     }
 
@@ -419,6 +470,77 @@ public class ScoutingRecommendationService {
                 seasonYear,
                 opportunityTag
         );
+    }
+
+    private List<PlayerStint> filterByScope(List<PlayerStint> allMarketStints, MarketScope scope) {
+        return switch (scope) {
+            case ALL -> allMarketStints;
+            case SERIE_B -> allMarketStints.stream()
+                    .filter(s -> Boolean.TRUE.equals(s.getSeason().getIsCurrent()))
+                    .toList();
+            case SERIE_A_LOAN -> allMarketStints.stream()
+                    .filter(s -> Integer.valueOf(1).equals(s.getSeason().getCompetition().getTierLevel())
+                            && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
+                    .toList();
+            case SERIE_C_STANDOUT -> allMarketStints.stream()
+                    .filter(s -> Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
+                            && Integer.valueOf(2025).equals(s.getSeason().getSeasonYear()))
+                    .toList();
+        };
+    }
+
+    private Map<String, Integer> computeIntentCounts(
+            List<PlayerStint> allMarketStints,
+            Map<String, PlayerSeasonSummary> summaryIndex,
+            Set<Position> clubNeedPositions,
+            LocalDate today
+    ) {
+        int clubNeeds = 0;
+        int u23Gems = 0;
+        int serieALoan = 0;
+        int ironStarters = 0;
+        int serieCStandouts = 0;
+
+        for (PlayerStint stint : allMarketStints) {
+            Player player = stint.getPlayer();
+            if (matchesClubNeed(player, clubNeedPositions)) {
+                clubNeeds++;
+            }
+            Integer age = PlayerMetricsMapper.computeAge(player.getBirthDate(), today);
+            if (age != null && age <= 23) {
+                u23Gems++;
+            }
+            Integer tier = stint.getSeason().getCompetition().getTierLevel();
+            Integer seasonYear = stint.getSeason().getSeasonYear();
+            if (Integer.valueOf(1).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
+                serieALoan++;
+            }
+            if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2025).equals(seasonYear)) {
+                serieCStandouts++;
+            }
+            PlayerSeasonSummary summary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
+                    player.getId(), stint.getClub().getId(), stint.getSeason().getId()
+            ));
+            if (summary != null && summary.getMinutesPct() != null && summary.getMinutesPct().doubleValue() >= 75.0) {
+                ironStarters++;
+            }
+        }
+
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("clubNeeds", clubNeeds);
+        counts.put("u23Gems", u23Gems);
+        counts.put("serieALoan", serieALoan);
+        counts.put("ironStarters", ironStarters);
+        counts.put("serieCStandouts", serieCStandouts);
+        return counts;
+    }
+
+    private boolean matchesClubNeed(Player player, Set<Position> clubNeedPositions) {
+        if (clubNeedPositions == null || clubNeedPositions.isEmpty()) {
+            return false;
+        }
+        return clubNeedPositions.contains(player.getPrimaryPosition())
+                || (player.getSecondaryPosition() != null && clubNeedPositions.contains(player.getSecondaryPosition()));
     }
 
     private List<PlayerStint> loadMarketStints(Long targetClubId, MarketScope scope) {

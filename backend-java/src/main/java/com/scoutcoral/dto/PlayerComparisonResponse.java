@@ -6,5 +6,7 @@ public record PlayerComparisonResponse(
         ClubSummaryDto targetClub,
         RecommendedPlayerDto candidate,
         List<SquadPlayerDto> incumbentPlayersInPosition,
-        String existingAnalystNotes
+        String existingAnalystNotes,
+        List<MetricPercentileDto> metricPercentiles,
+        TacticalArchetypeDto tacticalArchetype
 ) {}

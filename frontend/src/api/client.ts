@@ -185,6 +185,7 @@ export const scoutApi = {
       preferredFoot?: Foot | "";
       profile?: ScoutingProfile;
       preContractOnly?: boolean;
+      onlyClubNeeds?: boolean;
       competitionName?: string;
       marketScope?: MarketScope;
       limit?: number;
@@ -202,6 +203,7 @@ export const scoutApi = {
     if (params.preferredFoot) query.set("preferredFoot", params.preferredFoot);
     if (params.profile) query.set("profile", params.profile);
     if (params.preContractOnly) query.set("preContractOnly", "true");
+    if (params.onlyClubNeeds) query.set("onlyClubNeeds", "true");
     if (params.competitionName) query.set("competitionName", params.competitionName);
     if (params.marketScope) query.set("marketScope", params.marketScope);
     if (params.limit !== undefined) query.set("limit", String(params.limit));
