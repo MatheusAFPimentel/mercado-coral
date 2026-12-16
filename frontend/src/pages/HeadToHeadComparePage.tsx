@@ -22,6 +22,7 @@ import {
   SCOUTING_PROFILE_META,
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
+import { RadarPolygonChart } from "../components/RadarPolygonChart";
 import {
   Card,
   DataConfidenceBadge,
@@ -77,7 +78,7 @@ function FinalistCard({
             <div className="flex flex-wrap items-center gap-1.5">
               <span
                 className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                  isA ? "bg-red-600 text-white" : "bg-slate-900 text-white"
+                  isA ? "bg-red-600 text-white" : "bg-blue-600 text-white"
                 }`}
               >
                 {tag}
@@ -161,7 +162,7 @@ function FinalistCard({
                 {
                   label: tacticalArchetype.primaryLabel,
                   score: Math.max(0, Math.min(100, Math.round(tacticalArchetype.primaryScore))),
-                  barClass: isA ? "bg-red-600" : "bg-slate-800",
+                  barClass: isA ? "bg-red-600" : "bg-blue-600",
                 },
                 {
                   label: tacticalArchetype.secondaryLabel,
@@ -602,6 +603,129 @@ export function HeadToHeadComparePage({
         />
       </div>
 
+      {/* Overlaid 2-Series Radar Polygon (0–99) */}
+      {(() => {
+        const metricsA = playerA.metricPercentiles ?? [];
+        const metricsB = playerB.metricPercentiles ?? [];
+        const mapB = new Map(metricsB.map((m) => [m.key.trim().toLowerCase(), m]));
+        const sharedRows = metricsA
+          .map((mA) => {
+            const mB = mapB.get(mA.key.trim().toLowerCase());
+            if (!mB) return null;
+            return {
+              key: mA.key,
+              label: mA.label,
+              pctA: Math.max(0, Math.min(99, Math.round(mA.percentile))),
+              pctB: Math.max(0, Math.min(99, Math.round(mB.percentile))),
+            };
+          })
+          .filter(
+            (item): item is { key: string; label: string; pctA: number; pctB: number } =>
+              item !== null
+          );
+
+        return (
+          <Card className="print-avoid-break p-4 sm:p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Sobreposição de Perfil — Polígono de Radar (0–99)
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Percentis na Série B 2026: Finalista A em vermelho ({candA.name}) sobreposto ao
+                  Finalista B em azul ({candB.name}). Linha tracejada indica a média da liga (50).
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-5 lg:grid-cols-12 lg:items-center print:grid-cols-12">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 lg:col-span-6 print:col-span-6">
+                <RadarPolygonChart
+                  series={[
+                    {
+                      label: `A · ${candA.name}`,
+                      color: "#dc2626",
+                      fillColor: "rgba(220, 38, 38, 0.20)",
+                      metrics: metricsA,
+                    },
+                    {
+                      label: `B · ${candB.name}`,
+                      color: "#2563eb",
+                      fillColor: "rgba(37, 99, 235, 0.20)",
+                      metrics: metricsB,
+                    },
+                  ]}
+                />
+              </div>
+
+              <div className="space-y-2.5 lg:col-span-6 print:col-span-6">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <span>Percentis por Indicador</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-red-700">A ({candA.name.split(" ")[0]})</span>
+                    <span className="text-blue-700">B ({candB.name.split(" ")[0]})</span>
+                  </div>
+                </div>
+
+                {sharedRows.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
+                    Os finalistas atuam em funções com indicadores distintos; consulte os percentis
+                    individuais nos cartões acima.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {sharedRows.map((row) => {
+                      const diff = row.pctA - row.pctB;
+                      return (
+                        <div
+                          key={row.key}
+                          className="rounded-xl border border-slate-100 bg-slate-50/90 px-3 py-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-800">{row.label}</span>
+                            <div className="flex items-center gap-2.5 tabular-nums">
+                              <span
+                                className={`font-bold ${
+                                  diff > 0 ? "text-red-700" : "text-slate-600"
+                                }`}
+                              >
+                                P{row.pctA}
+                              </span>
+                              <span className="text-slate-300">×</span>
+                              <span
+                                className={`font-bold ${
+                                  diff < 0 ? "text-blue-700" : "text-slate-600"
+                                }`}
+                              >
+                                P{row.pctB}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-1.5 space-y-1">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                              <div
+                                className="h-full rounded-full bg-red-600"
+                                style={{ width: `${row.pctA}%` }}
+                              />
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                              <div
+                                className="h-full rounded-full bg-blue-600"
+                                style={{ width: `${row.pctB}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+        );
+      })()}
+
       {/* Comparative KPI Table (3-Way when same position + incumbent exists) */}
       <Card className="print-avoid-break overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-4">
@@ -628,7 +752,7 @@ export function HeadToHeadComparePage({
                   <span className="text-red-700">A · {candA.name}</span>
                 </th>
                 <th scope="col" className="px-4 py-3 text-right">
-                  <span className="text-slate-900">B · {candB.name}</span>
+                  <span className="text-blue-700">B · {candB.name}</span>
                 </th>
                 {benchmark && (
                   <th scope="col" className="px-4 py-3 text-right">

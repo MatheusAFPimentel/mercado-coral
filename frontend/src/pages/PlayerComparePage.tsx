@@ -27,6 +27,7 @@ import {
   SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
+import { RadarPolygonChart } from "../components/RadarPolygonChart";
 import {
   AvailabilityBadge,
   Card,
@@ -79,6 +80,12 @@ function getPercentileBadgeClasses(percentile: number): string {
     return "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80";
   }
   return "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80";
+}
+
+function getPercentileBarClass(percentile: number): string {
+  if (percentile >= 70) return "bg-emerald-500";
+  if (percentile >= 40) return "bg-slate-600";
+  return "bg-amber-500";
 }
 
 export function PlayerComparePage({
@@ -450,7 +457,7 @@ export function PlayerComparePage({
         </div>
       </Card>
 
-      {/* Modern Position KPIs (Série B 2026) */}
+      {/* Modern Position KPIs (Série B 2026) + Radar Polygon (0–99) */}
       <Card className="print-avoid-break p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -458,51 +465,104 @@ export function PlayerComparePage({
               KPIs Modernos na Função (Série B 2026)
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              Indicadores-chave para {POSITION_LABELS[evaluatedPosition]} (
+              Indicadores-chave e percentis (0–99) para {POSITION_LABELS[evaluatedPosition]} (
               {evaluatedPosition}) · médias a cada 90 minutos jogados
             </p>
           </div>
         </div>
+
         <div
-          className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${
-            modernKpis.length === 4 ? "lg:grid-cols-4 print:grid-cols-4" : "lg:grid-cols-5 print:grid-cols-5"
-          }`}
+          className={
+            metricPercentiles && metricPercentiles.length > 0
+              ? "mt-4 grid gap-5 lg:grid-cols-12 lg:items-center print:grid-cols-12"
+              : "mt-3"
+          }
         >
-          {modernKpis.map((kpi) => {
-            const percentileMatch = findMetricPercentile(metricPercentiles, kpi.key, kpi.label);
-            return (
-              <div
-                key={kpi.key}
-                title={kpi.tooltip}
-                className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
-              >
-                <MetricLabel
-                  label={kpi.label}
-                  tooltip={kpi.tooltip}
-                  className="max-w-full text-[11px] font-medium text-slate-600"
-                />
-                <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
-                  {kpi.formattedValue}
+          {metricPercentiles && metricPercentiles.length > 0 && (
+            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 lg:col-span-5 print:col-span-5">
+              <RadarPolygonChart
+                series={[
+                  {
+                    label: candidate.name,
+                    color: "#dc2626",
+                    fillColor: "rgba(220, 38, 38, 0.20)",
+                    metrics: metricPercentiles,
+                  },
+                ]}
+              />
+            </div>
+          )}
+
+          <div
+            className={
+              metricPercentiles && metricPercentiles.length > 0
+                ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7 print:col-span-7 print:grid-cols-2"
+                : `grid grid-cols-2 gap-3 sm:grid-cols-3 ${
+                    modernKpis.length === 4
+                      ? "lg:grid-cols-4 print:grid-cols-4"
+                      : "lg:grid-cols-5 print:grid-cols-5"
+                  }`
+            }
+          >
+            {modernKpis.map((kpi) => {
+              const percentileMatch = findMetricPercentile(metricPercentiles, kpi.key, kpi.label);
+              const clampedPct = percentileMatch
+                ? Math.max(0, Math.min(99, Math.round(percentileMatch.percentile)))
+                : null;
+              return (
+                <div
+                  key={kpi.key}
+                  title={kpi.tooltip}
+                  className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <MetricLabel
+                      label={kpi.label}
+                      tooltip={kpi.tooltip}
+                      className="max-w-full text-[11px] font-medium text-slate-600"
+                    />
+                    {clampedPct !== null && (
+                      <span className="shrink-0 text-[11px] font-bold tabular-nums text-slate-700">
+                        P{clampedPct}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                    {kpi.formattedValue}
+                  </div>
+                  {percentileMatch && clampedPct !== null && (
+                    <div className="mt-2 space-y-1.5">
+                      <div
+                        role="progressbar"
+                        aria-label={`${kpi.label}: percentil ${clampedPct} de 99`}
+                        aria-valuenow={clampedPct}
+                        aria-valuemin={0}
+                        aria-valuemax={99}
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80"
+                      >
+                        <div
+                          className={`h-full rounded-full ${getPercentileBarClass(clampedPct)}`}
+                          style={{ width: `${clampedPct}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-snug ${getPercentileBadgeClasses(
+                          percentileMatch.percentile
+                        )}`}
+                      >
+                        {percentileMatch.summaryText}
+                      </span>
+                    </div>
+                  )}
+                  {benchmark && kpi.benchmarkFormattedValue && (
+                    <div className="mt-1.5 text-[11px] text-slate-500 tabular-nums">
+                      Ref. {benchmark.name}: {kpi.benchmarkFormattedValue}
+                    </div>
+                  )}
                 </div>
-                {percentileMatch && (
-                  <div className="mt-1.5">
-                    <span
-                      className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-snug ${getPercentileBadgeClasses(
-                        percentileMatch.percentile
-                      )}`}
-                    >
-                      {percentileMatch.summaryText}
-                    </span>
-                  </div>
-                )}
-                {benchmark && kpi.benchmarkFormattedValue && (
-                  <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
-                    Ref. {benchmark.name}: {kpi.benchmarkFormattedValue}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </Card>
 

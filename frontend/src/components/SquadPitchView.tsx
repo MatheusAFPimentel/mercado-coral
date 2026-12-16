@@ -8,6 +8,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  UserMinus,
   Users,
   X,
 } from "lucide-react";
@@ -322,10 +323,13 @@ export function SquadPitchView({
   const [focusedPosition, setFocusedPosition] = useState<Position | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
 
-  // Simulator state (projected mode)
+  // Simulator state (projected mode — 100% local, never mutates DB)
   const [simulatedBySlot, setSimulatedBySlot] = useState<
     Record<string, SimulatedReinforcement>
   >({});
+  const [simulatedDepartures, setSimulatedDepartures] = useState<Set<number>>(
+    () => new Set()
+  );
   const [activeSimSlotId, setActiveSimSlotId] = useState<string | null>(null);
 
   // On-demand Top 3 Radar cache per position
@@ -336,15 +340,41 @@ export function SquadPitchView({
   const [loadingRadarPos, setLoadingRadarPos] = useState<Position | null>(null);
   const [radarError, setRadarError] = useState<string | null>(null);
 
-  const allocatedSlots = useMemo(
+  const baseAllocatedSlots = useMemo(
     () => allocateSquadToFormation(analysis.players, formation),
     [analysis.players, formation]
   );
 
+  const remainingSquadPlayers = useMemo(() => {
+    if (simulatedDepartures.size === 0) return analysis.players;
+    return analysis.players.filter((p) => !simulatedDepartures.has(p.playerId));
+  }, [analysis.players, simulatedDepartures]);
+
+  const projectedAllocatedSlots = useMemo(
+    () => allocateSquadToFormation(remainingSquadPlayers, formation),
+    [remainingSquadPlayers, formation]
+  );
+
+  const allocatedSlots =
+    pitchMode === "projected" ? projectedAllocatedSlots : baseAllocatedSlots;
+
+  const departedPlayers = useMemo(() => {
+    if (simulatedDepartures.size === 0) return [] as SquadPlayer[];
+    return analysis.players.filter((p) => simulatedDepartures.has(p.playerId));
+  }, [analysis.players, simulatedDepartures]);
+
+  const departuresCountByPos = useMemo(() => {
+    const map = new Map<Position, number>();
+    for (const p of departedPlayers) {
+      map.set(p.primaryPosition, (map.get(p.primaryPosition) ?? 0) + 1);
+    }
+    return map;
+  }, [departedPlayers]);
+
   const activeSimSlot = useMemo(() => {
     if (!activeSimSlotId) return null;
-    return allocatedSlots.find((s) => s.slot.id === activeSimSlotId) ?? null;
-  }, [allocatedSlots, activeSimSlotId]);
+    return projectedAllocatedSlots.find((s) => s.slot.id === activeSimSlotId) ?? null;
+  }, [projectedAllocatedSlots, activeSimSlotId]);
 
   const gapByPosition = useMemo(() => {
     const map = new Map<Position, (typeof analysis.positionGaps)[number]>();
@@ -444,35 +474,45 @@ export function SquadPitchView({
     []
   );
 
+  const effectiveSquadSize =
+    pitchMode === "projected"
+      ? Math.max(0, analysis.squadSize - departedPlayers.length)
+      : analysis.squadSize;
+
   const deficitPositionsCount = useMemo(() => {
     return POSITION_ORDER.filter((pos) => {
-      const count = analysis.players.filter((p) => p.primaryPosition === pos).length;
-      return count < RECOMMENDED_DEPTH[pos];
+      const baseCount = analysis.players.filter((p) => p.primaryPosition === pos).length;
+      const depCount = pitchMode === "projected" ? (departuresCountByPos.get(pos) ?? 0) : 0;
+      const effectiveCount = Math.max(0, baseCount - depCount);
+      return effectiveCount < RECOMMENDED_DEPTH[pos];
     }).length;
-  }, [analysis.players]);
+  }, [analysis.players, pitchMode, departuresCountByPos]);
 
   const startersFilledCount = useMemo(
-    () => allocatedSlots.filter((s) => s.starter !== null).length,
-    [allocatedSlots]
+    () => baseAllocatedSlots.filter((s) => s.starter !== null).length,
+    [baseAllocatedSlots]
   );
 
   // Active simulations valid for the current formation
   const activeSimulations = useMemo(() => {
-    return allocatedSlots
+    return projectedAllocatedSlots
       .map((item) => ({
         slot: item.slot,
         starter: item.starter,
         sim: simulatedBySlot[item.slot.id] ?? null,
       }))
       .filter((entry): entry is { slot: PitchSlotDef; starter: SquadPlayer | null; sim: SimulatedReinforcement } => entry.sim !== null);
-  }, [allocatedSlots, simulatedBySlot]);
+  }, [projectedAllocatedSlots, simulatedBySlot]);
 
   const simulatedCount = activeSimulations.length;
+  const departuresCount = departedPlayers.length;
+  const totalSimActions = simulatedCount + departuresCount;
+  const hasAnySimulation = totalSimActions > 0;
 
   // Before × After XI metrics
   const xiBeforeMetrics = useMemo(() => {
     return computeXiMetrics(
-      allocatedSlots.map(({ starter }) =>
+      baseAllocatedSlots.map(({ starter }) =>
         starter
           ? {
               age: starter.age,
@@ -488,11 +528,11 @@ export function SquadPitchView({
           : null
       )
     );
-  }, [allocatedSlots]);
+  }, [baseAllocatedSlots]);
 
   const xiAfterMetrics = useMemo(() => {
     return computeXiMetrics(
-      allocatedSlots.map(({ slot, starter }) => {
+      projectedAllocatedSlots.map(({ slot, starter }) => {
         const sim = simulatedBySlot[slot.id];
         if (sim) {
           return {
@@ -516,7 +556,7 @@ export function SquadPitchView({
           : null;
       })
     );
-  }, [allocatedSlots, simulatedBySlot]);
+  }, [projectedAllocatedSlots, simulatedBySlot]);
 
   const ageDelta = formatSignedDelta(xiBeforeMetrics.avgAge, xiAfterMetrics.avgAge, 1, " a");
   const minutesDelta = formatSignedDelta(
@@ -586,8 +626,21 @@ export function SquadPitchView({
     });
   }
 
+  function handleToggleDeparture(playerId: number) {
+    setSimulatedDepartures((prev) => {
+      const next = new Set(prev);
+      if (next.has(playerId)) {
+        next.delete(playerId);
+      } else {
+        next.add(playerId);
+      }
+      return next;
+    });
+  }
+
   function handleResetSimulations() {
     setSimulatedBySlot({});
+    setSimulatedDepartures(new Set());
     setActiveSimSlotId(null);
   }
 
@@ -629,21 +682,30 @@ export function SquadPitchView({
                   Como o time titular muda (Antes × Depois)
                 </h3>
                 <p className="text-xs text-slate-600">
-                  {simulatedCount > 0
-                    ? `Testando ${simulatedCount} ${simulatedCount === 1 ? "reforço" : "reforços"} no esquema ${formation}.`
-                    : "Escolha uma posição no campinho abaixo para comparar o time antes e depois de um reforço."}
+                  {hasAnySimulation
+                    ? [
+                        simulatedCount > 0
+                          ? `${simulatedCount} ${simulatedCount === 1 ? "reforço" : "reforços"}`
+                          : null,
+                        departuresCount > 0
+                          ? `${departuresCount} ${departuresCount === 1 ? "saída simulada" : "saídas simuladas"}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" e ") + ` no esquema ${formation}.`
+                    : "Escolha uma posição no campinho abaixo para testar reforços ou simular saídas."}
                 </p>
               </div>
             </div>
 
-            {simulatedCount > 0 && (
+            {hasAnySimulation && (
               <button
                 type="button"
                 onClick={handleResetSimulations}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-600 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Resetar simulação
+                Limpar simulação
               </button>
             )}
           </div>
@@ -670,7 +732,7 @@ export function SquadPitchView({
                     : "—"}
                 </span>
               </div>
-              {simulatedCount > 0 && ageDelta && (
+              {hasAnySimulation && ageDelta && (
                 <p
                   className={`mt-1 text-[11px] font-semibold tabular-nums ${
                     ageDelta.diff < 0
@@ -705,7 +767,7 @@ export function SquadPitchView({
                     : "—"}
                 </span>
               </div>
-              {simulatedCount > 0 && minutesDelta && (
+              {hasAnySimulation && minutesDelta && (
                 <p
                   className={`mt-1 text-[11px] font-semibold tabular-nums ${
                     minutesDelta.diff > 0
@@ -740,7 +802,7 @@ export function SquadPitchView({
                     : "—"}
                 </span>
               </div>
-              {simulatedCount > 0 && ratingDelta ? (
+              {hasAnySimulation && ratingDelta ? (
                 <p
                   className={`mt-1 text-[11px] font-semibold tabular-nums ${
                     ratingDelta.diff > 0
@@ -759,30 +821,53 @@ export function SquadPitchView({
               )}
             </div>
 
-            {/* Vagas Simuladas */}
+            {/* Cenário Simulado */}
             <div className="rounded-xl border border-red-200 bg-red-50/50 p-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-red-800">
-                Vagas Simuladas
+                Cenário Simulado
               </p>
               <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
                 <span className="text-base font-bold text-red-700">
-                  {simulatedCount}/11
+                  {simulatedCount} ref.
+                  {departuresCount > 0 ? ` · ${departuresCount} saí.` : ""}
                 </span>
                 <span className="text-xs text-slate-600">
                   · XI {xiAfterMetrics.filledCount}/11
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-red-700">
-                {simulatedCount === 0
+                {!hasAnySimulation
                   ? "Selecione uma vaga abaixo"
-                  : `${xiBeforeMetrics.filledCount}/11 → ${xiAfterMetrics.filledCount}/11 preenchidas`}
+                  : `${xiBeforeMetrics.filledCount}/11 → ${xiAfterMetrics.filledCount}/11 vagas preenchidas`}
               </p>
             </div>
           </div>
 
-          {/* Active Simulated Players Strip with Direct "Abrir Dossiê" CTA */}
-          {activeSimulations.length > 0 && (
+          {/* Active Simulated Departures & Reinforcements Summary Bar */}
+          {hasAnySimulation && (
             <div className="mt-3.5 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
+              {departedPlayers.map((dep) => (
+                <div
+                  key={`dep-${dep.playerId}`}
+                  className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-1.5 text-xs"
+                >
+                  <UserMinus className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                  <span className="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                    {dep.primaryPosition}
+                  </span>
+                  <span className="font-semibold text-amber-950 line-through">{dep.name}</span>
+                  <span className="text-[11px] font-medium text-amber-800">(saída)</span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDeparture(dep.playerId)}
+                    aria-label={`Restaurar ${dep.name} ao elenco`}
+                    title="Restaurar atleta ao elenco"
+                    className="rounded-md p-0.5 text-amber-700 transition hover:bg-amber-200/70 hover:text-amber-950 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
               {activeSimulations.map(({ slot, sim }) => (
                 <div
                   key={slot.id}
@@ -862,7 +947,7 @@ export function SquadPitchView({
                   }`}
                 >
                   <span>Simular Reforços</span>
-                  {simulatedCount > 0 && (
+                  {totalSimActions > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none ${
                         pitchMode === "projected"
@@ -870,7 +955,7 @@ export function SquadPitchView({
                           : "bg-red-100 text-red-700"
                       }`}
                     >
-                      {simulatedCount}
+                      {totalSimActions}
                     </span>
                   )}
                 </button>
@@ -912,9 +997,9 @@ export function SquadPitchView({
             >
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
               <p>
-                Clique em qualquer jogador no campinho para testar como o time titular do{" "}
-                <strong>{analysis.club.name}</strong> ficaria com um reforço do Radar ou da sua
-                Shortlist.
+                Clique em qualquer jogador no campinho para testar reforços do Radar/Shortlist ou
+                use o botão de <strong>saída</strong> para simular baixas e ver o impacto ao vivo na
+                Matriz de Profundidade.
               </p>
             </div>
           )}
@@ -1111,7 +1196,7 @@ export function SquadPitchView({
                       {slot.label}
                     </span>
                     <span className="text-[10px] font-medium text-white/90 whitespace-nowrap">
-                      {pitchMode === "projected" ? "+ Testar" : "+ Buscar"}
+                      {pitchMode === "projected" ? "+ Buscar" : "+ Buscar"}
                     </span>
                   </button>
                 );
@@ -1130,40 +1215,57 @@ export function SquadPitchView({
                   style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
                   className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleSlotClick(slot)}
-                    aria-expanded={isSelected}
-                    title={
-                      pitchMode === "projected"
-                        ? `${starter.name} (${starter.primaryPosition}) — clique para simular reforço nesta vaga`
-                        : `${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}`
-                    }
-                    className={`flex flex-col items-center rounded-xl border px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-2.5 ${
-                      isSelected
-                        ? "border-red-500 bg-slate-900 ring-2 ring-red-500/50"
-                        : pitchMode === "projected"
-                          ? "border-white/30 bg-slate-950/85 hover:border-red-400 hover:bg-slate-900"
-                          : "border-white/20 bg-slate-950/85 hover:border-white/50 hover:bg-slate-900"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1">
-                      <span className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
-                        {slot.label}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => handleSlotClick(slot)}
+                      aria-expanded={isSelected}
+                      title={
+                        pitchMode === "projected"
+                          ? `${starter.name} (${starter.primaryPosition}) — clique para simular reforço nesta vaga`
+                          : `${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}`
+                      }
+                      className={`flex flex-col items-center rounded-xl border px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-2.5 ${
+                        isSelected
+                          ? "border-red-500 bg-slate-900 ring-2 ring-red-500/50"
+                          : pitchMode === "projected"
+                            ? "border-white/30 bg-slate-950/85 hover:border-red-400 hover:bg-slate-900"
+                            : "border-white/20 bg-slate-950/85 hover:border-white/50 hover:bg-slate-900"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1">
+                        <span className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
+                          {slot.label}
+                        </span>
+                        <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
+                          {badgeText}
+                        </span>
+                      </div>
+                      <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
+                        {shortDisplayName(starter.name)}
                       </span>
-                      <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
-                        {badgeText}
-                      </span>
-                    </div>
-                    <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
-                      {shortDisplayName(starter.name)}
-                    </span>
+                      {pitchMode === "projected" && (
+                        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-300">
+                          Trocar
+                        </span>
+                      )}
+                    </button>
+
                     {pitchMode === "projected" && (
-                      <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-300">
-                        Trocar
-                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleDeparture(starter.playerId);
+                        }}
+                        aria-label={`Simular saída de ${starter.name}`}
+                        title={`Simular saída de ${starter.name}`}
+                        className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-300/80 bg-amber-600 text-white shadow transition hover:bg-red-600 hover:border-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                      >
+                        <UserMinus className="h-3 w-3" aria-hidden="true" />
+                      </button>
                     )}
-                  </button>
+                  </div>
 
                   {/* Reserves chip (current mode) */}
                   {pitchMode === "current" && reserves.length > 0 && (
@@ -1196,7 +1298,10 @@ export function SquadPitchView({
                   {pitchMode === "projected" ? xiAfterMetrics.filledCount : startersFilledCount}/11
                 </strong>{" "}
                 vagas preenchidas no {formation} ·{" "}
-                <strong>{analysis.squadSize}</strong> atletas reais no elenco
+                <strong>{effectiveSquadSize}</strong>{" "}
+                {pitchMode === "projected" && departuresCount > 0
+                  ? `atletas ativos (${departuresCount} ${departuresCount === 1 ? "saída simulada" : "saídas simuladas"})`
+                  : "atletas reais no elenco"}
               </span>
             </span>
             <span className="text-[11px] text-slate-500">
@@ -1338,6 +1443,100 @@ export function SquadPitchView({
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
+
+              {/* Section (0): Current Club Players in Position (Simulate Departures) */}
+              {(() => {
+                const sectorPlayers = playersByPosition.get(activeSimSlot.slot.position) ?? [];
+                if (sectorPlayers.length === 0) return null;
+                return (
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                        <UserMinus className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                        <span>
+                          Elenco do {analysis.club.shortName} no setor ({sectorPlayers.length})
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-500">Simulação local</span>
+                    </div>
+
+                    <ul className="mt-2 space-y-1.5">
+                      {sectorPlayers.map((player) => {
+                        const isDeparted = simulatedDepartures.has(player.playerId);
+                        const isCurrentStarter = projectedAllocatedSlots.some(
+                          (s) => s.starter?.playerId === player.playerId
+                        );
+                        return (
+                          <li
+                            key={player.playerId}
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-xs ${
+                              isDeparted
+                                ? "border-amber-300 bg-amber-50/80"
+                                : "border-slate-200 bg-slate-50/70"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    isDeparted
+                                      ? "bg-amber-600 text-white"
+                                      : isCurrentStarter
+                                        ? "bg-emerald-100 text-emerald-800"
+                                        : "bg-slate-200 text-slate-700"
+                                  }`}
+                                >
+                                  {isDeparted
+                                    ? "Saída"
+                                    : isCurrentStarter
+                                      ? "Titular"
+                                      : "Reserva"}
+                                </span>
+                                <span
+                                  className={`truncate font-semibold ${
+                                    isDeparted
+                                      ? "text-amber-950 line-through"
+                                      : "text-slate-900"
+                                  }`}
+                                >
+                                  {player.name}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
+                                {player.age !== null ? `${player.age}a · ` : ""}
+                                {formatPlayerMinutesSummary(player)}
+                              </p>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleDeparture(player.playerId)}
+                              aria-pressed={isDeparted}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                                isDeparted
+                                  ? "border-amber-400 bg-white text-amber-900 hover:border-slate-900 hover:text-slate-900"
+                                  : "border-slate-300 bg-white text-slate-700 hover:border-amber-500 hover:bg-amber-50 hover:text-amber-900"
+                              }`}
+                            >
+                              {isDeparted ? (
+                                <>
+                                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                  Restaurar
+                                </>
+                              ) : (
+                                <>
+                                  <UserMinus className="h-3 w-3" aria-hidden="true" />
+                                  Simular saída
+                                </>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })()}
 
               {/* Section (a): User Shortlist for this Position */}
               <div className="mt-4">
@@ -1569,10 +1768,10 @@ export function SquadPitchView({
               </div>
               <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-right tabular-nums text-white">
                 <div className="text-[10px] uppercase tracking-wider text-slate-300">
-                  Elenco
+                  {pitchMode === "projected" && departuresCount > 0 ? "Simulado" : "Elenco"}
                 </div>
                 <div className="text-sm font-bold leading-tight">
-                  {analysis.squadSize}/{totalRecommended}
+                  {effectiveSquadSize}/{totalRecommended}
                 </div>
               </div>
             </div>
@@ -1585,7 +1784,10 @@ export function SquadPitchView({
                     {deficitPositionsCount}{" "}
                     {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
                   </strong>{" "}
-                  do mínimo recomendado para a Série B.
+                  do mínimo recomendado para a Série B
+                  {pitchMode === "projected" && departuresCount > 0
+                    ? ` (com ${departuresCount} ${departuresCount === 1 ? "saída simulada" : "saídas simuladas"}).`
+                    : "."}
                 </span>
               ) : (
                 <span className="font-medium text-emerald-800">
@@ -1598,16 +1800,25 @@ export function SquadPitchView({
             <div className="mt-3.5 divide-y divide-slate-100">
               {POSITION_ORDER.map((pos) => {
                 const gap = gapByPosition.get(pos);
-                const currentCount =
+                const baseCount =
                   gap?.totalPlayers ??
                   analysis.players.filter((p) => p.primaryPosition === pos).length;
+                const posDepartures =
+                  pitchMode === "projected" ? (departuresCountByPos.get(pos) ?? 0) : 0;
+                const currentCount = Math.max(0, baseCount - posDepartures);
                 const recommended = RECOMMENDED_DEPTH[pos];
                 const missing = Math.max(0, recommended - currentCount);
                 const extra = Math.max(0, currentCount - recommended);
 
                 const severity: Priority =
-                  gap?.gapSeverity ??
-                  (missing >= 2 ? "HIGH" : missing === 1 ? "MEDIUM" : "LOW");
+                  posDepartures > 0
+                    ? missing >= 2
+                      ? "HIGH"
+                      : missing === 1
+                        ? "MEDIUM"
+                        : "LOW"
+                    : (gap?.gapSeverity ??
+                      (missing >= 2 ? "HIGH" : missing === 1 ? "MEDIUM" : "LOW"));
 
                 const filledDots = Math.min(currentCount, recommended);
                 const dotColorClass =
@@ -1689,6 +1900,17 @@ export function SquadPitchView({
                             : "Mínimo atendido"}
                         </span>
                       </div>
+
+                      {posDepartures > 0 && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900 tabular-nums">
+                          Simulando {posDepartures}{" "}
+                          {posDepartures === 1 ? "saída" : "saídas"}: {pos} cai de{" "}
+                          {baseCount}/{recommended} para {currentCount}/{recommended}
+                          {missing > 0
+                            ? ` — ${missing === 1 ? "Falta 1 peça" : `Faltam ${missing} peças`}`
+                            : ""}
+                        </p>
+                      )}
                     </button>
 
                     <button

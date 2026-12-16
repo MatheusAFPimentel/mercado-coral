@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Crosshair,
   Database,
+  Eye,
   GitCompare,
   Info,
   LayoutList,
@@ -54,6 +55,7 @@ import {
   SquadRoleBadge,
 } from "../components/UiPrimitives";
 import { RadarScatterChart } from "../components/RadarScatterChart";
+import { PlayerQuickViewDrawer } from "../components/PlayerQuickViewDrawer";
 
 interface Props {
   clubId: number;
@@ -274,6 +276,7 @@ export function ScoutingRadarPage({
   const [selectedForH2H, setSelectedForH2H] = useState<
     Array<{ playerId: number; name: string }>
   >([]);
+  const [quickViewPlayerId, setQuickViewPlayerId] = useState<number | null>(null);
 
   const [page, setPage] = useState<number>(0);
   const [items, setItems] = useState<RecommendedPlayer[]>([]);
@@ -678,6 +681,11 @@ export function ScoutingRadarPage({
       setSavingId(null);
     }
   }
+
+  const quickViewPlayer =
+    quickViewPlayerId !== null
+      ? (items.find((item) => item.playerId === quickViewPlayerId) ?? null)
+      : null;
 
   return (
     <div className="space-y-5">
@@ -1194,7 +1202,14 @@ export function ScoutingRadarPage({
                       #{index + 1}
                     </span>
                     <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                      {player.name}
+                      <button
+                        type="button"
+                        onClick={() => setQuickViewPlayerId(player.playerId)}
+                        title={`Abrir resumo rápido de ${player.name}`}
+                        className="text-left transition hover:text-red-700 hover:underline underline-offset-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
+                      >
+                        {player.name}
+                      </button>
                     </h2>
                     <SquadRoleBadge role={player.squadRoleTag} />
                     <MarketRealismBadge
@@ -1373,17 +1388,27 @@ export function ScoutingRadarPage({
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
+                        onClick={() => setQuickViewPlayerId(player.playerId)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 transition hover:border-red-600 hover:bg-red-600 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                      >
+                        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Resumo rápido
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onComparePlayer(player.playerId, position)}
                         className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                       >
                         <GitCompare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         Comparar
                       </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         disabled={savingId === player.playerId}
                         onClick={() => handleSaveShortlist(player)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                       >
                         {player.shortlistStatus ? (
                           <>
@@ -1397,36 +1422,36 @@ export function ScoutingRadarPage({
                           </>
                         )}
                       </button>
+                      {(() => {
+                        const isSelected = selectedForH2H.some(
+                          (item) => item.playerId === player.playerId
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleH2H(player)}
+                            aria-pressed={isSelected}
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                              isSelected
+                                ? "border-red-600 bg-red-50 text-red-800"
+                                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                            }`}
+                          >
+                            {isSelected ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                No A×B
+                              </>
+                            ) : (
+                              <>
+                                <Scale className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                + A×B
+                              </>
+                            )}
+                          </button>
+                        );
+                      })()}
                     </div>
-                    {(() => {
-                      const isSelected = selectedForH2H.some(
-                        (item) => item.playerId === player.playerId
-                      );
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleH2H(player)}
-                          aria-pressed={isSelected}
-                          className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
-                            isSelected
-                              ? "border-red-600 bg-red-50 text-red-800"
-                              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white hover:text-slate-900"
-                          }`}
-                        >
-                          {isSelected ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              Selecionado para A×B
-                            </>
-                          ) : (
-                            <>
-                              <Scale className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              + A×B
-                            </>
-                          )}
-                        </button>
-                      );
-                    })()}
                   </div>
                 </div>
               </div>
@@ -1521,6 +1546,25 @@ export function ScoutingRadarPage({
           </div>
         </div>
       )}
+
+      {/* Quick View Slide-over Drawer (preserves Radar scroll & pagination) */}
+      <PlayerQuickViewDrawer
+        player={quickViewPlayer}
+        clubId={clubId}
+        profile={profile}
+        evaluatedPosition={position}
+        isSelectedForH2H={
+          quickViewPlayer !== null &&
+          selectedForH2H.some((item) => item.playerId === quickViewPlayer.playerId)
+        }
+        isSavingShortlist={
+          quickViewPlayer !== null && savingId === quickViewPlayer.playerId
+        }
+        onClose={() => setQuickViewPlayerId(null)}
+        onOpenFullDossier={(pid) => onComparePlayer(pid, position)}
+        onSaveShortlist={handleSaveShortlist}
+        onToggleH2H={handleToggleH2H}
+      />
     </div>
   );
 }

@@ -260,13 +260,15 @@ export const scoutApi = {
     playerId: number,
     clubId: number,
     profile?: ScoutingProfile,
-    position?: Position | ""
+    position?: Position | "",
+    signal?: AbortSignal
   ) => {
     const query = new URLSearchParams({ clubId: String(clubId) });
     if (profile) query.set("profile", profile);
     if (position) query.set("position", position);
     return request<PlayerComparisonResponse>(
-      `/players/${playerId}/compare?${query.toString()}`
+      `/players/${playerId}/compare?${query.toString()}`,
+      { signal }
     );
   },
 
