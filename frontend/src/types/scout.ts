@@ -9,6 +9,12 @@ export type DataConfidence = "OFFICIAL" | "NEWS_RUMOR" | "ESTIMATE" | "UNAVAILAB
 export type MarketScope = "ALL" | "SERIE_B" | "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type MarketRealism = "REALISTIC" | "STRETCH" | "UNREALISTIC";
+export type RadarSortBy =
+  | "FIT_SCORE"
+  | "AVG_RATING"
+  | "MINUTES"
+  | "GOAL_CONTRIBUTIONS"
+  | "YOUNGEST";
 
 export const NEGOTIATION_STAGES = [
   "Não iniciado",

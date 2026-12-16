@@ -23,9 +23,9 @@ import { scoutApi } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type {
   ClubNeed,
-  Foot,
   MarketScope,
   Position,
+  RadarSortBy,
   RecommendedPlayer,
   ScoutingProfile,
   ScoutingRecommendationResponse,
@@ -146,13 +146,12 @@ export function ScoutingRadarPage({
   const { isAuthenticated, openAuthModal } = useAuth();
   const [marketScope, setMarketScope] = useState<MarketScope>("ALL");
   const [position, setPosition] = useState<Position | "">(initialPosition || "");
-  const [maxSalaryTier, setMaxSalaryTier] = useState<number>(3);
-  const [maxAge, setMaxAge] = useState<number>(28);
-  const [minMinutesPct, setMinMinutesPct] = useState<number>(35);
-  const [preferredFoot, setPreferredFoot] = useState<Foot | "">("");
+  const [maxAge, setMaxAge] = useState<number>(30);
+  const [minMinutesPct, setMinMinutesPct] = useState<number>(30);
+  const [minRating, setMinRating] = useState<number>(0);
+  const [sortBy, setSortBy] = useState<RadarSortBy>("FIT_SCORE");
   const [realisticOnly, setRealisticOnly] = useState<boolean>(true);
   const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
-  const [competitionName, setCompetitionName] = useState<string>("");
   const [searchInput, setSearchInput] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
@@ -178,7 +177,6 @@ export function ScoutingRadarPage({
       setOnlyClubNeeds(false);
       const matchingNeed = configuredNeeds.find((n) => n.position === initialPosition);
       if (matchingNeed) {
-        setMaxSalaryTier(matchingNeed.maxSalaryTier);
         setMaxAge(matchingNeed.maxAge);
         setMinMinutesPct(Number(matchingNeed.minMinutesPct));
       }
@@ -209,13 +207,12 @@ export function ScoutingRadarPage({
         {
           clubId,
           position,
-          maxSalaryTier,
           maxAge,
           minMinutesPct,
-          preferredFoot,
+          minRating: minRating > 0 ? minRating : undefined,
+          sortBy,
           profile,
           onlyClubNeeds,
-          competitionName: competitionName || undefined,
           marketScope,
           search: debouncedSearch || undefined,
           realisticOnly,
@@ -248,35 +245,32 @@ export function ScoutingRadarPage({
   }, [
     clubId,
     position,
-    maxSalaryTier,
     maxAge,
     minMinutesPct,
-    preferredFoot,
+    minRating,
+    sortBy,
     profile,
     onlyClubNeeds,
-    competitionName,
     marketScope,
     debouncedSearch,
     realisticOnly,
   ]);
 
   const activeAdvancedFiltersCount =
-    (preferredFoot !== "" ? 1 : 0) +
-    (competitionName !== "" ? 1 : 0) +
-    (maxSalaryTier < 5 ? 1 : 0) +
-    (maxAge < 36 ? 1 : 0) +
+    (minRating > 0 ? 1 : 0) +
+    (sortBy !== "FIT_SCORE" ? 1 : 0) +
+    (maxAge < 40 ? 1 : 0) +
     (minMinutesPct > 0 ? 1 : 0);
 
   function handleResetFilters() {
     setMarketScope("ALL");
     setPosition("");
-    setMaxSalaryTier(5);
-    setMaxAge(36);
+    setMaxAge(40);
     setMinMinutesPct(0);
-    setPreferredFoot("");
+    setMinRating(0);
+    setSortBy("FIT_SCORE");
     setRealisticOnly(true);
     setOnlyClubNeeds(false);
-    setCompetitionName("");
     setSearchInput("");
     setDebouncedSearch("");
     onProfileChange("BALANCED");
@@ -375,7 +369,7 @@ export function ScoutingRadarPage({
           priority: "MEDIUM",
           minMinutesPct: Math.max(0, Math.min(100, minMinutesPct)),
           maxAge: Math.max(16, Math.min(45, maxAge)),
-          maxSalaryTier: Math.max(1, Math.min(5, clubBudgetTier || maxSalaryTier)),
+          maxSalaryTier: Math.max(1, Math.min(5, clubBudgetTier || 3)),
           notes: `Carência criada automaticamente ao salvar ${candidate.name} na shortlist.`,
         });
       }
@@ -466,7 +460,12 @@ export function ScoutingRadarPage({
               <button
                 key={scope.id}
                 type="button"
-                onClick={() => setMarketScope(scope.id)}
+                onClick={() => {
+                  setMarketScope(scope.id);
+                  if (scope.id === "SERIE_A_LOAN" && minMinutesPct > 10) {
+                    setMinMinutesPct(10);
+                  }
+                }}
                 aria-pressed={active}
                 className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
                   active
@@ -620,7 +619,7 @@ export function ScoutingRadarPage({
           <div
             role="group"
             aria-label="Perfil de busca"
-            className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-4"
+            className="grid grid-cols-1 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-3"
           >
             {PROFILES.map((p) => {
               const meta = SCOUTING_PROFILE_META[p];
@@ -651,53 +650,61 @@ export function ScoutingRadarPage({
           </p>
         </div>
 
-        {/* Collapsible Advanced Filters Drawer */}
+        {(position === "VOL" || position === "LAT" || position === "PON") && (
+          <div
+            role="note"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+          >
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+            <span>
+              A API-Football agrupa jogadores em 4 setores (Goleiro, Defensor, Meio-Campista e
+              Atacante). Para <strong>{POSITION_LABELS[position]}</strong>, o Radar filtra atletas
+              com <strong>perfil estatístico real da função</strong> (ex.:{" "}
+              {position === "VOL"
+                ? "desarmes, interceptações e duelos"
+                : position === "LAT"
+                  ? "defensores com apoio ofensivo, dribles e passes-chave"
+                  : "atacantes/meias com alto volume de dribles e criação"}
+              ).
+            </span>
+          </div>
+        )}
+
+        {/* Collapsible Advanced Filters Drawer — 100% Dados Reais */}
         {showAdvancedFilters && (
           <div
             id="radar-advanced-filters"
-            className="mt-4 grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="mt-4 grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-4"
           >
             <label className="block text-xs font-medium text-slate-700">
-              Pé Dominante
+              Nota Média Mínima
               <select
-                value={preferredFoot}
-                onChange={(e) => setPreferredFoot(e.target.value as Foot | "")}
+                aria-label="Nota Média Mínima"
+                value={minRating}
+                onChange={(e) => setMinRating(Number(e.target.value))}
                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
-                <option value="">Todos</option>
-                <option value="RIGHT">Destro</option>
-                <option value="LEFT">Canhoto</option>
-                <option value="BOTH">Ambidestro</option>
+                <option value={0}>Qualquer nota</option>
+                <option value={6.5}>≥ 6,5 (Regular+)</option>
+                <option value={6.8}>≥ 6,8 (Acima da média)</option>
+                <option value={7.0}>≥ 7,0 (Destaque)</option>
+                <option value={7.2}>≥ 7,2 (Elite)</option>
               </select>
             </label>
 
             <label className="block text-xs font-medium text-slate-700">
-              Competição
+              Ordenar por
               <select
-                value={competitionName}
-                onChange={(e) => setCompetitionName(e.target.value)}
+                aria-label="Ordenar por"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as RadarSortBy)}
                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
-                <option value="">Todas</option>
-                <option value="Série A">Série A</option>
-                <option value="Série B">Série B</option>
-                <option value="Série C">Série C</option>
-                <option value="Pernambucano">Pernambucano</option>
-              </select>
-            </label>
-
-            <label className="block text-xs font-medium text-slate-700">
-              Teto Salarial (1–5)
-              <select
-                value={maxSalaryTier}
-                onChange={(e) => setMaxSalaryTier(Number(e.target.value))}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-              >
-                <option value={1}>Até Faixa 1 (Estadual / Base)</option>
-                <option value={2}>Até Faixa 2 (Série C / B econômica)</option>
-                <option value={3}>Até Faixa 3 (Titular Série B)</option>
-                <option value={4}>Até Faixa 4 (Topo Série B)</option>
-                <option value={5}>Sem teto (Faixa 5)</option>
+                <option value="FIT_SCORE">Maior FitScore</option>
+                <option value="AVG_RATING">Maior Nota Média</option>
+                <option value="MINUTES">Mais Minutos Jogados</option>
+                <option value="GOAL_CONTRIBUTIONS">Mais Gols + Assist.</option>
+                <option value="YOUNGEST">Mais Jovens</option>
               </select>
             </label>
 
@@ -705,8 +712,8 @@ export function ScoutingRadarPage({
               Idade Máxima (<span className="tabular-nums">{maxAge}</span> anos)
               <input
                 type="range"
-                min={21}
-                max={36}
+                min={20}
+                max={40}
                 value={maxAge}
                 onChange={(e) => setMaxAge(Number(e.target.value))}
                 className="mt-3 w-full accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"

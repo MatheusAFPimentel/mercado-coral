@@ -29,7 +29,17 @@ Always verify the seed/ETL data and live API responses against real-world footba
 - **FitScore & Filter Logic:**
   - Verify `FitScore` breakdown components sum cleanly to `totalScore` (clamped `0–100`).
   - Check whether secondary positions appearing in primary position filters are clearly labeled and intentional.
-  - Test boundary conditions: `minMinutesPct=0`, `minMinutesPct=100`, `maxAge=18`, `maxSalaryTier=1`, invalid `clubId`, empty result sets.
+  - Test boundary conditions: `minMinutesPct=0`, `minMinutesPct=100`, `maxAge=18`, invalid `clubId`, empty result sets.
+
+## 1.5. Protocolo Obrigatório de QA Exaustivo (ZERO Happy-Path / ZERO Filtros Mortos)
+**PROIBIDO aprovar uma tela testando apenas 1 ou 2 casos felizes.** Antes de declarar qualquer sprint aprovada, Plinio DEVE executar:
+1. **Matriz Completa de Controles de Tela:** testar **TODAS** as opções de cada `<select>`, cada botão de filtro, cada pílula de atalho e cada slider visível na interface:
+   - Se **qualquer opção** de filtro retornar `0` atletas sem motivo real (ex.: posição sem dados, filtro de campo `NULL` no banco, erro de acento na query) → **BUG P0 BLOQUEANTE**.
+   - Se **alterar um filtro ou slider** não produzir mudança real no resultado/ordenação → **BUG P0 BLOQUEANTE** (filtro "enfeite").
+2. **Sanidade Financeira & de Futebol (Realidade do Santa Cruz — Folha ~R$ 2M/mês):**
+   - Testar todas as combinações de Escopo × Perfil × Posição e confirmar que estrelas/titulares caros da Série A nunca vazam como recomendação padrão ou acessível.
+3. **Teste Automatizado de Regressão de Filtros:**
+   - Exigir que a suíte `mvn test` cubra todas as 7 posições (`GOL`, `LAT`, `ZAG`, `VOL`, `MEI`, `PON`, `ATA`), todos os escopos, ordenações e filtros numéricos — garantindo que regressões sejam barradas antes de chegar ao usuário.
 
 ## 2. Backend API & Contract Checks (Spring Boot)
 - Verify every endpoint returns proper HTTP status codes (`200`, `201`, `400`, `404`, `422`) and RFC 7807 `ProblemDetail` payloads on error.

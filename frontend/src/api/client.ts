@@ -13,6 +13,7 @@ import type {
   OpportunityTier,
   PlayerComparisonResponse,
   Position,
+  RadarSortBy,
   RegisterPayload,
   ScoutingProfile,
   ScoutingRecommendationResponse,
@@ -191,6 +192,8 @@ export const scoutApi = {
       marketScope?: MarketScope;
       search?: string;
       realisticOnly?: boolean;
+      minRating?: number;
+      sortBy?: RadarSortBy;
       limit?: number;
     },
     signal?: AbortSignal
@@ -213,6 +216,10 @@ export const scoutApi = {
       query.set("search", params.search.trim());
     if (params.realisticOnly !== undefined)
       query.set("realisticOnly", String(params.realisticOnly));
+    if (params.minRating !== undefined && params.minRating > 0)
+      query.set("minRating", String(params.minRating));
+    if (params.sortBy && params.sortBy !== "FIT_SCORE")
+      query.set("sortBy", params.sortBy);
     if (params.limit !== undefined) query.set("limit", String(params.limit));
 
     return request<ScoutingRecommendationResponse>(

@@ -207,26 +207,54 @@ public class PlayerComparisonService {
     private List<PlayerSeasonSummary> resolvePercentilePeers(Position evaluatedPosition) {
         List<PlayerSeasonSummary> directPeers = summaryRepository
                 .findCurrentByPrimaryPositionAndMinMinutes(evaluatedPosition, MIN_PERCENTILE_MINUTES);
-        if (evaluatedPosition != Position.VOL || directPeers.size() >= MIN_PEER_SAMPLE_SIZE) {
+        if (directPeers.size() >= MIN_PEER_SAMPLE_SIZE) {
             return directPeers;
         }
-        // Série B API-Football classifies midfielders generically as MEI; use defensive MEIs (or full MEI pool) as VOL benchmark.
-        List<PlayerSeasonSummary> meiPeers = summaryRepository
-                .findCurrentByPrimaryPositionAndMinMinutes(Position.MEI, MIN_PERCENTILE_MINUTES);
-        Map<Long, PlayerSeasonSummary> defensivePool = new LinkedHashMap<>();
-        for (PlayerSeasonSummary s : directPeers) {
-            defensivePool.put(s.getId(), s);
+        if (evaluatedPosition == Position.VOL) {
+            return resolveRoleFallbackPeers(
+                    directPeers,
+                    Position.MEI,
+                    ScoutingRecommendationService::isDefensiveMidfielderProfile
+            );
         }
-        for (PlayerSeasonSummary s : meiPeers) {
-            if (ScoutingRecommendationService.isDefensiveMidfielderProfile(s)) {
-                defensivePool.putIfAbsent(s.getId(), s);
+        if (evaluatedPosition == Position.LAT) {
+            return resolveRoleFallbackPeers(
+                    directPeers,
+                    Position.ZAG,
+                    ScoutingRecommendationService::isFullbackProfile
+            );
+        }
+        if (evaluatedPosition == Position.PON) {
+            return resolveRoleFallbackPeers(
+                    directPeers,
+                    Position.ATA,
+                    s -> ScoutingRecommendationService.isWingerProfile(s, Position.ATA)
+            );
+        }
+        return directPeers;
+    }
+
+    private List<PlayerSeasonSummary> resolveRoleFallbackPeers(
+            List<PlayerSeasonSummary> directPeers,
+            Position fallbackPrimaryPosition,
+            java.util.function.Predicate<PlayerSeasonSummary> rolePredicate
+    ) {
+        List<PlayerSeasonSummary> fallbackPeers = summaryRepository
+                .findCurrentByPrimaryPositionAndMinMinutes(fallbackPrimaryPosition, MIN_PERCENTILE_MINUTES);
+        Map<Long, PlayerSeasonSummary> rolePool = new LinkedHashMap<>();
+        for (PlayerSeasonSummary s : directPeers) {
+            rolePool.put(s.getId(), s);
+        }
+        for (PlayerSeasonSummary s : fallbackPeers) {
+            if (rolePredicate.test(s)) {
+                rolePool.putIfAbsent(s.getId(), s);
             }
         }
-        if (defensivePool.size() >= MIN_PEER_SAMPLE_SIZE) {
-            return new ArrayList<>(defensivePool.values());
+        if (rolePool.size() >= MIN_PEER_SAMPLE_SIZE) {
+            return new ArrayList<>(rolePool.values());
         }
-        Map<Long, PlayerSeasonSummary> fullPool = new LinkedHashMap<>(defensivePool);
-        for (PlayerSeasonSummary s : meiPeers) {
+        Map<Long, PlayerSeasonSummary> fullPool = new LinkedHashMap<>(rolePool);
+        for (PlayerSeasonSummary s : fallbackPeers) {
             fullPool.putIfAbsent(s.getId(), s);
         }
         return new ArrayList<>(fullPool.values());

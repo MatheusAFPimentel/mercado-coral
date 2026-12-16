@@ -5,6 +5,7 @@ import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.MarketScope;
 import com.scoutcoral.domain.OpportunityTier;
 import com.scoutcoral.domain.Position;
+import com.scoutcoral.domain.RadarSortBy;
 import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.OpportunityResponse;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
@@ -67,6 +68,8 @@ public class ScoutingController {
             @RequestParam(required = false) Boolean onlyClubNeeds,
             @RequestParam(required = false) @Size(max = 80) String search,
             @RequestParam(required = false) Boolean realisticOnly,
+            @RequestParam(required = false) @DecimalMin("0.0") @DecimalMax("10.0") Double minRating,
+            @RequestParam(required = false, defaultValue = "FIT_SCORE") RadarSortBy sortBy,
             @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit,
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
@@ -86,6 +89,8 @@ public class ScoutingController {
                 onlyClubNeeds,
                 search,
                 realisticOnly,
+                minRating,
+                sortBy,
                 limit,
                 userId
         );

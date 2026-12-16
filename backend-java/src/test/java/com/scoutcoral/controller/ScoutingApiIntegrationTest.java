@@ -1222,4 +1222,75 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.playerA.incumbentPlayersInPosition[*].name", hasItem("Fernandinho")))
                 .andExpect(jsonPath("$.playerB.incumbentPlayersInPosition[*].name", hasItem("Fernandinho")));
     }
+
+    @Test
+    void shouldSupportAllSevenPositionsMinRatingAndAllSortOrders() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Every single position in the UI selector must return real players (ZERO dead positions)
+        for (String pos : new String[]{"GOL", "LAT", "ZAG", "VOL", "MEI", "PON", "ATA"}) {
+            mockMvc.perform(get("/api/v1/scouting/recommendations")
+                            .param("clubId", String.valueOf(santaClubId))
+                            .param("position", pos)
+                            .param("maxAge", "36")
+                            .param("minMinutesPct", "0")
+                            .param("limit", "10"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.recommendations", not(empty())));
+        }
+
+        // 2. minRating must actually filter out players below the threshold
+        MvcResult minRatingRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("maxAge", "36")
+                        .param("minMinutesPct", "0")
+                        .param("minRating", "7.0")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        for (JsonNode rec : objectMapper.readTree(minRatingRes.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("avgRating").asDouble()).isGreaterThanOrEqualTo(7.0);
+        }
+
+        // 3. sortBy=AVG_RATING must order descending by avgRating
+        MvcResult sortRatingRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("maxAge", "36")
+                        .param("minMinutesPct", "20")
+                        .param("sortBy", "AVG_RATING")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        JsonNode ratingList = objectMapper.readTree(sortRatingRes.getResponse().getContentAsString()).get("recommendations");
+        assertThat(ratingList.get(0).get("avgRating").asDouble())
+                .isGreaterThanOrEqualTo(ratingList.get(ratingList.size() - 1).get("avgRating").asDouble());
+
+        // 4. sortBy=YOUNGEST must order ascending by age
+        MvcResult sortYoungRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("maxAge", "36")
+                        .param("minMinutesPct", "20")
+                        .param("sortBy", "YOUNGEST")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        JsonNode youngList = objectMapper.readTree(sortYoungRes.getResponse().getContentAsString()).get("recommendations");
+        assertThat(youngList.get(0).get("age").asInt())
+                .isLessThanOrEqualTo(youngList.get(youngList.size() - 1).get("age").asInt());
+
+        // 5. sortBy=MINUTES and GOAL_CONTRIBUTIONS must return valid ordered lists
+        for (String sort : new String[]{"MINUTES", "GOAL_CONTRIBUTIONS"}) {
+            mockMvc.perform(get("/api/v1/scouting/recommendations")
+                            .param("clubId", String.valueOf(santaClubId))
+                            .param("maxAge", "36")
+                            .param("minMinutesPct", "20")
+                            .param("sortBy", sort)
+                            .param("limit", "10"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.recommendations", not(empty())));
+        }
+    }
 }
