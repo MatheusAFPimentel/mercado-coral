@@ -6,9 +6,11 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronUp,
+  Crosshair,
   Database,
   GitCompare,
   Info,
+  LayoutList,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -44,6 +46,7 @@ import {
   ShortlistBadge,
   SquadRoleBadge,
 } from "../components/UiPrimitives";
+import { RadarScatterChart } from "../components/RadarScatterChart";
 
 interface Props {
   clubId: number;
@@ -145,6 +148,7 @@ export function ScoutingRadarPage({
   const [preContractOnly, setPreContractOnly] = useState<boolean>(false);
   const [competitionName, setCompetitionName] = useState<string>("");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<"list" | "chart">("list");
 
   const [data, setData] = useState<ScoutingRecommendationResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -568,7 +572,7 @@ export function ScoutingRadarPage({
         </div>
       )}
 
-      {/* Results Count */}
+      {/* Results Count + Lista | Gráfico Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600">
           {loading
@@ -577,6 +581,39 @@ export function ScoutingRadarPage({
               ? `${data.recommendations.length} atletas ranqueados (de ${data.totalCandidatesEvaluated} avaliados) · Perfil: ${SCOUTING_PROFILE_META[data.profile].label}`
               : ""}
         </p>
+
+        <div
+          role="group"
+          aria-label="Modo de visualização dos resultados"
+          className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={viewMode === "list"}
+            onClick={() => setViewMode("list")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+              viewMode === "list"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-700 hover:text-slate-900"
+            }`}
+          >
+            <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+            Lista
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === "chart"}
+            onClick={() => setViewMode("chart")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+              viewMode === "chart"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-700 hover:text-slate-900"
+            }`}
+          >
+            <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+            Gráfico
+          </button>
+        </div>
       </div>
 
       {/* Empty State */}
@@ -630,7 +667,18 @@ export function ScoutingRadarPage({
         )
       )}
 
+      {/* Scatter Chart Mode */}
+      {!loading && data && data.recommendations.length > 0 && viewMode === "chart" && (
+        <RadarScatterChart
+          players={data.recommendations}
+          savingId={savingId}
+          onComparePlayer={onComparePlayer}
+          onSaveShortlist={handleSaveShortlist}
+        />
+      )}
+
       {/* Executive Scouting Cards */}
+      {viewMode === "list" && (
       <div className="grid gap-4">
         {data?.recommendations.map((player, index) => {
           const matchedViaSecondary =
@@ -893,6 +941,7 @@ export function ScoutingRadarPage({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

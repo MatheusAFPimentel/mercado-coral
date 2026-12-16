@@ -34,6 +34,7 @@ import {
   SalaryTierPips,
 } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
+import { SquadPitchView } from "../components/SquadPitchView";
 
 interface Props {
   analysis: SquadAnalysisResponse;
@@ -42,7 +43,7 @@ interface Props {
   onNotify: (message: string) => void;
 }
 
-type SquadSubTab = "gaps" | "players" | "needs";
+type SquadSubTab = "gaps" | "pitch" | "players" | "needs";
 
 const DEFAULT_FORM: ClubNeedPayload = {
   position: "LAT",
@@ -168,6 +169,7 @@ export function SquadAnalysisPage({
 
   const subTabs: Array<{ id: SquadSubTab; label: string }> = [
     { id: "gaps", label: "Carências por Setor" },
+    { id: "pitch", label: "Campinho & Profundidade" },
     { id: "players", label: `Elenco Atual (${analysis.squadSize})` },
     { id: "needs", label: `Metas de Contratação (${analysis.configuredNeeds.length})` },
   ];
@@ -246,7 +248,7 @@ export function SquadAnalysisPage({
         </Card>
       </div>
 
-      {/* 3 Internal Sub-Tabs */}
+      {/* 4 Internal Sub-Tabs */}
       <div
         role="tablist"
         aria-label="Seções do Raio-X do Elenco"
@@ -384,7 +386,21 @@ export function SquadAnalysisPage({
         </section>
       )}
 
-      {/* Sub-Tab 2: Current Squad Table */}
+      {/* Sub-Tab 2: Tactical Pitch & Depth Matrix */}
+      {activeSubTab === "pitch" && (
+        <section
+          id="squad-panel-pitch"
+          role="tabpanel"
+          aria-labelledby="squad-tab-pitch"
+        >
+          <SquadPitchView
+            analysis={analysis}
+            onExplorePosition={onExplorePosition}
+          />
+        </section>
+      )}
+
+      {/* Sub-Tab 3: Current Squad Table */}
       {activeSubTab === "players" && (
         <section
           id="squad-panel-players"
