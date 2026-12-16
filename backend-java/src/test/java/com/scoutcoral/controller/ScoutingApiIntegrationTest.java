@@ -618,7 +618,7 @@ class ScoutingApiIntegrationTest {
             assertThat(rec.get("opportunityTag").asText()).isIn("Empréstimo Sub-24", "Pouco espaço · Série A");
         }
 
-        // 3. SERIE_C_STANDOUT (Serie C 2025)
+        // 3. SERIE_C_STANDOUT (Brasileirão Série C: 2025 ou atualizado para 2026 via V13/V14)
         MvcResult serieCRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("marketScope", "SERIE_C_STANDOUT")
@@ -627,15 +627,16 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(0)))
                 .andExpect(jsonPath("$.recommendations", not(empty())))
                 .andExpect(jsonPath("$.recommendations[0].competitionTier").value(3))
-                .andExpect(jsonPath("$.recommendations[0].seasonYear").value(2025))
-                .andExpect(jsonPath("$.recommendations[0].opportunityTag").value("Destaque Série C 2025"))
+                .andExpect(jsonPath("$.recommendations[0].competitionName").value("Brasileirão Série C"))
                 .andReturn();
 
         JsonNode serieCRecs = objectMapper.readTree(serieCRes.getResponse().getContentAsString()).get("recommendations");
         for (JsonNode rec : serieCRecs) {
+            int year = rec.get("seasonYear").asInt();
             assertThat(rec.get("competitionTier").asInt()).isEqualTo(3);
-            assertThat(rec.get("seasonYear").asInt()).isEqualTo(2025);
-            assertThat(rec.get("opportunityTag").asText()).isEqualTo("Destaque Série C 2025");
+            assertThat(rec.get("competitionName").asText()).isEqualTo("Brasileirão Série C");
+            assertThat(year).isIn(2025, 2026);
+            assertThat(rec.get("opportunityTag").asText()).isEqualTo("Destaque Série C " + year);
         }
 
         // 4. SERIE_B (Serie B 2026, opportunityTag == null)

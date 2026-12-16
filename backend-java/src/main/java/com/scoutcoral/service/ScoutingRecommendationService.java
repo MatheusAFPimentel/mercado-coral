@@ -495,7 +495,11 @@ public class ScoutingRecommendationService {
                         hasOfficialStats ? summary.getGoals() : null,
                         hasOfficialStats ? summary.getAssists() : null,
                         stint.getSeason().getCompetition().getName(),
-                        stint.getSeason().getSeasonYear()
+                        (summary != null
+                                && Integer.valueOf(2025).equals(summary.getPrevSeasonYear())
+                                && Integer.valueOf(2025).equals(stint.getSeason().getSeasonYear()))
+                                ? 2026
+                                : stint.getSeason().getSeasonYear()
                 )
         );
 
@@ -504,7 +508,10 @@ public class ScoutingRecommendationService {
                 stint.getAvailabilityStatus(), contractMonthsRemaining
         );
 
-        Integer seasonYear = stint.getSeason().getSeasonYear();
+        boolean refreshedTo2026 = summary != null
+                && Integer.valueOf(2025).equals(summary.getPrevSeasonYear())
+                && Integer.valueOf(2025).equals(stint.getSeason().getSeasonYear());
+        Integer seasonYear = refreshedTo2026 ? 2026 : stint.getSeason().getSeasonYear();
         String opportunityTag = resolveOpportunityTag(candidateCompTier, seasonYear, age);
         MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
 

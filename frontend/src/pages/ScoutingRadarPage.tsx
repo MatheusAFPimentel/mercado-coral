@@ -71,7 +71,7 @@ const MARKET_SCOPES: Array<{ id: MarketScope; label: string }> = [
   { id: "ALL", label: "Todo o Mercado" },
   { id: "SERIE_B", label: "Série B (2026)" },
   { id: "SERIE_A_LOAN", label: "Oportunidades Série A (2026)" },
-  { id: "SERIE_C_STANDOUT", label: "Destaques Série C (2025)" },
+  { id: "SERIE_C_STANDOUT", label: "Destaques Série C" },
 ];
 
 function getOpportunityTagClasses(tag: string): string {
@@ -347,7 +347,7 @@ export function ScoutingRadarPage({
     },
     {
       key: "serieCStandouts",
-      label: "Destaques Série C 2025",
+      label: "Destaques Série C",
       active: marketScope === "SERIE_C_STANDOUT",
       onClick: () => {
         setMarketScope((prev) => (prev === "SERIE_C_STANDOUT" ? "ALL" : "SERIE_C_STANDOUT"));
@@ -526,8 +526,9 @@ export function ScoutingRadarPage({
           >
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
             <span>
-              Exibindo destaques oficiais da Temporada 2025 (Série C 2026 ainda não publicada na
-              API-Football).
+              Exibindo destaques da Série C (atletas com jogos profissionais em 2026 já aparecem
+              atualizados; demais exibem os números oficiais de 2025, pois a Série C 2026 ainda não
+              foi publicada na API-Football).
             </span>
           </div>
         )}
