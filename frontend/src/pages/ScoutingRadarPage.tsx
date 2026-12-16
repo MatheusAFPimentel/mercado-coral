@@ -65,7 +65,7 @@ interface Props {
   onNotify: (message: string) => void;
 }
 
-const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "VALUE_MARKET", "YOUTH_UPSIDE"];
+const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "YOUTH_UPSIDE"];
 
 const MARKET_SCOPES: Array<{ id: MarketScope; label: string }> = [
   { id: "ALL", label: "Todo o Mercado" },

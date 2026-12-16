@@ -44,7 +44,7 @@ interface Props {
   onOpenSingleCompare?: (playerId: number) => void;
 }
 
-const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "VALUE_MARKET", "YOUTH_UPSIDE"];
+const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "YOUTH_UPSIDE"];
 
 function getPercentileBadgeClasses(percentile: number): string {
   if (percentile >= 70) {

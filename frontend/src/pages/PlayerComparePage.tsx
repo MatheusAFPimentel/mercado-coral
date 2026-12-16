@@ -54,7 +54,7 @@ interface Props {
   onNotify: (message: string) => void;
 }
 
-const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "VALUE_MARKET", "YOUTH_UPSIDE"];
+const PROFILES: ScoutingProfile[] = ["BALANCED", "WIN_NOW", "YOUTH_UPSIDE"];
 
 function findMetricPercentile(
   percentiles: MetricPercentile[] | undefined,
