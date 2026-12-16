@@ -2,12 +2,15 @@ package com.scoutcoral.controller;
 
 import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.Foot;
+import com.scoutcoral.domain.OpportunityTier;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ScoutingProfile;
+import com.scoutcoral.dto.OpportunityResponse;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
 import com.scoutcoral.dto.ShortlistItemDto;
 import com.scoutcoral.dto.ShortlistUpsertRequest;
 import com.scoutcoral.security.AuthenticatedUser;
+import com.scoutcoral.service.OpportunityService;
 import com.scoutcoral.service.ScoutingRecommendationService;
 import com.scoutcoral.service.ShortlistService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,13 +36,16 @@ import java.util.List;
 public class ScoutingController {
 
     private final ScoutingRecommendationService recommendationService;
+    private final OpportunityService opportunityService;
     private final ShortlistService shortlistService;
 
     public ScoutingController(
             ScoutingRecommendationService recommendationService,
+            OpportunityService opportunityService,
             ShortlistService shortlistService
     ) {
         this.recommendationService = recommendationService;
+        this.opportunityService = opportunityService;
         this.shortlistService = shortlistService;
     }
 
@@ -71,6 +77,29 @@ public class ScoutingController {
                 profile,
                 preContractOnly,
                 competitionName,
+                limit,
+                userId
+        );
+    }
+
+    @GetMapping("/opportunities")
+    @Operation(summary = "Lista oportunidades de mercado na Série A 2026 (empréstimos) e Série C 2025 (destaques)")
+    public OpportunityResponse getOpportunities(
+            @RequestParam @Positive Long clubId,
+            @RequestParam(defaultValue = "SERIE_A_LOAN") OpportunityTier tier,
+            @RequestParam(required = false) Position position,
+            @RequestParam(required = false) @Min(16) @Max(45) Integer maxAge,
+            @RequestParam(defaultValue = "false") Boolean onlyClubNeeds,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        Long userId = currentUser != null ? currentUser.id() : null;
+        return opportunityService.findOpportunities(
+                clubId,
+                tier,
+                position,
+                maxAge,
+                onlyClubNeeds,
                 limit,
                 userId
         );

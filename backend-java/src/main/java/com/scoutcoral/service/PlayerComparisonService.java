@@ -53,6 +53,7 @@ public class PlayerComparisonService {
 
         PlayerStint candidateStint = stintRepository.findCurrentByPlayerId(candidatePlayerId).stream()
                 .findFirst()
+                .or(() -> stintRepository.findAllByPlayerIdOrdered(candidatePlayerId).stream().findFirst())
                 .orElseThrow(() -> new ResourceNotFoundException("Jogador não encontrado com id: " + candidatePlayerId));
 
         Position targetPosition = candidateStint.getPlayer().getPrimaryPosition();
@@ -87,6 +88,13 @@ public class PlayerComparisonService {
                 candidateStint.getClub().getId(),
                 candidateStint.getSeason().getId()
         ));
+        if (candidateSummary == null) {
+            candidateSummary = summaryRepository.findByPlayerIdAndClubIdAndSeasonId(
+                    candidateStint.getPlayer().getId(),
+                    candidateStint.getClub().getId(),
+                    candidateStint.getSeason().getId()
+            ).orElse(null);
+        }
 
         int targetClubTier = recommendationService.resolveTargetClubTier(targetClub, clubSquadStints);
         ScoutingRecommendationService.SectorContext sectorContext = recommendationService.buildSectorContext(

@@ -1,0 +1,42 @@
+package com.scoutcoral.dto;
+
+import com.scoutcoral.domain.DataConfidence;
+import com.scoutcoral.domain.Position;
+import com.scoutcoral.domain.ShortlistStatus;
+
+public record OpportunityPlayerDto(
+        Long playerId,
+        String name,
+        Integer age,
+        Position primaryPosition,
+        Position secondaryPosition,
+        String currentClubName,
+        String currentClubShortName,
+        String competitionName,
+        Integer seasonYear,
+        int matchesPlayed,
+        int matchesStarted,
+        int totalMinutes,
+        double minutesPct,
+        int goals,
+        int assists,
+        double goalsPer90,
+        double assistsPer90,
+        Double avgRating,
+        Double shotsOnTargetPer90,
+        Double keyPassesPer90,
+        Double passAccuracy,
+        Double tacklesPer90,
+        Double interceptionsPer90,
+        Double duelsWonPct,
+        Double dribblesPer90,
+        Double savesPer90,
+        double opportunityScore,
+        String opportunityTag,
+        String opportunityReason,
+        boolean fitsClubNeed,
+        DataConfidence dataConfidence,
+        String dataSource,
+        String sourceNote,
+        ShortlistStatus shortlistStatus
+) {}

@@ -204,6 +204,9 @@ public class ShortlistService {
     private double computeFitScoreForNeed(ClubNeed clubNeed, Player player) {
         List<PlayerStint> stints = stintRepository.findCurrentByPlayerId(player.getId());
         if (stints.isEmpty()) {
+            stints = stintRepository.findAllByPlayerIdOrdered(player.getId());
+        }
+        if (stints.isEmpty()) {
             return 50.0;
         }
         PlayerStint stint = stints.getFirst();
@@ -218,6 +221,11 @@ public class ShortlistService {
         PlayerSeasonSummary summary = summaries.get(PlayerMetricsMapper.summaryKey(
                 player.getId(), stint.getClub().getId(), stint.getSeason().getId()
         ));
+        if (summary == null) {
+            summary = summaryRepository.findByPlayerIdAndClubIdAndSeasonId(
+                    player.getId(), stint.getClub().getId(), stint.getSeason().getId()
+            ).orElse(null);
+        }
         LocalDate today = LocalDate.now();
         int targetClubTier = recommendationService.resolveTargetClubTier(clubNeed.getClub(), clubSquadStints);
         ScoutingRecommendationService.SectorContext sector = recommendationService.buildSectorContext(

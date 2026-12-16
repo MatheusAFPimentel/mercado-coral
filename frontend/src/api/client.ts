@@ -7,6 +7,8 @@ import type {
   ClubSummary,
   Foot,
   LoginPayload,
+  OpportunityResponse,
+  OpportunityTier,
   PlayerComparisonResponse,
   Position,
   RegisterPayload,
@@ -203,6 +205,32 @@ export const scoutApi = {
 
     return request<ScoutingRecommendationResponse>(
       `/scouting/recommendations?${query.toString()}`,
+      { signal }
+    );
+  },
+
+  getOpportunities: (
+    params: {
+      clubId: number;
+      tier: OpportunityTier;
+      position?: Position | "";
+      maxAge?: number;
+      onlyClubNeeds?: boolean;
+      limit?: number;
+    },
+    signal?: AbortSignal
+  ) => {
+    const query = new URLSearchParams({
+      clubId: String(params.clubId),
+      tier: params.tier,
+    });
+    if (params.position) query.set("position", params.position);
+    if (params.maxAge !== undefined) query.set("maxAge", String(params.maxAge));
+    if (params.onlyClubNeeds) query.set("onlyClubNeeds", "true");
+    if (params.limit !== undefined) query.set("limit", String(params.limit));
+
+    return request<OpportunityResponse>(
+      `/scouting/opportunities?${query.toString()}`,
       { signal }
     );
   },

@@ -452,4 +452,118 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Recurso não encontrado"));
     }
+
+    @Test
+    void shouldReturnMarketOpportunitiesForSerieALoanAndSerieCStandoutAndSupportCompareAndShortlist() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. SERIE_A_LOAN (public read, 2026)
+        MvcResult serieARes = mockMvc.perform(get("/api/v1/scouting/opportunities")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("tier", "SERIE_A_LOAN")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tier").value("SERIE_A_LOAN"))
+                .andExpect(jsonPath("$.seasonLabel").value("Série A · Temporada 2026"))
+                .andExpect(jsonPath("$.totalEvaluated", greaterThan(0)))
+                .andExpect(jsonPath("$.opportunities", not(empty())))
+                .andExpect(jsonPath("$.opportunities[0].seasonYear").value(2026))
+                .andExpect(jsonPath("$.opportunities[0].dataConfidence").value("OFFICIAL"))
+                .andExpect(jsonPath("$.opportunities[0].opportunityScore", greaterThanOrEqualTo(0.0)))
+                .andExpect(jsonPath("$.opportunities[0].opportunityScore", lessThanOrEqualTo(100.0)))
+                .andExpect(jsonPath("$.opportunities[0].opportunityTag", anyOf(is("Empréstimo Sub-24"), is("Pouco espaço na Série A"))))
+                .andExpect(jsonPath("$.opportunities[0].opportunityReason", containsString("Série A 2026")))
+                .andReturn();
+
+        JsonNode serieAFirst = objectMapper.readTree(serieARes.getResponse().getContentAsString())
+                .get("opportunities").get(0);
+        long serieAPlayerId = serieAFirst.get("playerId").asLong();
+        assertThat(serieAFirst.get("minutesPct").asDouble()).isLessThanOrEqualTo(50.0);
+
+        // 2. SERIE_C_STANDOUT (public read, 2025)
+        MvcResult serieCRes = mockMvc.perform(get("/api/v1/scouting/opportunities")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("tier", "SERIE_C_STANDOUT")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tier").value("SERIE_C_STANDOUT"))
+                .andExpect(jsonPath("$.seasonLabel").value("Série C · Temporada 2025"))
+                .andExpect(jsonPath("$.totalEvaluated", greaterThan(0)))
+                .andExpect(jsonPath("$.opportunities", not(empty())))
+                .andExpect(jsonPath("$.opportunities[0].seasonYear").value(2025))
+                .andExpect(jsonPath("$.opportunities[0].dataConfidence").value("OFFICIAL"))
+                .andExpect(jsonPath("$.opportunities[0].opportunityTag").value("Destaque Série C 2025"))
+                .andExpect(jsonPath("$.opportunities[0].opportunityReason", containsString("Série C 2025")))
+                .andReturn();
+
+        JsonNode serieCFirst = objectMapper.readTree(serieCRes.getResponse().getContentAsString())
+                .get("opportunities").get(0);
+        long serieCPlayerId = serieCFirst.get("playerId").asLong();
+        assertThat(serieCFirst.get("minutesPct").asDouble()).isGreaterThanOrEqualTo(55.0);
+
+        // 3. Invalid tier -> 400 RFC 7807 without leaking internal class names
+        String invalidTierBody = mockMvc.perform(get("/api/v1/scouting/opportunities")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("tier", "INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Parâmetro inválido"))
+                .andExpect(jsonPath("$.detail").value("Parâmetro inválido: tier"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(invalidTierBody).doesNotContain("com.scoutcoral");
+        assertThat(invalidTierBody).doesNotContain("java.lang");
+
+        // 4. Compare endpoint works seamlessly for V9 opportunity players (is_current = false fallback)
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", serieAPlayerId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidate.playerId").value(serieAPlayerId))
+                .andExpect(jsonPath("$.candidate.totalMinutes", greaterThan(0)));
+
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", serieCPlayerId)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidate.playerId").value(serieCPlayerId))
+                .andExpect(jsonPath("$.candidate.totalMinutes", greaterThan(0)));
+
+        // 5. Shortlist upsert works for V9 opportunity player and reflects shortlistStatus when authenticated
+        String token = registerAndGetToken("Analista Oportunidades", "opp-analyst", "SenhaOpp123");
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        long santaNeedId = squad.get("configuredNeeds").get(0).get("id").asLong();
+
+        MvcResult saved = mockMvc.perform(put("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clubNeedId": %d,
+                                  "playerId": %d,
+                                  "status": "WATCHING",
+                                  "analystNotes": "Monitorar empréstimo da Série A"
+                                }
+                                """.formatted(santaNeedId, serieAPlayerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerId").value(serieAPlayerId))
+                .andExpect(jsonPath("$.status").value("WATCHING"))
+                .andReturn();
+
+        long shortlistId = objectMapper.readTree(saved.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/v1/scouting/opportunities")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("tier", "SERIE_A_LOAN")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.opportunities[0].shortlistStatus").value("WATCHING"));
+
+        // Cleanup
+        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isNoContent());
+    }
 }

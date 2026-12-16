@@ -6,6 +6,7 @@ export type Foot = "RIGHT" | "LEFT" | "BOTH";
 export type ScoutingProfile = "BALANCED" | "WIN_NOW" | "VALUE_MARKET" | "YOUTH_UPSIDE";
 export type SquadRoleTag = "STARTER" | "CONTENDER" | "DEPTH";
 export type DataConfidence = "OFFICIAL" | "NEWS_RUMOR" | "ESTIMATE" | "UNAVAILABLE";
+export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 
 export interface AuthUser {
   id: number;
@@ -277,4 +278,50 @@ export interface ShortlistItem {
   status: ShortlistStatus;
   analystNotes: string | null;
   updatedAt: string;
+}
+
+export interface OpportunityPlayer {
+  playerId: number;
+  name: string;
+  age: number | null;
+  primaryPosition: Position;
+  secondaryPosition: Position | null;
+  currentClubName: string;
+  currentClubShortName: string;
+  competitionName: string;
+  seasonYear: number;
+  matchesPlayed: number | null;
+  matchesStarted: number | null;
+  totalMinutes: number | null;
+  minutesPct: number | null;
+  goals: number | null;
+  assists: number | null;
+  goalsPer90: number | null;
+  assistsPer90: number | null;
+  avgRating: number | null;
+  shotsOnTargetPer90: number | null;
+  keyPassesPer90: number | null;
+  passAccuracy: number | null;
+  tacklesPer90: number | null;
+  interceptionsPer90: number | null;
+  duelsWonPct: number | null;
+  dribblesPer90: number | null;
+  savesPer90: number | null;
+  opportunityScore: number;
+  opportunityTag: string;
+  opportunityReason: string;
+  fitsClubNeed: boolean;
+  dataConfidence: DataConfidence;
+  dataSource: string | null;
+  sourceNote: string | null;
+  shortlistStatus: ShortlistStatus | null;
+}
+
+export interface OpportunityResponse {
+  targetClub: ClubSummary;
+  tier: OpportunityTier;
+  tierLabel: string;
+  seasonLabel: string;
+  totalEvaluated: number;
+  opportunities: OpportunityPlayer[];
 }

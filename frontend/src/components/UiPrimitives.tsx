@@ -137,7 +137,13 @@ export function FootBadge({ foot }: { foot: Foot | null }) {
   );
 }
 
-export function FitScoreBadge({ score }: { score: number }) {
+export function FitScoreBadge({
+  score,
+  label = "Fit",
+}: {
+  score: number;
+  label?: string;
+}) {
   const tone =
     score >= 80
       ? "bg-emerald-600 text-white"
@@ -148,7 +154,7 @@ export function FitScoreBadge({ score }: { score: number }) {
     <div
       className={`inline-flex flex-col items-center justify-center rounded-xl px-3 py-1.5 tabular-nums ${tone}`}
     >
-      <span className="text-[10px] uppercase tracking-wider opacity-80">Fit</span>
+      <span className="text-[10px] uppercase tracking-wider opacity-80">{label}</span>
       <span className="text-lg font-bold leading-none">{score.toFixed(1)}</span>
     </div>
   );
@@ -189,7 +195,13 @@ export function DataConfidenceBadge({
   );
 }
 
-export function DataSourceLegend({ className = "" }: { className?: string }) {
+export function DataSourceLegend({
+  className = "",
+  officialSeasonText = "números reais da temporada 2026",
+}: {
+  className?: string;
+  officialSeasonText?: string;
+}) {
   return (
     <div
       role="note"
@@ -205,7 +217,7 @@ export function DataSourceLegend({ className = "" }: { className?: string }) {
           <strong className="font-semibold text-slate-900">
             Oficial (API-Football):
           </strong>{" "}
-          números reais da temporada 2026
+          {officialSeasonText}
         </span>
       </span>
       <span className="inline-flex items-center gap-1.5">
