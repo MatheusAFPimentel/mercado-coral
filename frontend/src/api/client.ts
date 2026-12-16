@@ -188,6 +188,7 @@ export const scoutApi = {
       onlyClubNeeds?: boolean;
       competitionName?: string;
       marketScope?: MarketScope;
+      search?: string;
       limit?: number;
     },
     signal?: AbortSignal
@@ -206,6 +207,8 @@ export const scoutApi = {
     if (params.onlyClubNeeds) query.set("onlyClubNeeds", "true");
     if (params.competitionName) query.set("competitionName", params.competitionName);
     if (params.marketScope) query.set("marketScope", params.marketScope);
+    if (params.search && params.search.trim().length > 0)
+      query.set("search", params.search.trim());
     if (params.limit !== undefined) query.set("limit", String(params.limit));
 
     return request<ScoutingRecommendationResponse>(

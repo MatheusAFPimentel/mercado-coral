@@ -1,6 +1,6 @@
 # ScoutCoral — Estado Atual do Projeto & Documentação Consolidada
 
-**Última atualização:** 2026-12-15  
+**Última atualização:** 2026-12-16  
 **Foco atual:** MVP *Building in Public* focado no **Santa Cruz FC (Temporada 2027)** com **100% de transparência de dados** (zero métricas inventadas).  
 **Workspace Antigravity:** `scout-coral.code-workspace` (pasta raiz `C:\Users\mathe\.gemini\antigravity\scratch\scout-coral`).
 
@@ -9,17 +9,17 @@
 ## 1. Arquitetura & Stack
 | Camada | Pasta | Tecnologias | Papel |
 | :--- | :--- | :--- | :--- |
-| **Backend API** | `backend-java/` | Java 21, Spring Boot 3.4, Spring Data JPA, Spring Security (JWT HS256 + BCrypt), Flyway, OpenAPI/Swagger | Motor de `FitScore`, diagnóstico multi-temporada do elenco, percentis reais da Série B, arquétipo tático, auth público e API REST RFC 7807. |
-| **Frontend SaaS** | `frontend/` | React 18, TypeScript, Vite, Tailwind CSS 4, Lucide Icons | AppShell em 3 passos, Campinho Tático, Radar Unificado (Lista + Gráfico de Quadrantes), Dossiê Executivo PDF (`@media print`), Shortlist pessoal e Login público. |
+| **Backend API** | `backend-java/` | Java 21, Spring Boot 3.4, Spring Data JPA, Spring Security (JWT HS256 + BCrypt), Flyway, OpenAPI/Swagger | Motor de `FitScore`, diagnóstico multi-temporada do elenco, percentis reais da Série B, arquétipo tático, busca rápida no Radar, auth público e API REST RFC 7807. |
+| **Frontend SaaS** | `frontend/` | React 18, TypeScript, Vite, Tailwind CSS 4, Lucide Icons | AppShell em 3 passos, Campinho Protagonista + Simulador `Elenco Atual × XI Projetado`, Radar Unificado (Busca + Lista + Gráfico de Quadrantes), Dossiê Executivo PDF (`@media print`), Shortlist pessoal e Login público. |
 | **ETL & Dados** | `etl-python/` | Python 3.13, `httpx`, `psycopg`, `pytest` | Ingestão real da **API-Football v3**, normalização de posições, extração dos 9 KPIs modernos e geração de migrações/cargas idempotentes. |
-| **Banco de Dados** | `docker-compose.yml` + Flyway `V1`–`V9` | H2 (modo PostgreSQL local) / PostgreSQL 16 (produção) | 11 tabelas normalizadas com proveniência explícita (`data_confidence`, `data_source`, `source_note`) e `users`. |
+| **Banco de Dados** | `docker-compose.yml` + Flyway `V1`–`V10` | H2 (modo PostgreSQL local) / PostgreSQL 16 (produção) | 11 tabelas normalizadas com proveniência explícita (`data_confidence`, `data_source`, `source_note`) e `users`. |
 
 ---
 
-## 2. Inventário Real de Dados no Sistema (`V1` a `V9` — Zero Dados Inventados)
-- **Elenco 2027 do Santa Cruz FC (`V4` + `V6` + `V7` + `V8`):**
+## 2. Inventário Real de Dados no Sistema (`V1` a `V10` — Zero Dados Inventados)
+- **Elenco 2027 do Santa Cruz FC (`V4` + `V6` + `V7` + `V8` + `V10`):**
   - **18 atletas reais** apurados em fontes públicas (`Matheus Albino` marcado `Oficial`; demais 17 marcados `Imprensa / Notícia`).
-  - **7 atletas enriquecidos** com números oficiais reais de **2025 e 2026** + **9 KPIs modernos** da API-Football v3 (Matheus Albino, Ricardo Silva, Igor Inocêncio, Sávio, Kauan Lindes, Hélio Borges, Anselmo Ramon); demais 11 marcados honestamente como `Sem stats 2026`.
+  - **17 de 18 atletas enriquecidos** com estatísticas oficiais reais de **2025/2026** + **KPIs modernos** da API-Football v3 (incluindo ligas nacionais e exterior: Japão J2, Turquia Süper Lig, Bulgária First League). Apenas **Gabriel Souza** segue sem minutos oficiais na API (recebeu bio oficial sem inventar stats).
 - **Universo de Mercado Unificado no Radar (`~1.180 atletas reais oficiais`):**
   - **Série B 2026 (`V5` + `V6` + `V8`):** **755 atletas reais** (20 clubes, 44 páginas completas da API-Football) com os **9 KPIs modernos**.
   - **Série A 2026 (`V9`):** **371 alvos reais de empréstimo / pouco espaço** (20 clubes, 45 páginas) com bônus de divisão superior (`1.15x`) e curva justa de minutagem.

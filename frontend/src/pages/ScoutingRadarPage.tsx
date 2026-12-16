@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -148,6 +149,8 @@ export function ScoutingRadarPage({
   const [preContractOnly, setPreContractOnly] = useState<boolean>(false);
   const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
   const [competitionName, setCompetitionName] = useState<string>("");
+  const [searchInput, setSearchInput] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"list" | "chart">("list");
 
@@ -180,6 +183,16 @@ export function ScoutingRadarPage({
   }, [clubId, initialPosition, configuredNeeds]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchInput]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -199,6 +212,7 @@ export function ScoutingRadarPage({
           onlyClubNeeds,
           competitionName: competitionName || undefined,
           marketScope,
+          search: debouncedSearch || undefined,
           limit: 20,
         },
         controller.signal
@@ -238,6 +252,7 @@ export function ScoutingRadarPage({
     onlyClubNeeds,
     competitionName,
     marketScope,
+    debouncedSearch,
   ]);
 
   const activeAdvancedFiltersCount =
@@ -259,6 +274,8 @@ export function ScoutingRadarPage({
     setPreContractOnly(false);
     setOnlyClubNeeds(false);
     setCompetitionName("");
+    setSearchInput("");
+    setDebouncedSearch("");
     onProfileChange("BALANCED");
   }
 
@@ -270,7 +287,7 @@ export function ScoutingRadarPage({
   }> = [
     {
       key: "clubNeeds",
-      label: "Posições carentes do Santa",
+      label: "Carências críticas",
       active: onlyClubNeeds,
       onClick: () => {
         if (onlyClubNeeds) {
@@ -378,13 +395,45 @@ export function ScoutingRadarPage({
   return (
     <div className="space-y-5">
       {/* Page Title */}
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">
-          Radar de Mercado
-        </h1>
-        <p className="mt-0.5 text-sm text-slate-600">
-          Pesquisa unificada por FitScore nas Séries A/B (2026) e C (2025) com filtros sob demanda.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Radar de Mercado
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-600">
+            Pesquisa unificada por FitScore nas Séries A/B (2026) e C (2025) com filtros sob demanda.
+          </p>
+        </div>
+
+        {/* Quick Search by Player or Club Name */}
+        <div className="relative w-full sm:w-80 lg:w-96">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-500"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Buscar atleta ou clube no Radar"
+            maxLength={80}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Buscar atleta ou clube (ex.: Janderson, Palmeiras)..."
+            className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-9 pl-10 text-xs font-medium text-slate-900 shadow-2xs placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+          />
+          {searchInput.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput("");
+                setDebouncedSearch("");
+              }}
+              aria-label="Limpar busca por atleta ou clube"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Market Scope Pills */}

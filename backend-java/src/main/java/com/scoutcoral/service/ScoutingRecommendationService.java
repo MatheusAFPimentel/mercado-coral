@@ -10,14 +10,17 @@ import com.scoutcoral.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 public class ScoutingRecommendationService {
 
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
+    private static final Pattern COMBINING_DIACRITICS = Pattern.compile("\\p{M}+");
 
     public record SectorContext(
             int reliableCount,
@@ -138,6 +141,43 @@ public class ScoutingRecommendationService {
             int limit,
             Long currentUserId
     ) {
+        return recommendPlayers(
+                targetClubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availabilityFilter,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                marketScope,
+                onlyClubNeeds,
+                null,
+                limit,
+                currentUserId
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ScoutingRecommendationResponse recommendPlayers(
+            Long targetClubId,
+            Position position,
+            Integer maxSalaryTier,
+            Integer maxAge,
+            Double minMinutesPct,
+            AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
+            ScoutingProfile profile,
+            Boolean preContractOnly,
+            String competitionName,
+            MarketScope marketScope,
+            Boolean onlyClubNeeds,
+            String search,
+            int limit,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -153,6 +193,7 @@ public class ScoutingRecommendationService {
         String normalizedCompFilter = competitionName != null && !competitionName.isBlank()
                 ? competitionName.trim().toLowerCase(Locale.ROOT)
                 : null;
+        String normalizedSearch = normalizeSearchTerm(search);
 
         if (effectiveMaxSalary < 1 || effectiveMaxSalary > 5) {
             throw new BusinessRuleException("maxSalaryTier deve estar entre 1 e 5.");
@@ -160,7 +201,7 @@ public class ScoutingRecommendationService {
         int effectiveLimit = Math.max(1, Math.min(50, limit));
 
         Set<Position> clubNeedPositions = squadAnalysisService.analyzeClubSquad(targetClubId).positionGaps().stream()
-                .filter(gap -> gap.gapSeverity() == Priority.HIGH || gap.gapSeverity() == Priority.MEDIUM)
+                .filter(gap -> gap.gapSeverity() == Priority.HIGH)
                 .map(PositionGapDto::position)
                 .collect(Collectors.toSet());
 
@@ -176,6 +217,7 @@ public class ScoutingRecommendationService {
                 .filter(stint -> matchesPreferredFoot(stint.getPlayer(), preferredFoot))
                 .filter(stint -> availabilityFilter == null || stint.getAvailabilityStatus() == availabilityFilter)
                 .filter(stint -> matchesCompetition(stint, normalizedCompFilter))
+                .filter(stint -> matchesSearch(stint, normalizedSearch))
                 .filter(stint -> !onlyPreContract || isPreContractStint(stint))
                 .toList();
 
@@ -613,6 +655,26 @@ public class ScoutingRecommendationService {
         }
         String compName = stint.getSeason().getCompetition().getName();
         return compName != null && compName.toLowerCase(Locale.ROOT).contains(normalizedCompFilter);
+    }
+
+    private boolean matchesSearch(PlayerStint stint, String normalizedSearch) {
+        if (normalizedSearch == null) {
+            return true;
+        }
+        String playerName = normalizeSearchTerm(stint.getPlayer().getName());
+        if (playerName != null && playerName.contains(normalizedSearch)) {
+            return true;
+        }
+        String clubName = normalizeSearchTerm(stint.getClub().getName());
+        return clubName != null && clubName.contains(normalizedSearch);
+    }
+
+    private String normalizeSearchTerm(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String decomposed = Normalizer.normalize(raw.trim(), Normalizer.Form.NFD);
+        return COMBINING_DIACRITICS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
     private boolean isPreContractStint(PlayerStint stint) {

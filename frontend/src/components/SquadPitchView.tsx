@@ -1,20 +1,46 @@
-import { useMemo, useState } from "react";
-import { ArrowRight, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  FileText,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
+import { scoutApi } from "../api/client";
 import type {
   Position,
   Priority,
+  RecommendedPlayer,
+  ShortlistItem,
+  ShortlistStatus,
   SquadAnalysisResponse,
   SquadPlayer,
 } from "../types/scout";
-import { FOOT_LABELS, POSITION_LABELS } from "../types/scout";
-import { PriorityBadge } from "./UiPrimitives";
+import {
+  FOOT_LABELS,
+  POSITION_LABELS,
+  SHORTLIST_STATUS_LABELS,
+} from "../types/scout";
+import {
+  DataConfidenceBadge,
+  PriorityBadge,
+} from "./UiPrimitives";
+import { formatDecimalPtBr } from "../utils/modernKpis";
 
 interface Props {
   analysis: SquadAnalysisResponse;
+  shortlist: ShortlistItem[];
   onExplorePosition: (position: Position) => void;
+  onComparePlayer: (playerId: number) => void;
 }
 
 type FormationId = "4-3-3" | "4-2-3-1";
+type PitchMode = "current" | "projected";
 
 interface PitchSlotDef {
   id: string;
@@ -25,6 +51,27 @@ interface PitchSlotDef {
   x: number;
   /** Percentage from top (0..100), attack at top, GK at bottom */
   y: number;
+}
+
+interface SimulatedReinforcement {
+  playerId: number;
+  name: string;
+  position: Position;
+  clubName: string;
+  age: number | null;
+  minutesPct: number | null;
+  avgRating: number | null;
+  fitScore: number | null;
+  source: "shortlist" | "radar";
+  shortlistStatus?: ShortlistStatus | null;
+}
+
+interface XiMetricsSummary {
+  filledCount: number;
+  avgAge: number | null;
+  avgMinutesPct: number | null;
+  avgRating: number | null;
+  ratingSampleSize: number;
 }
 
 const FORMATIONS: Record<FormationId, PitchSlotDef[]> = {
@@ -72,7 +119,8 @@ function getPlayerPriorityScore(player: SquadPlayer): number {
   const minutes2026 =
     player.hasOfficialStats && player.minutesPct !== null ? player.minutesPct : -1;
   const prevMin = player.prevSeasonMinutes ?? 0;
-  const totalMin2026 = player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
+  const totalMin2026 =
+    player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
 
   if (minutes2026 >= 0) {
     return 1_000_000 + minutes2026 * 1_000 + prevMin * 0.2 + totalMin2026 * 0.1;
@@ -99,7 +147,11 @@ function formatPlayerMinutesSummary(player: SquadPlayer): string {
   } else {
     parts.push("2026: sem stats");
   }
-  if (player.prevSeasonMinutes !== null && player.prevSeasonMinutes !== undefined && player.prevSeasonYear) {
+  if (
+    player.prevSeasonMinutes !== null &&
+    player.prevSeasonMinutes !== undefined &&
+    player.prevSeasonYear
+  ) {
     parts.push(
       `${player.prevSeasonYear}: ${player.prevSeasonMinutes.toLocaleString("pt-BR")}'`
     );
@@ -119,7 +171,6 @@ function allocateSquadToFormation(
 ): AllocatedSlot[] {
   const slots = FORMATIONS[formation];
 
-  // Group players by primary position and sort by starter priority
   const byPosition = new Map<Position, SquadPlayer[]>();
   for (const pos of POSITION_ORDER) {
     byPosition.set(pos, []);
@@ -137,7 +188,6 @@ function allocateSquadToFormation(
     byPosition.set(pos, list);
   }
 
-  // Group slot indices by position so we can assign starters and distribute reserves cleanly
   const slotIndicesByPos = new Map<Position, number[]>();
   slots.forEach((slot, idx) => {
     const indices = slotIndicesByPos.get(slot.position) ?? [];
@@ -156,7 +206,6 @@ function allocateSquadToFormation(
     const indices = slotIndicesByPos.get(pos) ?? [];
     if (indices.length === 0 || pool.length === 0) continue;
 
-    // For side-specific slots (LAT / PON), try matching preferred foot first
     const assignedIds = new Set<number>();
 
     if (indices.length === 2 && slots[indices[0]].preferredSide) {
@@ -172,7 +221,9 @@ function allocateSquadToFormation(
       }
       if (rightIdx !== undefined) {
         const rightFootCandidate = pool.find(
-          (p) => !assignedIds.has(p.playerId) && (p.preferredFoot === "RIGHT" || p.preferredFoot === "BOTH")
+          (p) =>
+            !assignedIds.has(p.playerId) &&
+            (p.preferredFoot === "RIGHT" || p.preferredFoot === "BOTH")
         );
         if (rightFootCandidate) {
           result[rightIdx].starter = rightFootCandidate;
@@ -181,7 +232,6 @@ function allocateSquadToFormation(
       }
     }
 
-    // Fill any remaining starter slots in priority order
     const remaining = pool.filter((p) => !assignedIds.has(p.playerId));
     let remCursor = 0;
     for (const idx of indices) {
@@ -191,10 +241,8 @@ function allocateSquadToFormation(
       }
     }
 
-    // Remaining players become reserves attached to the primary slot(s) of this position
     const reserves = remaining.slice(remCursor);
     if (reserves.length > 0) {
-      // Attach reserves to the first slot of this position (keeps chips clean & consolidated)
       result[indices[0]].reserves = reserves;
     }
   }
@@ -202,19 +250,101 @@ function allocateSquadToFormation(
   return result;
 }
 
-export function SquadPitchView({ analysis, onExplorePosition }: Props) {
+function computeXiMetrics(
+  entries: Array<{
+    age: number | null;
+    minutesPct: number | null;
+    avgRating: number | null;
+  } | null>
+): XiMetricsSummary {
+  let filledCount = 0;
+  let ageSum = 0;
+  let ageCount = 0;
+  let minSum = 0;
+  let minCount = 0;
+  let ratingSum = 0;
+  let ratingCount = 0;
+
+  for (const entry of entries) {
+    if (!entry) continue;
+    filledCount += 1;
+    if (entry.age !== null && entry.age > 0) {
+      ageSum += entry.age;
+      ageCount += 1;
+    }
+    if (entry.minutesPct !== null && Number.isFinite(entry.minutesPct)) {
+      minSum += entry.minutesPct;
+      minCount += 1;
+    }
+    if (entry.avgRating !== null && entry.avgRating > 0) {
+      ratingSum += entry.avgRating;
+      ratingCount += 1;
+    }
+  }
+
+  return {
+    filledCount,
+    avgAge: ageCount > 0 ? ageSum / ageCount : null,
+    avgMinutesPct: minCount > 0 ? minSum / minCount : null,
+    avgRating: ratingCount > 0 ? ratingSum / ratingCount : null,
+    ratingSampleSize: ratingCount,
+  };
+}
+
+function formatSignedDelta(
+  before: number | null,
+  after: number | null,
+  decimals: number,
+  suffix = ""
+): { text: string; diff: number } | null {
+  if (before === null || after === null) return null;
+  const diff = after - before;
+  if (Math.abs(diff) < 0.01) {
+    return { text: `0${suffix}`, diff: 0 };
+  }
+  const sign = diff > 0 ? "+" : "-";
+  return {
+    text: `${sign}${formatDecimalPtBr(Math.abs(diff), decimals)}${suffix}`,
+    diff,
+  };
+}
+
+export function SquadPitchView({
+  analysis,
+  shortlist,
+  onExplorePosition,
+  onComparePlayer,
+}: Props) {
   const [formation, setFormation] = useState<FormationId>("4-3-3");
+  const [pitchMode, setPitchMode] = useState<PitchMode>("current");
+
+  // Master-Detail state (current mode & Depth Matrix click)
+  const [focusedPosition, setFocusedPosition] = useState<Position | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+
+  // Simulator state (projected mode)
+  const [simulatedBySlot, setSimulatedBySlot] = useState<
+    Record<string, SimulatedReinforcement>
+  >({});
+  const [activeSimSlotId, setActiveSimSlotId] = useState<string | null>(null);
+
+  // On-demand Top 3 Radar cache per position
+  const radarCacheRef = useRef<Partial<Record<Position, RecommendedPlayer[]>>>({});
+  const [radarByPos, setRadarByPos] = useState<
+    Partial<Record<Position, RecommendedPlayer[]>>
+  >({});
+  const [loadingRadarPos, setLoadingRadarPos] = useState<Position | null>(null);
+  const [radarError, setRadarError] = useState<string | null>(null);
 
   const allocatedSlots = useMemo(
     () => allocateSquadToFormation(analysis.players, formation),
     [analysis.players, formation]
   );
 
-  const selectedSlot = useMemo(() => {
-    if (!selectedSlotId) return null;
-    return allocatedSlots.find((s) => s.slot.id === selectedSlotId) ?? null;
-  }, [allocatedSlots, selectedSlotId]);
+  const activeSimSlot = useMemo(() => {
+    if (!activeSimSlotId) return null;
+    return allocatedSlots.find((s) => s.slot.id === activeSimSlotId) ?? null;
+  }, [allocatedSlots, activeSimSlotId]);
 
   const gapByPosition = useMemo(() => {
     const map = new Map<Position, (typeof analysis.positionGaps)[number]>();
@@ -223,6 +353,91 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
     }
     return map;
   }, [analysis.positionGaps]);
+
+  const playersByPosition = useMemo(() => {
+    const map = new Map<Position, SquadPlayer[]>();
+    for (const pos of POSITION_ORDER) {
+      map.set(pos, []);
+    }
+    for (const player of analysis.players) {
+      const list = map.get(player.primaryPosition) ?? [];
+      list.push(player);
+      map.set(player.primaryPosition, list);
+    }
+    for (const [pos, list] of map.entries()) {
+      list.sort((a, b) => {
+        const diff = getPlayerPriorityScore(b) - getPlayerPriorityScore(a);
+        return diff !== 0 ? diff : a.name.localeCompare(b.name, "pt-BR");
+      });
+      map.set(pos, list);
+    }
+    return map;
+  }, [analysis.players]);
+
+  // Starter IDs in current formation to identify Starters vs Reserves in Master-Detail
+  const starterIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const item of allocatedSlots) {
+      if (item.starter) {
+        ids.add(item.starter.playerId);
+      }
+    }
+    return ids;
+  }, [allocatedSlots]);
+
+  // Load Top 3 Radar recommendations on demand when a slot is opened in XI Projetado mode
+  useEffect(() => {
+    if (pitchMode !== "projected" || !activeSimSlot) return;
+    const targetPos = activeSimSlot.slot.position;
+
+    if (radarCacheRef.current[targetPos]) {
+      setRadarError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoadingRadarPos(targetPos);
+    setRadarError(null);
+
+    scoutApi
+      .getRecommendations(
+        {
+          clubId: analysis.club.id,
+          position: targetPos,
+          limit: 3,
+        },
+        controller.signal
+      )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        radarCacheRef.current[targetPos] = res.recommendations;
+        setRadarByPos((prev) => ({
+          ...prev,
+          [targetPos]: res.recommendations,
+        }));
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setRadarError(
+            err instanceof Error
+              ? err.message
+              : "Não foi possível carregar sugestões do Radar."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingRadarPos((curr) => (curr === targetPos ? null : curr));
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [pitchMode, activeSimSlot, analysis.club.id]);
 
   const totalRecommended = useMemo(
     () => Object.values(RECOMMENDED_DEPTH).reduce((acc, v) => acc + v, 0),
@@ -241,442 +456,1233 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
     [allocatedSlots]
   );
 
+  // Active simulations valid for the current formation
+  const activeSimulations = useMemo(() => {
+    return allocatedSlots
+      .map((item) => ({
+        slot: item.slot,
+        starter: item.starter,
+        sim: simulatedBySlot[item.slot.id] ?? null,
+      }))
+      .filter((entry): entry is { slot: PitchSlotDef; starter: SquadPlayer | null; sim: SimulatedReinforcement } => entry.sim !== null);
+  }, [allocatedSlots, simulatedBySlot]);
+
+  const simulatedCount = activeSimulations.length;
+
+  // Before × After XI metrics
+  const xiBeforeMetrics = useMemo(() => {
+    return computeXiMetrics(
+      allocatedSlots.map(({ starter }) =>
+        starter
+          ? {
+              age: starter.age,
+              minutesPct:
+                starter.hasOfficialStats && starter.minutesPct !== null
+                  ? starter.minutesPct
+                  : null,
+              avgRating:
+                starter.hasOfficialStats && starter.avgRating != null
+                  ? starter.avgRating
+                  : null,
+            }
+          : null
+      )
+    );
+  }, [allocatedSlots]);
+
+  const xiAfterMetrics = useMemo(() => {
+    return computeXiMetrics(
+      allocatedSlots.map(({ slot, starter }) => {
+        const sim = simulatedBySlot[slot.id];
+        if (sim) {
+          return {
+            age: sim.age,
+            minutesPct: sim.minutesPct,
+            avgRating: sim.avgRating,
+          };
+        }
+        return starter
+          ? {
+              age: starter.age,
+              minutesPct:
+                starter.hasOfficialStats && starter.minutesPct !== null
+                  ? starter.minutesPct
+                  : null,
+              avgRating:
+                starter.hasOfficialStats && starter.avgRating != null
+                  ? starter.avgRating
+                  : null,
+            }
+          : null;
+      })
+    );
+  }, [allocatedSlots, simulatedBySlot]);
+
+  const ageDelta = formatSignedDelta(xiBeforeMetrics.avgAge, xiAfterMetrics.avgAge, 1, " a");
+  const minutesDelta = formatSignedDelta(
+    xiBeforeMetrics.avgMinutesPct,
+    xiAfterMetrics.avgMinutesPct,
+    0,
+    " p.p."
+  );
+  const ratingDelta = formatSignedDelta(
+    xiBeforeMetrics.avgRating,
+    xiAfterMetrics.avgRating,
+    2
+  );
+
+  function handleSelectFormation(nextFormation: FormationId) {
+    setFormation(nextFormation);
+    setSelectedSlotId(null);
+    const validIds = new Set(FORMATIONS[nextFormation].map((s) => s.id));
+    setActiveSimSlotId((prev) => (prev && validIds.has(prev) ? prev : null));
+  }
+
+  function handleSwitchMode(nextMode: PitchMode) {
+    setPitchMode(nextMode);
+    if (nextMode === "current") {
+      setActiveSimSlotId(null);
+    } else {
+      setFocusedPosition(null);
+      setSelectedSlotId(null);
+    }
+  }
+
+  function handleSlotClick(slot: PitchSlotDef) {
+    if (pitchMode === "projected") {
+      setActiveSimSlotId((prev) => (prev === slot.id ? null : slot.id));
+      return;
+    }
+    const isSame = selectedSlotId === slot.id;
+    setSelectedSlotId(isSame ? null : slot.id);
+    setFocusedPosition(isSame ? null : slot.position);
+  }
+
+  function handleDepthRowClick(pos: Position) {
+    if (pitchMode === "projected") {
+      // In projected mode, open the first slot of that position for simulation
+      const matchingSlot = allocatedSlots.find((s) => s.slot.position === pos);
+      if (matchingSlot) {
+        setActiveSimSlotId(matchingSlot.slot.id);
+      }
+      return;
+    }
+    setSelectedSlotId(null);
+    setFocusedPosition((prev) => (prev === pos ? null : pos));
+  }
+
+  function handleApplySimulation(slotId: string, candidate: SimulatedReinforcement) {
+    setSimulatedBySlot((prev) => ({
+      ...prev,
+      [slotId]: candidate,
+    }));
+  }
+
+  function handleClearSlotSimulation(slotId: string) {
+    setSimulatedBySlot((prev) => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+  }
+
+  function handleResetSimulations() {
+    setSimulatedBySlot({});
+    setActiveSimSlotId(null);
+  }
+
+  const focusedPlayers = focusedPosition ? (playersByPosition.get(focusedPosition) ?? []) : [];
+
+  // Candidates for active simulation slot
+  const activeSimRadarCandidates = activeSimSlot
+    ? (radarByPos[activeSimSlot.slot.position] ?? [])
+    : [];
+
+  const activeSimShortlistItems = useMemo(() => {
+    if (!activeSimSlot) return [];
+    return shortlist.filter((item) => item.position === activeSimSlot.slot.position);
+  }, [activeSimSlot, shortlist]);
+
+  const radarByPlayerId = useMemo(() => {
+    const map = new Map<number, RecommendedPlayer>();
+    for (const rec of activeSimRadarCandidates) {
+      map.set(rec.playerId, rec);
+    }
+    return map;
+  }, [activeSimRadarCandidates]);
+
   return (
-    <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
-      {/* Left Column: Tactical Pitch */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Campinho Tático — {analysis.club.name}
-            </h2>
-            <p className="text-xs text-slate-600">
-              Titular principal por minutagem (2026 / histórico 2025) e reservas por setor.
-            </p>
+    <div className="space-y-5">
+      {/* Executive Before × After Impact Strip (visible in XI Projetado mode) */}
+      {pitchMode === "projected" && (
+        <section
+          aria-label="Impacto no XI Titular (Antes × Depois)"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-red-600 text-white">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Impacto no XI Titular (Antes × Depois)
+                </h3>
+                <p className="text-xs text-slate-600">
+                  {simulatedCount > 0
+                    ? `Simulando ${simulatedCount} ${simulatedCount === 1 ? "reforço" : "reforços"} no esquema ${formation}.`
+                    : "Clique em qualquer uma das 11 vagas no campinho para simular reforços da Shortlist ou do Top 3 do Radar."}
+                </p>
+              </div>
+            </div>
+
+            {simulatedCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetSimulations}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-600 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Resetar simulação
+              </button>
+            )}
           </div>
 
-          <div
-            role="group"
-            aria-label="Selecionar formação tática"
-            className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5"
-          >
-            {(["4-3-3", "4-2-3-1"] as FormationId[]).map((id) => {
-              const active = formation === id;
-              return (
+          {/* 4 KPI Comparison Tiles */}
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {/* Idade Média */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                Idade Média do XI
+              </p>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xs text-slate-500">
+                  {xiBeforeMetrics.avgAge !== null
+                    ? formatDecimalPtBr(xiBeforeMetrics.avgAge, 1)
+                    : "—"}
+                </span>
+                <span className="text-xs text-slate-400" aria-hidden="true">
+                  →
+                </span>
+                <span className="text-base font-bold text-slate-900">
+                  {xiAfterMetrics.avgAge !== null
+                    ? `${formatDecimalPtBr(xiAfterMetrics.avgAge, 1)} a`
+                    : "—"}
+                </span>
+              </div>
+              {simulatedCount > 0 && ageDelta && (
+                <p
+                  className={`mt-1 text-[11px] font-semibold tabular-nums ${
+                    ageDelta.diff < 0
+                      ? "text-emerald-700"
+                      : ageDelta.diff > 0
+                        ? "text-amber-700"
+                        : "text-slate-500"
+                  }`}
+                >
+                  {ageDelta.text}
+                </p>
+              )}
+            </div>
+
+            {/* Minutagem Média 2026 */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                Minutagem Média (2026)
+              </p>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xs text-slate-500">
+                  {xiBeforeMetrics.avgMinutesPct !== null
+                    ? `${Math.round(xiBeforeMetrics.avgMinutesPct)}%`
+                    : "—"}
+                </span>
+                <span className="text-xs text-slate-400" aria-hidden="true">
+                  →
+                </span>
+                <span className="text-base font-bold text-slate-900">
+                  {xiAfterMetrics.avgMinutesPct !== null
+                    ? `${Math.round(xiAfterMetrics.avgMinutesPct)}%`
+                    : "—"}
+                </span>
+              </div>
+              {simulatedCount > 0 && minutesDelta && (
+                <p
+                  className={`mt-1 text-[11px] font-semibold tabular-nums ${
+                    minutesDelta.diff > 0
+                      ? "text-emerald-700"
+                      : minutesDelta.diff < 0
+                        ? "text-amber-700"
+                        : "text-slate-500"
+                  }`}
+                >
+                  {minutesDelta.text}
+                </p>
+              )}
+            </div>
+
+            {/* Nota Média */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                Nota Média (com stats)
+              </p>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xs text-slate-500">
+                  {xiBeforeMetrics.avgRating !== null
+                    ? formatDecimalPtBr(xiBeforeMetrics.avgRating, 2)
+                    : "—"}
+                </span>
+                <span className="text-xs text-slate-400" aria-hidden="true">
+                  →
+                </span>
+                <span className="text-base font-bold text-slate-900">
+                  {xiAfterMetrics.avgRating !== null
+                    ? formatDecimalPtBr(xiAfterMetrics.avgRating, 2)
+                    : "—"}
+                </span>
+              </div>
+              {simulatedCount > 0 && ratingDelta ? (
+                <p
+                  className={`mt-1 text-[11px] font-semibold tabular-nums ${
+                    ratingDelta.diff > 0
+                      ? "text-emerald-700"
+                      : ratingDelta.diff < 0
+                        ? "text-amber-700"
+                        : "text-slate-500"
+                  }`}
+                >
+                  {ratingDelta.text}
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] tabular-nums text-slate-500">
+                  {xiAfterMetrics.ratingSampleSize} atletas com nota
+                </p>
+              )}
+            </div>
+
+            {/* Vagas Simuladas */}
+            <div className="rounded-xl border border-red-200 bg-red-50/50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-red-800">
+                Vagas Simuladas
+              </p>
+              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-base font-bold text-red-700">
+                  {simulatedCount}/11
+                </span>
+                <span className="text-xs text-slate-600">
+                  · XI {xiAfterMetrics.filledCount}/11
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-red-700">
+                {simulatedCount === 0
+                  ? "Selecione uma vaga abaixo"
+                  : `${xiBeforeMetrics.filledCount}/11 → ${xiAfterMetrics.filledCount}/11 preenchidas`}
+              </p>
+            </div>
+          </div>
+
+          {/* Active Simulated Players Strip with Direct "Abrir Dossiê" CTA */}
+          {activeSimulations.length > 0 && (
+            <div className="mt-3.5 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
+              {activeSimulations.map(({ slot, sim }) => (
+                <div
+                  key={slot.id}
+                  className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3 py-1.5 text-xs"
+                >
+                  <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                    {slot.label}
+                  </span>
+                  <span className="font-semibold text-slate-900">{sim.name}</span>
+                  <span className="text-slate-600">({sim.clubName})</span>
+                  <button
+                    type="button"
+                    onClick={() => onComparePlayer(sim.playerId)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    <FileText className="h-3 w-3" aria-hidden="true" />
+                    Abrir Dossiê
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleClearSlotSimulation(slot.id)}
+                    aria-label={`Remover simulação de ${sim.name} na vaga ${slot.label}`}
+                    className="rounded-md p-0.5 text-slate-500 transition hover:bg-red-100 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Main 12-Col Layout: Pitch (7) + Selector / Depth Matrix (5) */}
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        {/* Left Column: Tactical Pitch + Master-Detail */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Campinho Tático — {analysis.club.name}
+              </h2>
+              <p className="text-xs text-slate-600">
+                {pitchMode === "projected"
+                  ? "Clique em qualquer vaga para simular reforços no XI titular."
+                  : "Titular principal por minutagem (2026 / histórico 2025) e reservas por setor."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Mode Toggle: Elenco Atual | XI Projetado */}
+              <div
+                role="group"
+                aria-label="Modo do campinho"
+                className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+              >
                 <button
-                  key={id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setFormation(id);
-                    setSelectedSlotId(null);
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold tabular-nums transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
-                    active
+                  aria-pressed={pitchMode === "current"}
+                  onClick={() => handleSwitchMode("current")}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                    pitchMode === "current"
                       ? "bg-slate-900 text-white shadow-xs"
                       : "text-slate-700 hover:text-slate-900"
                   }`}
                 >
-                  {id}
+                  Elenco Atual
                 </button>
+                <button
+                  type="button"
+                  aria-pressed={pitchMode === "projected"}
+                  onClick={() => handleSwitchMode("projected")}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                    pitchMode === "projected"
+                      ? "bg-red-600 text-white shadow-xs"
+                      : "text-slate-700 hover:text-slate-900"
+                  }`}
+                >
+                  <span>XI Projetado</span>
+                  {simulatedCount > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none ${
+                        pitchMode === "projected"
+                          ? "bg-white/20 text-white"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {simulatedCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Formation Toggle: 4-3-3 | 4-2-3-1 */}
+              <div
+                role="group"
+                aria-label="Selecionar formação tática"
+                className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+              >
+                {(["4-3-3", "4-2-3-1"] as FormationId[]).map((id) => {
+                  const active = formation === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectFormation(id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold tabular-nums transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                        active
+                          ? "bg-slate-900 text-white shadow-xs"
+                          : "text-slate-700 hover:text-slate-900"
+                      }`}
+                    >
+                      {id}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Executive Dark Emerald Pitch */}
+          <div className="relative mt-4 aspect-[4/4.8] w-full overflow-hidden rounded-2xl border border-emerald-900/80 bg-emerald-950 shadow-inner sm:aspect-[4/4.3]">
+            {/* Subtle grass mowing stripes */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-20"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 36px, transparent 36px, transparent 72px)",
+              }}
+            />
+
+            {/* Clean SVG Pitch Markings */}
+            <svg
+              viewBox="0 0 400 460"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              <rect
+                x="16"
+                y="16"
+                width="368"
+                height="428"
+                rx="4"
+                fill="none"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.5"
+              />
+              <line
+                x1="16"
+                y1="230"
+                x2="384"
+                y2="230"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.5"
+              />
+              <circle
+                cx="200"
+                cy="230"
+                r="42"
+                fill="none"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.5"
+              />
+              <circle cx="200" cy="230" r="2.5" fill="rgba(255,255,255,0.35)" />
+              <rect
+                x="104"
+                y="16"
+                width="192"
+                height="68"
+                fill="none"
+                stroke="rgba(255,255,255,0.2)"
+                strokeWidth="1.5"
+              />
+              <rect
+                x="148"
+                y="16"
+                width="104"
+                height="26"
+                fill="none"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1.2"
+              />
+              <path
+                d="M 164 84 A 40 40 0 0 0 236 84"
+                fill="none"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1.2"
+              />
+              <rect
+                x="104"
+                y="376"
+                width="192"
+                height="68"
+                fill="none"
+                stroke="rgba(255,255,255,0.2)"
+                strokeWidth="1.5"
+              />
+              <rect
+                x="148"
+                y="418"
+                width="104"
+                height="26"
+                fill="none"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1.2"
+              />
+              <path
+                d="M 164 376 A 40 40 0 0 1 236 376"
+                fill="none"
+                stroke="rgba(255,255,255,0.18)"
+                strokeWidth="1.2"
+              />
+            </svg>
+
+            {/* Tactical Slots */}
+            {allocatedSlots.map(({ slot, starter, reserves }) => {
+              const simulated =
+                pitchMode === "projected" ? (simulatedBySlot[slot.id] ?? null) : null;
+              const isSelected =
+                pitchMode === "projected"
+                  ? activeSimSlotId === slot.id
+                  : selectedSlotId === slot.id || focusedPosition === slot.position;
+
+              // Simulated slot card (Coral badge SIMULADO + inline undo button)
+              if (simulated) {
+                const simMetricText =
+                  simulated.minutesPct !== null
+                    ? `${Math.round(simulated.minutesPct)}%`
+                    : simulated.fitScore !== null
+                      ? `Fit ${Math.round(simulated.fitScore)}`
+                      : "Alvo";
+
+                return (
+                  <div
+                    key={slot.id}
+                    style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                  >
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => handleSlotClick(slot)}
+                        aria-expanded={isSelected}
+                        title={`Simulado: ${simulated.name} (${simulated.clubName}) — clique para trocar`}
+                        className={`flex flex-col items-center rounded-xl border-2 px-2 py-1.5 text-center shadow-md transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-2.5 ${
+                          isSelected
+                            ? "border-white bg-red-950/95 ring-2 ring-red-500/70"
+                            : "border-red-500 bg-slate-950/95 hover:border-red-400 hover:bg-slate-900"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <span className="rounded bg-red-600 px-1 py-0.5 text-[8px] font-extrabold uppercase tracking-wider leading-none text-white">
+                            SIMULADO
+                          </span>
+                          <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
+                            {simMetricText}
+                          </span>
+                        </div>
+                        <span className="mt-1 max-w-[96px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[116px]">
+                          {shortDisplayName(simulated.name)}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearSlotSimulation(slot.id);
+                        }}
+                        aria-label={`Desfazer simulação de ${simulated.name}`}
+                        title="Desfazer simulação nesta vaga"
+                        className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full border border-white/40 bg-slate-900 text-white shadow transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              // Empty slot
+              if (!starter) {
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() =>
+                      pitchMode === "projected"
+                        ? handleSlotClick(slot)
+                        : onExplorePosition(slot.position)
+                    }
+                    title={
+                      pitchMode === "projected"
+                        ? `Simular reforço para ${POSITION_LABELS[slot.position]}`
+                        : `Sem ${POSITION_LABELS[slot.position]} disponível — clique para buscar no Radar`
+                    }
+                    style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 rounded-xl border border-dashed px-2.5 py-1.5 text-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 ${
+                      isSelected
+                        ? "border-red-400 bg-red-950/90 ring-2 ring-red-500/60"
+                        : "border-red-400/70 bg-slate-950/65 hover:border-red-400 hover:bg-red-950/75"
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-red-300">
+                      {slot.label}
+                    </span>
+                    <span className="text-[10px] font-medium text-white/90 whitespace-nowrap">
+                      {pitchMode === "projected" ? "+ Simular" : "+ Buscar"}
+                    </span>
+                  </button>
+                );
+              }
+
+              const hasMin2026 = starter.hasOfficialStats && starter.minutesPct !== null;
+              const badgeText = hasMin2026
+                ? `${Math.round(starter.minutesPct!)}%`
+                : starter.prevSeasonMinutes != null
+                  ? `${starter.prevSeasonMinutes.toLocaleString("pt-BR")}'`
+                  : "s/ stats";
+
+              return (
+                <div
+                  key={slot.id}
+                  style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSlotClick(slot)}
+                    aria-expanded={isSelected}
+                    title={
+                      pitchMode === "projected"
+                        ? `${starter.name} (${starter.primaryPosition}) — clique para simular reforço nesta vaga`
+                        : `${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}`
+                    }
+                    className={`flex flex-col items-center rounded-xl border px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-2.5 ${
+                      isSelected
+                        ? "border-red-500 bg-slate-900 ring-2 ring-red-500/50"
+                        : pitchMode === "projected"
+                          ? "border-white/30 bg-slate-950/85 hover:border-red-400 hover:bg-slate-900"
+                          : "border-white/20 bg-slate-950/85 hover:border-white/50 hover:bg-slate-900"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      <span className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
+                        {slot.label}
+                      </span>
+                      <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
+                        {badgeText}
+                      </span>
+                    </div>
+                    <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
+                      {shortDisplayName(starter.name)}
+                    </span>
+                  </button>
+
+                  {/* Reserves chip (current mode) */}
+                  {pitchMode === "current" && reserves.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSlotClick(slot)}
+                      title={`Reservas (${slot.position}): ${reserves
+                        .map((r) => `${r.name} (${formatPlayerMinutesSummary(r)})`)
+                        .join(" | ")}`}
+                      className={`mt-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 ${
+                        isSelected
+                          ? "border-red-400 bg-red-600 text-white"
+                          : "border-emerald-300/35 bg-emerald-900/90 text-emerald-100 hover:bg-emerald-800"
+                      }`}
+                    >
+                      +{reserves.length} {reserves.length === 1 ? "reserva" : "reservas"}
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
-        </div>
 
-        {/* Executive Dark Emerald Pitch */}
-        <div className="relative mt-4 aspect-[4/4.8] w-full overflow-hidden rounded-2xl border border-emerald-900/80 bg-emerald-950 shadow-inner sm:aspect-[4/4.3]">
-          {/* Subtle grass mowing stripes */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 36px, transparent 36px, transparent 72px)",
-            }}
-          />
+          {/* Pitch Footer */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <Users className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <span>
+                <strong>
+                  {pitchMode === "projected" ? xiAfterMetrics.filledCount : startersFilledCount}/11
+                </strong>{" "}
+                vagas preenchidas no {formation} ·{" "}
+                <strong>{analysis.squadSize}</strong> atletas reais no elenco
+              </span>
+            </span>
+            <span className="text-[11px] text-slate-500">
+              {pitchMode === "projected"
+                ? "Clique em qualquer vaga para simular reforço"
+                : "Clique em uma vaga ou na Matriz para detalhar o setor"}
+            </span>
+          </div>
 
-          {/* Clean SVG Pitch Markings */}
-          <svg
-            viewBox="0 0 400 460"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-          >
-            {/* Outer boundary */}
-            <rect
-              x="16"
-              y="16"
-              width="368"
-              height="428"
-              rx="4"
-              fill="none"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1.5"
-            />
-            {/* Halfway line */}
-            <line
-              x1="16"
-              y1="230"
-              x2="384"
-              y2="230"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1.5"
-            />
-            {/* Center circle & spot */}
-            <circle
-              cx="200"
-              cy="230"
-              r="42"
-              fill="none"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1.5"
-            />
-            <circle cx="200" cy="230" r="2.5" fill="rgba(255,255,255,0.35)" />
-
-            {/* Top penalty area (Attack) */}
-            <rect
-              x="104"
-              y="16"
-              width="192"
-              height="68"
-              fill="none"
-              stroke="rgba(255,255,255,0.2)"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="148"
-              y="16"
-              width="104"
-              height="26"
-              fill="none"
-              stroke="rgba(255,255,255,0.18)"
-              strokeWidth="1.2"
-            />
-            <path
-              d="M 164 84 A 40 40 0 0 0 236 84"
-              fill="none"
-              stroke="rgba(255,255,255,0.18)"
-              strokeWidth="1.2"
-            />
-
-            {/* Bottom penalty area (Defense / GK) */}
-            <rect
-              x="104"
-              y="376"
-              width="192"
-              height="68"
-              fill="none"
-              stroke="rgba(255,255,255,0.2)"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="148"
-              y="418"
-              width="104"
-              height="26"
-              fill="none"
-              stroke="rgba(255,255,255,0.18)"
-              strokeWidth="1.2"
-            />
-            <path
-              d="M 164 376 A 40 40 0 0 1 236 376"
-              fill="none"
-              stroke="rgba(255,255,255,0.18)"
-              strokeWidth="1.2"
-            />
-          </svg>
-
-          {/* Tactical Slots */}
-          {allocatedSlots.map(({ slot, starter, reserves }) => {
-            const isSelected = selectedSlotId === slot.id;
-
-            if (!starter) {
-              return (
-                <button
-                  key={slot.id}
-                  type="button"
-                  onClick={() => onExplorePosition(slot.position)}
-                  title={`Sem ${POSITION_LABELS[slot.position]} disponível para esta vaga — clique para buscar no Radar`}
-                  style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                  className="group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 rounded-xl border border-dashed border-red-400/70 bg-slate-950/65 px-2.5 py-1.5 text-center transition hover:border-red-400 hover:bg-red-950/75 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-red-300">
-                    {slot.label}
+          {/* Master-Detail Panel (current mode: shows all Santa Cruz players in selected position) */}
+          {pitchMode === "current" && focusedPosition && (
+            <div
+              role="region"
+              aria-label={`Atletas do elenco na posição ${POSITION_LABELS[focusedPosition]}`}
+              className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
+                    {focusedPosition}
                   </span>
-                  <span className="text-[10px] font-medium text-white/85 whitespace-nowrap">
-                    + Buscar
+                  <span className="text-xs font-semibold text-slate-900">
+                    {POSITION_LABELS[focusedPosition]} — Elenco Atual ({focusedPlayers.length})
                   </span>
-                </button>
-              );
-            }
-
-            const hasMin2026 = starter.hasOfficialStats && starter.minutesPct !== null;
-            const badgeText = hasMin2026
-              ? `${Math.round(starter.minutesPct!)}%`
-              : starter.prevSeasonMinutes != null
-                ? `${starter.prevSeasonMinutes.toLocaleString("pt-BR")}'`
-                : "s/ stats";
-
-            return (
-              <div
-                key={slot.id}
-                style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedSlotId((prev) => (prev === slot.id ? null : slot.id))
-                  }
-                  aria-expanded={isSelected}
-                  title={`${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}`}
-                  className={`flex flex-col items-center rounded-xl border px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-2.5 ${
-                    isSelected
-                      ? "border-red-500 bg-slate-900 ring-2 ring-red-500/40"
-                      : "border-white/20 bg-slate-950/85 hover:border-white/50 hover:bg-slate-900"
-                  }`}
-                >
-                  <div className="flex items-center gap-1">
-                    <span className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
-                      {slot.label}
-                    </span>
-                    <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
-                      {badgeText}
-                    </span>
-                  </div>
-                  <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
-                    {shortDisplayName(starter.name)}
-                  </span>
-                </button>
-
-                {/* Reserves chip */}
-                {reserves.length > 0 && (
+                </div>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      setSelectedSlotId((prev) => (prev === slot.id ? null : slot.id))
-                    }
-                    title={`Reservas (${slot.position}): ${reserves
-                      .map((r) => `${r.name} (${formatPlayerMinutesSummary(r)})`)
-                      .join(" | ")}`}
-                    className={`mt-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 ${
-                      isSelected
-                        ? "border-red-400 bg-red-600 text-white"
-                        : "border-emerald-300/35 bg-emerald-900/90 text-emerald-100 hover:bg-emerald-800"
-                    }`}
+                    onClick={() => onExplorePosition(focusedPosition)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                   >
-                    +{reserves.length} {reserves.length === 1 ? "reserva" : "reservas"}
+                    Buscar no Radar
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFocusedPosition(null);
+                      setSelectedSlotId(null);
+                    }}
+                    aria-label="Fechar detalhe da posição"
+                    className="rounded-lg p-1 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Pitch Footer & Selected Sector Inspector */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <Users className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>
-              <strong>{startersFilledCount}/11</strong> vagas preenchidas no {formation} ·{" "}
-              <strong>{analysis.squadSize}</strong> atletas reais no elenco
-            </span>
-          </span>
-          <span className="text-[11px] text-slate-500">
-            Clique em qualquer posição para ver titular e reservas
-          </span>
-        </div>
-
-        {selectedSlot && selectedSlot.starter && (
-          <div
-            role="region"
-            aria-label={`Detalhes do setor ${POSITION_LABELS[selectedSlot.slot.position]}`}
-            className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
-                  {selectedSlot.slot.position}
-                </span>
-                <span className="text-xs font-semibold text-slate-900">
-                  {POSITION_LABELS[selectedSlot.slot.position]} — Titular &amp; Opções
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onExplorePosition(selectedSlot.slot.position)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:text-red-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-              >
-                Buscar no Radar
-                <ArrowRight className="h-3 w-3" aria-hidden="true" />
-              </button>
+              {focusedPlayers.length === 0 ? (
+                <p className="mt-2.5 text-xs text-slate-600">
+                  Nenhum atleta cadastrado nesta posição no elenco atual.
+                </p>
+              ) : (
+                <ul className="mt-2.5 divide-y divide-slate-200/80">
+                  {focusedPlayers.map((player) => {
+                    const isStarter = starterIds.has(player.playerId);
+                    return (
+                      <li
+                        key={player.playerId}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-0 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                              isStarter
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-slate-200 text-slate-700"
+                            }`}
+                          >
+                            {isStarter ? "Titular" : "Reserva"}
+                          </span>
+                          <span className="font-semibold text-slate-900">{player.name}</span>
+                          {player.age !== null && (
+                            <span className="tabular-nums text-slate-500">
+                              {player.age} anos
+                            </span>
+                          )}
+                          {player.preferredFoot && (
+                            <span className="text-slate-500">
+                              · {FOOT_LABELS[player.preferredFoot]}
+                            </span>
+                          )}
+                          <DataConfidenceBadge
+                            confidence={player.dataConfidence}
+                            source={player.dataSource}
+                            note={player.sourceNote}
+                            labelOverride={
+                              player.dataConfidence === "OFFICIAL"
+                                ? "Anunciado"
+                                : player.dataConfidence === "NEWS_RUMOR"
+                                  ? "Imprensa"
+                                  : undefined
+                            }
+                          />
+                        </div>
+                        <span className="tabular-nums font-medium text-slate-700">
+                          {formatPlayerMinutesSummary(player)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-
-            <ul className="mt-2.5 divide-y divide-slate-200/80">
-              {[selectedSlot.starter, ...selectedSlot.reserves].map((player, idx) => (
-                <li
-                  key={player.playerId}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0 text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                        idx === 0
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-slate-200 text-slate-700"
-                      }`}
-                    >
-                      {idx === 0 ? "Titular" : "Reserva"}
-                    </span>
-                    <span className="font-semibold text-slate-900">{player.name}</span>
-                    {player.age !== null && (
-                      <span className="tabular-nums text-slate-500">{player.age} anos</span>
-                    )}
-                    {player.preferredFoot && (
-                      <span className="text-slate-500">
-                        · {FOOT_LABELS[player.preferredFoot]}
-                      </span>
-                    )}
-                  </div>
-                  <span className="tabular-nums font-medium text-slate-700">
-                    {formatPlayerMinutesSummary(player)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* Right Column: Positional Depth Matrix */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Matriz de Profundidade
-            </h2>
-            <p className="text-xs text-slate-600">
-              Mínimo recomendado para temporada completa de Série B ({totalRecommended} atletas).
-            </p>
-          </div>
-          <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-right tabular-nums text-white">
-            <div className="text-[10px] uppercase tracking-wider text-slate-300">Elenco</div>
-            <div className="text-sm font-bold leading-tight">
-              {analysis.squadSize}/{totalRecommended}
-            </div>
-          </div>
-        </div>
-
-        {/* Summary strip */}
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-          {deficitPositionsCount > 0 ? (
-            <span>
-              <strong className="font-semibold text-red-700 tabular-nums">
-                {deficitPositionsCount}{" "}
-                {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
-              </strong>{" "}
-              do mínimo recomendado para a Série B.
-            </span>
-          ) : (
-            <span className="font-medium text-emerald-800">
-              Todos os setores atingiram o mínimo quantitativo recomendado.
-            </span>
           )}
         </div>
 
-        {/* 7 Position Rows */}
-        <div className="mt-3.5 divide-y divide-slate-100">
-          {POSITION_ORDER.map((pos) => {
-            const gap = gapByPosition.get(pos);
-            const currentCount =
-              gap?.totalPlayers ??
-              analysis.players.filter((p) => p.primaryPosition === pos).length;
-            const recommended = RECOMMENDED_DEPTH[pos];
-            const missing = Math.max(0, recommended - currentCount);
-            const extra = Math.max(0, currentCount - recommended);
-
-            const severity: Priority =
-              gap?.gapSeverity ??
-              (missing >= 2 ? "HIGH" : missing === 1 ? "MEDIUM" : "LOW");
-
-            const filledDots = Math.min(currentCount, recommended);
-            const dotColorClass =
-              missing >= 2
-                ? "bg-red-600"
-                : missing === 1
-                  ? "bg-amber-500"
-                  : "bg-emerald-600";
-
-            return (
-              <div
-                key={pos}
-                className="flex flex-col gap-2.5 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex w-10 justify-center rounded-md bg-slate-900 py-0.5 text-[11px] font-bold text-white">
-                      {pos}
-                    </span>
-                    <span className="text-sm font-semibold text-slate-900">
-                      {POSITION_LABELS[pos]}
-                    </span>
-                    <span className="text-xs font-bold tabular-nums text-slate-800">
-                      {currentCount}/{recommended}
-                    </span>
-                    <PriorityBadge priority={severity} />
-                  </div>
-
-                  {/* Visual Depth Pips (● vs ○) */}
+        {/* Right Column: Reinforcement Selector (when projected + slot active) & Depth Matrix */}
+        <div className="space-y-5 lg:col-span-5">
+          {/* Slot Reinforcement Selector Panel */}
+          {pitchMode === "projected" && activeSimSlot && (
+            <div
+              role="region"
+              aria-label={`Selecionar reforço para ${activeSimSlot.slot.label}`}
+              className="rounded-2xl border-2 border-red-200 bg-white p-4 shadow-xs sm:p-5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
                   <div className="flex items-center gap-2">
-                    <div
-                      className="flex items-center gap-1"
-                      role="img"
-                      aria-label={`${POSITION_LABELS[pos]}: ${currentCount} de ${recommended} atletas recomendados`}
-                    >
-                      {Array.from({ length: recommended }).map((_, idx) => {
-                        const filled = idx < filledDots;
-                        return (
-                          <span
-                            key={idx}
-                            aria-hidden="true"
-                            className={`inline-block h-2.5 w-2.5 rounded-full ${
-                              filled
-                                ? dotColorClass
-                                : "border border-slate-300 bg-white"
-                            }`}
-                          />
-                        );
-                      })}
-                      {extra > 0 && (
-                        <span className="ml-0.5 text-[10px] font-semibold tabular-nums text-emerald-700">
-                          +{extra}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-slate-600">
-                      {missing > 0
-                        ? `Faltam ${missing} ${missing === 1 ? "peça" : "peças"}`
-                        : "Mínimo atendido"}
+                    <span className="rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                      {activeSimSlot.slot.label}
                     </span>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Simular reforço — {POSITION_LABELS[activeSimSlot.slot.position]}
+                    </h3>
                   </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {activeSimSlot.starter
+                      ? `Titular atual na vaga: ${activeSimSlot.starter.name}`
+                      : "Vaga aberta no elenco atual."}
+                  </p>
                 </div>
-
                 <button
                   type="button"
-                  onClick={() => onExplorePosition(pos)}
-                  className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
-                    severity === "HIGH"
-                      ? "bg-red-600 text-white hover:bg-red-700"
-                      : "border border-slate-300 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50"
-                  }`}
+                  onClick={() => setActiveSimSlotId(null)}
+                  aria-label="Fechar seletor de reforço"
+                  className="rounded-lg p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                 >
-                  Buscar no Radar
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-            );
-          })}
+
+              {/* Section (a): User Shortlist for this Position */}
+              <div className="mt-4">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                  <Bookmark className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                  <span>Shortlist na posição ({activeSimShortlistItems.length})</span>
+                </div>
+
+                {activeSimShortlistItems.length === 0 ? (
+                  <p className="mt-1.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                    Nenhum alvo salvo na sua Shortlist para{" "}
+                    {POSITION_LABELS[activeSimSlot.slot.position]}.
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {activeSimShortlistItems.map((item) => {
+                      const radarMatch = radarByPlayerId.get(item.playerId);
+                      const isApplied =
+                        simulatedBySlot[activeSimSlot.slot.id]?.playerId === item.playerId;
+
+                      const candidate: SimulatedReinforcement = {
+                        playerId: item.playerId,
+                        name: item.playerName,
+                        position: item.position,
+                        clubName: radarMatch?.currentClubName ?? "Shortlist",
+                        age: radarMatch?.age ?? null,
+                        minutesPct: radarMatch?.minutesPct ?? null,
+                        avgRating: radarMatch?.avgRating ?? null,
+                        fitScore: item.fitScore,
+                        source: "shortlist",
+                        shortlistStatus: item.status,
+                      };
+
+                      return (
+                        <li
+                          key={item.id}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs ${
+                            isApplied
+                              ? "border-red-300 bg-red-50/70"
+                              : "border-slate-200 bg-slate-50/60"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">
+                              {item.playerName}
+                            </p>
+                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
+                              Fit {Math.round(item.fitScore)} ·{" "}
+                              {SHORTLIST_STATUS_LABELS[item.status]}
+                              {radarMatch ? ` · ${radarMatch.currentClubShortName}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onComparePlayer(item.playerId)}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-slate-900 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                            >
+                              Dossiê
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isApplied
+                                  ? handleClearSlotSimulation(activeSimSlot.slot.id)
+                                  : handleApplySimulation(activeSimSlot.slot.id, candidate)
+                              }
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                                isApplied
+                                  ? "bg-slate-900 text-white hover:bg-slate-800"
+                                  : "bg-red-600 text-white hover:bg-red-700"
+                              }`}
+                            >
+                              {isApplied ? (
+                                <>
+                                  <Check className="h-3 w-3" aria-hidden="true" />
+                                  Escalado
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="h-3 w-3" aria-hidden="true" />
+                                  Escalar
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              {/* Section (b): Top 3 from Radar for this Position */}
+              <div className="mt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                    Top 3 do Radar ({activeSimSlot.slot.position})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onExplorePosition(activeSimSlot.slot.position)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 hover:text-red-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
+                  >
+                    Ver todos no Radar
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {loadingRadarPos === activeSimSlot.slot.position ? (
+                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-600">
+                    <Loader2 className="h-4 w-4 animate-spin text-red-600" aria-hidden="true" />
+                    <span>Buscando Top 3 recomendações no Radar...</span>
+                  </div>
+                ) : radarError ? (
+                  <div
+                    role="alert"
+                    className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                  >
+                    {radarError}
+                  </div>
+                ) : activeSimRadarCandidates.length === 0 ? (
+                  <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                    Nenhum candidato retornado pelo Radar para esta posição.
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {activeSimRadarCandidates.map((rec) => {
+                      const isApplied =
+                        simulatedBySlot[activeSimSlot.slot.id]?.playerId === rec.playerId;
+
+                      const candidate: SimulatedReinforcement = {
+                        playerId: rec.playerId,
+                        name: rec.name,
+                        position: activeSimSlot.slot.position,
+                        clubName: rec.currentClubName,
+                        age: rec.age,
+                        minutesPct: rec.minutesPct,
+                        avgRating: rec.avgRating ?? null,
+                        fitScore: rec.fitScore,
+                        source: "radar",
+                        shortlistStatus: rec.shortlistStatus,
+                      };
+
+                      return (
+                        <li
+                          key={rec.playerId}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs ${
+                            isApplied
+                              ? "border-red-300 bg-red-50/70"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-semibold text-slate-900">
+                                {rec.name}
+                              </span>
+                              <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                                Fit {Math.round(rec.fitScore)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
+                              {rec.currentClubName}
+                              {rec.age !== null ? ` · ${rec.age}a` : ""}
+                              {rec.minutesPct !== null
+                                ? ` · ${Math.round(rec.minutesPct)}% min`
+                                : ""}
+                              {rec.avgRating != null
+                                ? ` · Nota ${formatDecimalPtBr(rec.avgRating, 2)}`
+                                : ""}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onComparePlayer(rec.playerId)}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-slate-900 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                            >
+                              Dossiê
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isApplied
+                                  ? handleClearSlotSimulation(activeSimSlot.slot.id)
+                                  : handleApplySimulation(activeSimSlot.slot.id, candidate)
+                              }
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                                isApplied
+                                  ? "bg-slate-900 text-white hover:bg-slate-800"
+                                  : "bg-red-600 text-white hover:bg-red-700"
+                              }`}
+                            >
+                              {isApplied ? (
+                                <>
+                                  <Check className="h-3 w-3" aria-hidden="true" />
+                                  Escalado
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="h-3 w-3" aria-hidden="true" />
+                                  Escalar
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Positional Depth Matrix */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Matriz de Profundidade
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Mínimo recomendado para temporada completa de Série B ({totalRecommended}{" "}
+                  atletas). Clique em um setor para inspecionar.
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-right tabular-nums text-white">
+                <div className="text-[10px] uppercase tracking-wider text-slate-300">
+                  Elenco
+                </div>
+                <div className="text-sm font-bold leading-tight">
+                  {analysis.squadSize}/{totalRecommended}
+                </div>
+              </div>
+            </div>
+
+            {/* Summary strip */}
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              {deficitPositionsCount > 0 ? (
+                <span>
+                  <strong className="font-semibold text-red-700 tabular-nums">
+                    {deficitPositionsCount}{" "}
+                    {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
+                  </strong>{" "}
+                  do mínimo recomendado para a Série B.
+                </span>
+              ) : (
+                <span className="font-medium text-emerald-800">
+                  Todos os setores atingiram o mínimo quantitativo recomendado.
+                </span>
+              )}
+            </div>
+
+            {/* 7 Position Rows */}
+            <div className="mt-3.5 divide-y divide-slate-100">
+              {POSITION_ORDER.map((pos) => {
+                const gap = gapByPosition.get(pos);
+                const currentCount =
+                  gap?.totalPlayers ??
+                  analysis.players.filter((p) => p.primaryPosition === pos).length;
+                const recommended = RECOMMENDED_DEPTH[pos];
+                const missing = Math.max(0, recommended - currentCount);
+                const extra = Math.max(0, currentCount - recommended);
+
+                const severity: Priority =
+                  gap?.gapSeverity ??
+                  (missing >= 2 ? "HIGH" : missing === 1 ? "MEDIUM" : "LOW");
+
+                const filledDots = Math.min(currentCount, recommended);
+                const dotColorClass =
+                  missing >= 2
+                    ? "bg-red-600"
+                    : missing === 1
+                      ? "bg-amber-500"
+                      : "bg-emerald-600";
+
+                const isFocused =
+                  pitchMode === "current"
+                    ? focusedPosition === pos
+                    : activeSimSlot?.slot.position === pos;
+
+                return (
+                  <div
+                    key={pos}
+                    className={`flex flex-col gap-2.5 rounded-xl px-2 py-3 transition first:pt-2 last:pb-2 sm:flex-row sm:items-center sm:justify-between ${
+                      isFocused
+                        ? "bg-red-50/60 ring-1 ring-inset ring-red-200"
+                        : "hover:bg-slate-50/80"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleDepthRowClick(pos)}
+                      aria-pressed={isFocused}
+                      className="min-w-0 flex-1 space-y-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded-lg"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex w-10 justify-center rounded-md py-0.5 text-[11px] font-bold text-white ${
+                            isFocused ? "bg-red-600" : "bg-slate-900"
+                          }`}
+                        >
+                          {pos}
+                        </span>
+                        <span className="text-sm font-semibold text-slate-900">
+                          {POSITION_LABELS[pos]}
+                        </span>
+                        <span className="text-xs font-bold tabular-nums text-slate-800">
+                          {currentCount}/{recommended}
+                        </span>
+                        <PriorityBadge priority={severity} />
+                      </div>
+
+                      {/* Visual Depth Pips */}
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="flex items-center gap-1"
+                          role="img"
+                          aria-label={`${POSITION_LABELS[pos]}: ${currentCount} de ${recommended} atletas recomendados`}
+                        >
+                          {Array.from({ length: recommended }).map((_, idx) => {
+                            const filled = idx < filledDots;
+                            return (
+                              <span
+                                key={idx}
+                                aria-hidden="true"
+                                className={`inline-block h-2.5 w-2.5 rounded-full ${
+                                  filled
+                                    ? dotColorClass
+                                    : "border border-slate-300 bg-white"
+                                }`}
+                              />
+                            );
+                          })}
+                          {extra > 0 && (
+                            <span className="ml-0.5 text-[10px] font-semibold tabular-nums text-emerald-700">
+                              +{extra}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-600">
+                          {missing > 0
+                            ? `Faltam ${missing} ${missing === 1 ? "peça" : "peças"}`
+                            : "Mínimo atendido"}
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onExplorePosition(pos)}
+                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                        severity === "HIGH"
+                          ? "bg-red-600 text-white hover:bg-red-700"
+                          : "border border-slate-300 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Buscar no Radar
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>

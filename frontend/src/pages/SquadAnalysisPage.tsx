@@ -18,6 +18,7 @@ import type {
   ClubNeedPayload,
   Position,
   Priority,
+  ShortlistItem,
   SquadAnalysisResponse,
 } from "../types/scout";
 import { POSITION_LABELS } from "../types/scout";
@@ -38,12 +39,14 @@ import { SquadPitchView } from "../components/SquadPitchView";
 
 interface Props {
   analysis: SquadAnalysisResponse;
+  shortlist: ShortlistItem[];
   onExplorePosition: (position: Position) => void;
+  onComparePlayer: (playerId: number) => void;
   onNeedsChanged: () => void;
   onNotify: (message: string) => void;
 }
 
-type SquadSubTab = "gaps" | "pitch" | "players" | "needs";
+type SquadSubTab = "pitch" | "gaps" | "players" | "needs";
 
 const DEFAULT_FORM: ClubNeedPayload = {
   position: "LAT",
@@ -56,7 +59,9 @@ const DEFAULT_FORM: ClubNeedPayload = {
 
 export function SquadAnalysisPage({
   analysis,
+  shortlist,
   onExplorePosition,
+  onComparePlayer,
   onNeedsChanged,
   onNotify,
 }: Props) {
@@ -64,7 +69,7 @@ export function SquadAnalysisPage({
   const highGaps = analysis.positionGaps.filter((g) => g.gapSeverity === "HIGH").length;
   const hasAnyContractDate = analysis.players.some((p) => p.contractUntil !== null);
 
-  const [activeSubTab, setActiveSubTab] = useState<SquadSubTab>("gaps");
+  const [activeSubTab, setActiveSubTab] = useState<SquadSubTab>("pitch");
   const [formOpen, setFormOpen] = useState(false);
   const [editingNeedId, setEditingNeedId] = useState<number | null>(null);
   const [form, setForm] = useState<ClubNeedPayload>(DEFAULT_FORM);
@@ -168,8 +173,8 @@ export function SquadAnalysisPage({
   }
 
   const subTabs: Array<{ id: SquadSubTab; label: string }> = [
-    { id: "gaps", label: "Carências por Setor" },
     { id: "pitch", label: "Campinho & Profundidade" },
+    { id: "gaps", label: "Carências por Setor" },
     { id: "players", label: `Elenco Atual (${analysis.squadSize})` },
     { id: "needs", label: `Metas de Contratação (${analysis.configuredNeeds.length})` },
   ];
@@ -395,7 +400,9 @@ export function SquadAnalysisPage({
         >
           <SquadPitchView
             analysis={analysis}
+            shortlist={shortlist}
             onExplorePosition={onExplorePosition}
+            onComparePlayer={onComparePlayer}
           />
         </section>
       )}

@@ -77,16 +77,12 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.club.shortName").value("STA"))
                 .andExpect(jsonPath("$.squadSize").value(18))
                 .andExpect(jsonPath("$.averageAge").isNumber())
-                .andExpect(jsonPath("$.officialStatsCount").value(7))
+                .andExpect(jsonPath("$.officialStatsCount").value(17))
                 .andExpect(jsonPath("$.positionGaps", hasSize(7)))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("MEDIUM")))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].diagnosis", contains(allOf(
-                        containsString("Matheus Albino"),
-                        containsString("2025"),
-                        not(containsString("Sem titular consolidado"))
-                ))))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].gapSeverity", contains("LOW")))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].reliablePlayers", contains(2)))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("LOW")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].reliablePlayers", contains(2)))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].gapSeverity", contains("MEDIUM")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].reliablePlayers", contains(3)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'MEI')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.configuredNeeds", hasSize(greaterThanOrEqualTo(2))))
@@ -98,23 +94,25 @@ class ScoutingApiIntegrationTest {
 
         int officialRosterCount = 0;
         int newsRumorRosterCount = 0;
-        int withReal2026Stats = 0;
+        int withOfficialStats = 0;
         int withoutStats = 0;
         for (JsonNode p : players) {
             // Never invent private contract or salary data
             assertThat(p.get("salaryTierEstimate").isNull()).isTrue();
             assertThat(p.get("contractUntil").isNull()).isTrue();
+            // All 18 Santa Cruz players have official birthDate from API-Football v3 (V6 + V10)
+            assertThat(p.get("age").isNull()).isFalse();
 
             if (p.get("hasOfficialStats").asBoolean()) {
-                assertThat(p.get("age").isNull()).isFalse();
                 assertThat(p.get("minutesPct").isNull()).isFalse();
                 assertThat(p.get("goalsPer90").isNull()).isFalse();
                 assertThat(p.get("prevSeasonYear").asInt()).isEqualTo(2025);
                 assertThat(p.get("prevSeasonMatches").asInt()).isGreaterThan(0);
                 assertThat(p.get("prevSeasonMinutes").asInt()).isGreaterThan(0);
-                withReal2026Stats++;
+                withOfficialStats++;
             } else {
-                assertThat(p.get("age").isNull()).isTrue();
+                // Gabriel Souza has no official minutes in API-Football -> never invent stats
+                assertThat(p.get("name").asText()).isEqualTo("Gabriel Souza");
                 assertThat(p.get("minutesPct").isNull()).isTrue();
                 assertThat(p.get("goalsPer90").isNull()).isTrue();
                 assertThat(p.get("prevSeasonYear").isNull()).isTrue();
@@ -138,8 +136,8 @@ class ScoutingApiIntegrationTest {
         }
         assertThat(officialRosterCount).isEqualTo(1);
         assertThat(newsRumorRosterCount).isEqualTo(17);
-        assertThat(withReal2026Stats).isEqualTo(7);
-        assertThat(withoutStats).isEqualTo(11);
+        assertThat(withOfficialStats).isEqualTo(17);
+        assertThat(withoutStats).isEqualTo(1);
     }
 
     @Test
@@ -700,20 +698,20 @@ class ScoutingApiIntegrationTest {
     void shouldReturnRealIntentCountsAndFilterByOnlyClubNeeds() throws Exception {
         long santaClubId = getFocusClubId();
 
-        // Discover HIGH/MEDIUM need positions of Santa Cruz
+        // Discover STRICTLY HIGH need positions of Santa Cruz (SPEC-009: never include MEDIUM)
         JsonNode squad = objectMapper.readTree(
                 mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
                         .andExpect(status().isOk())
                         .andReturn().getResponse().getContentAsString()
         );
-        java.util.Set<String> needPositions = new java.util.HashSet<>();
+        java.util.Set<String> highNeedPositions = new java.util.HashSet<>();
         for (JsonNode gap : squad.get("positionGaps")) {
             String severity = gap.get("gapSeverity").asText();
-            if ("HIGH".equals(severity) || "MEDIUM".equals(severity)) {
-                needPositions.add(gap.get("position").asText());
+            if ("HIGH".equals(severity)) {
+                highNeedPositions.add(gap.get("position").asText());
             }
         }
-        assertThat(needPositions).isNotEmpty();
+        assertThat(highNeedPositions).isNotEmpty();
 
         // 1. Full market returns positive intentCounts for all 5 keys
         MvcResult allRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
@@ -731,8 +729,9 @@ class ScoutingApiIntegrationTest {
         JsonNode allJson = objectMapper.readTree(allRes.getResponse().getContentAsString());
         int totalAll = allJson.get("totalCandidatesEvaluated").asInt();
         int expectedClubNeedsCount = allJson.get("intentCounts").get("clubNeeds").asInt();
+        assertThat(expectedClubNeedsCount).isLessThan(totalAll);
 
-        // 2. onlyClubNeeds=true filters strictly to HIGH/MEDIUM need positions and keeps real intentCounts
+        // 2. onlyClubNeeds=true filters strictly to HIGH need positions and keeps real intentCounts
         MvcResult needsRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("marketScope", "ALL")
@@ -749,13 +748,13 @@ class ScoutingApiIntegrationTest {
                 .andReturn();
 
         JsonNode needsJson = objectMapper.readTree(needsRes.getResponse().getContentAsString());
-        assertThat(needsJson.get("totalCandidatesEvaluated").asInt()).isLessThanOrEqualTo(totalAll);
+        assertThat(needsJson.get("totalCandidatesEvaluated").asInt()).isLessThan(totalAll);
 
         for (JsonNode rec : needsJson.get("recommendations")) {
             String primary = rec.get("primaryPosition").asText();
             String secondary = rec.get("secondaryPosition").isNull() ? null : rec.get("secondaryPosition").asText();
-            assertThat(needPositions.contains(primary) || (secondary != null && needPositions.contains(secondary)))
-                    .as("Candidate %s (%s/%s) should match club needs %s", rec.get("name").asText(), primary, secondary, needPositions)
+            assertThat(highNeedPositions.contains(primary) || (secondary != null && highNeedPositions.contains(secondary)))
+                    .as("Candidate %s (%s/%s) should strictly match HIGH club needs %s", rec.get("name").asText(), primary, secondary, highNeedPositions)
                     .isTrue();
         }
     }
@@ -855,5 +854,67 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.tacticalArchetype.primaryScore", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(100))))
                 .andExpect(jsonPath("$.tacticalArchetype.secondaryScore", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(100))))
                 .andExpect(jsonPath("$.tacticalArchetype.summary", not(emptyOrNullString())));
+    }
+
+    @Test
+    void shouldSearchRadarByPlayerNameOrClubNameAndRejectOversizedSearch() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Search by player name (case-insensitive)
+        MvcResult playerSearchRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("search", "janderson")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode jandersonRecs = objectMapper.readTree(playerSearchRes.getResponse().getContentAsString())
+                .get("recommendations");
+        assertThat(jandersonRecs).isNotEmpty();
+        boolean foundJanderson = false;
+        for (JsonNode rec : jandersonRecs) {
+            if (rec.get("name").asText().toLowerCase().contains("janderson")) {
+                foundJanderson = true;
+            }
+        }
+        assertThat(foundJanderson).isTrue();
+
+        // 2. Search by club name (case-insensitive)
+        MvcResult clubSearchRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("search", "Palmeiras")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode palmeirasRecs = objectMapper.readTree(clubSearchRes.getResponse().getContentAsString())
+                .get("recommendations");
+        assertThat(palmeirasRecs).isNotEmpty();
+        for (JsonNode rec : palmeirasRecs) {
+            boolean matchesPlayerOrClub = rec.get("name").asText().toLowerCase().contains("palmeiras")
+                    || rec.get("currentClubName").asText().toLowerCase().contains("palmeiras");
+            assertThat(matchesPlayerOrClub).isTrue();
+        }
+
+        // 3. Oversized search (> 80 chars) -> 400 RFC 7807 without leaking internal class names
+        String oversized = "a".repeat(81);
+        String errorBody = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("search", oversized))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Parâmetro inválido"))
+                .andExpect(jsonPath("$.detail").value("Parâmetros de consulta inválidos."))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(errorBody).doesNotContain("com.scoutcoral");
+        assertThat(errorBody).doesNotContain("java.lang");
+        assertThat(errorBody).doesNotContain("org.springframework");
     }
 }

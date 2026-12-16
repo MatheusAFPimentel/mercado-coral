@@ -246,9 +246,15 @@ function AppContent() {
             <SquadAnalysisPage
               key={analysis.club.id}
               analysis={analysis}
+              shortlist={shortlist}
               onExplorePosition={(pos) => {
                 setRadarPosition(pos);
                 setActiveTab("radar");
+              }}
+              onComparePlayer={(pid) => {
+                setComparePlayerId(pid);
+                setCompareOrigin("squad");
+                setActiveTab("compare");
               }}
               onNeedsChanged={refreshClubData}
               onNotify={showToast}
@@ -288,7 +294,9 @@ function AppContent() {
             backLabel={
               compareOrigin === "shortlist"
                 ? "Voltar para a Shortlist"
-                : "Voltar para o Radar de Mercado"
+                : compareOrigin === "squad"
+                  ? "Voltar para o Raio-X do Elenco"
+                  : "Voltar para o Radar de Mercado"
             }
             onBack={() => setActiveTab(compareOrigin)}
             onShortlistChanged={refreshClubData}

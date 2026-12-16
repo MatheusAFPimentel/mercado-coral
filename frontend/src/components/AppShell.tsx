@@ -15,7 +15,7 @@ import type { AuthUser, ClubSummary } from "../types/scout";
 
 export type AppTab = "squad" | "radar" | "compare" | "shortlist";
 export type PrimaryTab = "squad" | "radar" | "shortlist";
-export type CompareOrigin = "radar" | "shortlist";
+export type CompareOrigin = "squad" | "radar" | "shortlist";
 
 export interface AppErrorState {
   message: string;
@@ -363,7 +363,9 @@ export function AppShell({
               >
                 {compareOrigin === "shortlist"
                   ? "3. Shortlist"
-                  : "2. Radar de Mercado"}
+                  : compareOrigin === "squad"
+                    ? "1. Raio-X do Elenco"
+                    : "2. Radar de Mercado"}
               </button>
               <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="font-semibold text-slate-900" aria-current="page">
