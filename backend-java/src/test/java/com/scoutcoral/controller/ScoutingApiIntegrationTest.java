@@ -591,7 +591,8 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.recommendations[0].competitionTier").value(1))
                 .andExpect(jsonPath("$.recommendations[0].seasonYear").value(2026))
                 .andExpect(jsonPath("$.recommendations[0].opportunityTag", anyOf(is("Empréstimo Sub-24"), is("Pouco espaço · Série A"))))
-                .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThanOrEqualTo(75.0)))
+                .andExpect(jsonPath("$.recommendations[0].marketRealism").value("REALISTIC"))
+                .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThanOrEqualTo(70.0)))
                 .andExpect(jsonPath("$.recommendations[0].breakdown.strengths", hasItem("Atuou na Série A (nível competitivo acima da Série B)")))
                 .andReturn();
 
@@ -916,5 +917,217 @@ class ScoutingApiIntegrationTest {
         assertThat(errorBody).doesNotContain("com.scoutcoral");
         assertThat(errorBody).doesNotContain("java.lang");
         assertThat(errorBody).doesNotContain("org.springframework");
+    }
+
+    @Test
+    void shouldFilterUnrealisticSerieAStarsByDefaultAndExposeRealismBadgesOnSearchOrToggleOff() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Default realisticOnly=true on SERIE_A_LOAN excludes UNREALISTIC/STRETCH players (e.g., Vitor Roque, Rollheiser)
+        MvcResult realisticRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_A_LOAN")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode realisticRoot = objectMapper.readTree(realisticRes.getResponse().getContentAsString());
+        JsonNode realisticRecs = realisticRoot.get("recommendations");
+        int realisticSerieACount = realisticRoot.get("intentCounts").get("serieALoan").asInt();
+        int totalSerieAEvaluated = realisticRoot.get("totalCandidatesEvaluated").asInt();
+        assertThat(realisticSerieACount).isGreaterThan(0);
+        assertThat(realisticSerieACount).isLessThan(totalSerieAEvaluated);
+
+        for (JsonNode rec : realisticRecs) {
+            assertThat(rec.get("marketRealism").asText()).isEqualTo("REALISTIC");
+            assertThat(rec.get("realismReason").asText()).isNotBlank();
+            assertThat(rec.get("name").asText()).doesNotContainIgnoringCase("Vitor Roque");
+            assertThat(rec.get("name").asText()).doesNotContainIgnoringCase("Rollheiser");
+        }
+
+        // 2. Searching by name without explicit realisticOnly shows UNREALISTIC players with their realism badge
+        MvcResult vitorRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("search", "Vitor Roque")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode vitorRecs = objectMapper.readTree(vitorRes.getResponse().getContentAsString()).get("recommendations");
+        assertThat(vitorRecs.get(0).get("name").asText()).containsIgnoringCase("Vitor Roque");
+        assertThat(vitorRecs.get(0).get("marketRealism").asText()).isEqualTo("UNREALISTIC");
+        assertThat(vitorRecs.get(0).get("realismReason").asText()).isNotBlank();
+
+        // 3. Searching Rollheiser also shows UNREALISTIC
+        MvcResult rollRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("search", "Rollheiser")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode rollRecs = objectMapper.readTree(rollRes.getResponse().getContentAsString()).get("recommendations");
+        assertThat(rollRecs.get(0).get("name").asText()).containsIgnoringCase("Rollheiser");
+        assertThat(rollRecs.get(0).get("marketRealism").asText()).isEqualTo("UNREALISTIC");
+
+        // 4. Explicit realisticOnly=false on SERIE_A_LOAN returns UNREALISTIC/STRETCH players too
+        MvcResult allSerieARes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_A_LOAN")
+                        .param("realisticOnly", "false")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        boolean sawNonRealistic = false;
+        for (JsonNode rec : objectMapper.readTree(allSerieARes.getResponse().getContentAsString()).get("recommendations")) {
+            if (!"REALISTIC".equals(rec.get("marketRealism").asText())) {
+                sawNonRealistic = true;
+                break;
+            }
+        }
+        assertThat(sawNonRealistic).isTrue();
+    }
+
+    @Test
+    void shouldReturnDefensiveMidfieldersWhenFilteringRadarByVOL() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        MvcResult volRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("position", "VOL")
+                        .param("marketScope", "ALL")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.position").value("VOL"))
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(0)))
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode volRoot = objectMapper.readTree(volRes.getResponse().getContentAsString());
+        JsonNode volRecs = volRoot.get("recommendations");
+        assertThat(volRecs.size()).isGreaterThan(0);
+        for (JsonNode rec : volRecs) {
+            assertThat(rec.get("marketRealism").asText()).isEqualTo("REALISTIC");
+            String primary = rec.get("primaryPosition").asText();
+            assertThat(primary).isIn("VOL", "MEI");
+        }
+    }
+
+    @Test
+    void shouldCompareTwoCandidatesHeadToHeadAndRejectIdenticalIds() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        MvcResult recRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("position", "ATA")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", hasSize(greaterThanOrEqualTo(2))))
+                .andReturn();
+
+        JsonNode recs = objectMapper.readTree(recRes.getResponse().getContentAsString()).get("recommendations");
+        long playerAId = recs.get(0).get("playerId").asLong();
+        long playerBId = recs.get(1).get("playerId").asLong();
+
+        // 1. Public 200 OK head-to-head comparison
+        mockMvc.perform(get("/api/v1/players/compare-head-to-head")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("playerAId", String.valueOf(playerAId))
+                        .param("playerBId", String.valueOf(playerBId))
+                        .param("profile", "BALANCED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetClub.shortName").value("STA"))
+                .andExpect(jsonPath("$.profile").value("BALANCED"))
+                .andExpect(jsonPath("$.playerA.candidate.playerId").value(playerAId))
+                .andExpect(jsonPath("$.playerB.candidate.playerId").value(playerBId))
+                .andExpect(jsonPath("$.executiveVerdict", not(emptyOrNullString())));
+
+        // 2. Identical IDs -> 422 Unprocessable Entity
+        mockMvc.perform(get("/api/v1/players/compare-head-to-head")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("playerAId", String.valueOf(playerAId))
+                        .param("playerBId", String.valueOf(playerAId)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("Selecione dois jogadores diferentes para a comparação frente a frente."));
+    }
+
+    @Test
+    void shouldPersistPrivateSalaryRangeAndNegotiationStageIsolatedByUserInShortlist() throws Exception {
+        String tokenA = registerAndGetToken("Diretor A", "priv-dir-a", "SenhaPrivA1");
+        String tokenB = registerAndGetToken("Diretor B", "priv-dir-b", "SenhaPrivB1");
+        long santaClubId = getFocusClubId();
+
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        long santaNeedId = squad.get("configuredNeeds").get(0).get("id").asLong();
+
+        MvcResult recRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("limit", "1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long candidateId = objectMapper.readTree(recRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("playerId").asLong();
+
+        MvcResult savedRes = mockMvc.perform(put("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clubNeedId": %d,
+                                  "playerId": %d,
+                                  "status": "CONTACTED",
+                                  "analystNotes": "Agente respondeu positivo",
+                                  "consultedSalaryRange": "R$ 35k - R$ 45k",
+                                  "negotiationStage": "SONDAGEM_AGENTE"
+                                }
+                                """.formatted(santaNeedId, candidateId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consultedSalaryRange").value("R$ 35k - R$ 45k"))
+                .andExpect(jsonPath("$.negotiationStage").value("SONDAGEM_AGENTE"))
+                .andReturn();
+        long shortlistId = objectMapper.readTree(savedRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // User A retrieves persisted private negotiation fields
+        mockMvc.perform(get("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].consultedSalaryRange").value("R$ 35k - R$ 45k"))
+                .andExpect(jsonPath("$[0].negotiationStage").value("SONDAGEM_AGENTE"));
+
+        // User B sees 0 items (strict user isolation)
+        mockMvc.perform(get("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // Cleanup
+        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isNoContent());
     }
 }

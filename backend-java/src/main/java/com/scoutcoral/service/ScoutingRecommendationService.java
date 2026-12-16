@@ -178,6 +178,45 @@ public class ScoutingRecommendationService {
             int limit,
             Long currentUserId
     ) {
+        return recommendPlayers(
+                targetClubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availabilityFilter,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                marketScope,
+                onlyClubNeeds,
+                search,
+                null,
+                limit,
+                currentUserId
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ScoutingRecommendationResponse recommendPlayers(
+            Long targetClubId,
+            Position position,
+            Integer maxSalaryTier,
+            Integer maxAge,
+            Double minMinutesPct,
+            AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
+            ScoutingProfile profile,
+            Boolean preContractOnly,
+            String competitionName,
+            MarketScope marketScope,
+            Boolean onlyClubNeeds,
+            String search,
+            Boolean realisticOnly,
+            int limit,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -194,6 +233,10 @@ public class ScoutingRecommendationService {
                 ? competitionName.trim().toLowerCase(Locale.ROOT)
                 : null;
         String normalizedSearch = normalizeSearchTerm(search);
+        // Default true when browsing; when searching by name/club and realisticOnly is omitted, show all with realism badge
+        boolean effectiveRealisticOnly = realisticOnly != null
+                ? realisticOnly
+                : (normalizedSearch == null);
 
         if (effectiveMaxSalary < 1 || effectiveMaxSalary > 5) {
             throw new BusinessRuleException("maxSalaryTier deve estar entre 1 e 5.");
@@ -211,17 +254,8 @@ public class ScoutingRecommendationService {
                 ? allMarketStints
                 : filterByScope(allMarketStints, effectiveScope);
 
-        List<PlayerStint> positionMatches = marketStints.stream()
-                .filter(stint -> matchesPosition(stint.getPlayer(), position))
-                .filter(stint -> !filterOnlyClubNeeds || matchesClubNeed(stint.getPlayer(), clubNeedPositions))
-                .filter(stint -> matchesPreferredFoot(stint.getPlayer(), preferredFoot))
-                .filter(stint -> availabilityFilter == null || stint.getAvailabilityStatus() == availabilityFilter)
-                .filter(stint -> matchesCompetition(stint, normalizedCompFilter))
-                .filter(stint -> matchesSearch(stint, normalizedSearch))
-                .filter(stint -> !onlyPreContract || isPreContractStint(stint))
-                .toList();
-
-        // Fetch summaries for the target club's squad and the full market universe (used for both ranking and intentCounts)
+        // Fetch summaries for the target club's squad and the full market universe before positional matching
+        // (needed for VOL defensive-midfielder detection, ranking, realism classification, and intentCounts)
         Set<Long> relevantPlayerIds = new HashSet<>();
         for (PlayerStint s : clubSquadStints) {
             relevantPlayerIds.add(s.getPlayer().getId());
@@ -232,6 +266,16 @@ public class ScoutingRecommendationService {
         Map<String, PlayerSeasonSummary> summaryIndex = relevantPlayerIds.isEmpty()
                 ? Map.of()
                 : PlayerMetricsMapper.indexSummaries(summaryRepository.findByPlayerIdIn(relevantPlayerIds));
+
+        List<PlayerStint> positionMatches = marketStints.stream()
+                .filter(stint -> matchesPosition(stint, position, summaryIndex))
+                .filter(stint -> !filterOnlyClubNeeds || matchesClubNeed(stint.getPlayer(), clubNeedPositions))
+                .filter(stint -> matchesPreferredFoot(stint.getPlayer(), preferredFoot))
+                .filter(stint -> availabilityFilter == null || stint.getAvailabilityStatus() == availabilityFilter)
+                .filter(stint -> matchesCompetition(stint, normalizedCompFilter))
+                .filter(stint -> matchesSearch(stint, normalizedSearch))
+                .filter(stint -> !onlyPreContract || isPreContractStint(stint))
+                .toList();
 
         Map<Long, ShortlistStatus> shortlistByPlayer = currentUserId == null
                 ? Map.of()
@@ -269,6 +313,7 @@ public class ScoutingRecommendationService {
                             today
                     );
                 })
+                .filter(dto -> !effectiveRealisticOnly || dto.marketRealism() == MarketRealism.REALISTIC)
                 .filter(dto -> dto.age() == null || dto.age() <= effectiveMaxAge)
                 .filter(dto -> effectiveMinMinutes <= 0.0 || (dto.minutesPct() != null && dto.minutesPct() >= effectiveMinMinutes))
                 .filter(dto -> dto.salaryTierEstimate() == null || dto.salaryTierEstimate() <= effectiveMaxSalary)
@@ -461,6 +506,7 @@ public class ScoutingRecommendationService {
 
         Integer seasonYear = stint.getSeason().getSeasonYear();
         String opportunityTag = resolveOpportunityTag(candidateCompTier, seasonYear, age);
+        MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
 
         return new RecommendedPlayerDto(
                 player.getId(),
@@ -510,7 +556,9 @@ public class ScoutingRecommendationService {
                 deltaAge,
                 shortlistStatus,
                 seasonYear,
-                opportunityTag
+                opportunityTag,
+                realism.realism(),
+                realism.reason()
         );
     }
 
@@ -552,17 +600,20 @@ public class ScoutingRecommendationService {
             if (age != null && age <= 23) {
                 u23Gems++;
             }
+            PlayerSeasonSummary summary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
+                    player.getId(), stint.getClub().getId(), stint.getSeason().getId()
+            ));
             Integer tier = stint.getSeason().getCompetition().getTierLevel();
             Integer seasonYear = stint.getSeason().getSeasonYear();
             if (Integer.valueOf(1).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
-                serieALoan++;
+                MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
+                if (realism.realism() == MarketRealism.REALISTIC) {
+                    serieALoan++;
+                }
             }
             if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2025).equals(seasonYear)) {
                 serieCStandouts++;
             }
-            PlayerSeasonSummary summary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
-                    player.getId(), stint.getClub().getId(), stint.getSeason().getId()
-            ));
             if (summary != null && summary.getMinutesPct() != null && summary.getMinutesPct().doubleValue() >= 75.0) {
                 ironStarters++;
             }
@@ -629,11 +680,39 @@ public class ScoutingRecommendationService {
         return SquadRoleTag.DEPTH;
     }
 
-    private boolean matchesPosition(Player player, Position position) {
+    private boolean matchesPosition(
+            PlayerStint stint,
+            Position position,
+            Map<String, PlayerSeasonSummary> summaryIndex
+    ) {
         if (position == null) {
             return true;
         }
-        return player.getPrimaryPosition() == position || player.getSecondaryPosition() == position;
+        Player player = stint.getPlayer();
+        if (player.getPrimaryPosition() == position || player.getSecondaryPosition() == position) {
+            return true;
+        }
+        if (position == Position.VOL && player.getPrimaryPosition() == Position.MEI) {
+            PlayerSeasonSummary summary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
+                    player.getId(), stint.getClub().getId(), stint.getSeason().getId()
+            ));
+            return isDefensiveMidfielderProfile(summary);
+        }
+        return false;
+    }
+
+    static boolean isDefensiveMidfielderProfile(PlayerSeasonSummary summary) {
+        if (summary == null) {
+            return false;
+        }
+        Double tackles = PlayerMetricsMapper.toDouble(summary.getTacklesPer90());
+        Double interceptions = PlayerMetricsMapper.toDouble(summary.getInterceptionsPer90());
+        double defensiveActions = (tackles != null ? tackles : 0.0) + (interceptions != null ? interceptions : 0.0);
+        if ((tackles != null || interceptions != null) && defensiveActions >= 2.0) {
+            return true;
+        }
+        Double duelsWonPct = PlayerMetricsMapper.toDouble(summary.getDuelsWonPct());
+        return duelsWonPct != null && duelsWonPct >= 55.0;
     }
 
     private boolean matchesPreferredFoot(Player player, Foot preferredFoot) {

@@ -6,6 +6,7 @@ import type {
   ClubNeedPayload,
   ClubSummary,
   Foot,
+  HeadToHeadComparisonResponse,
   LoginPayload,
   MarketScope,
   OpportunityResponse,
@@ -16,7 +17,7 @@ import type {
   ScoutingProfile,
   ScoutingRecommendationResponse,
   ShortlistItem,
-  ShortlistStatus,
+  ShortlistUpsertRequest,
   SquadAnalysisResponse,
 } from "../types/scout";
 
@@ -189,6 +190,7 @@ export const scoutApi = {
       competitionName?: string;
       marketScope?: MarketScope;
       search?: string;
+      realisticOnly?: boolean;
       limit?: number;
     },
     signal?: AbortSignal
@@ -209,6 +211,8 @@ export const scoutApi = {
     if (params.marketScope) query.set("marketScope", params.marketScope);
     if (params.search && params.search.trim().length > 0)
       query.set("search", params.search.trim());
+    if (params.realisticOnly !== undefined)
+      query.set("realisticOnly", String(params.realisticOnly));
     if (params.limit !== undefined) query.set("limit", String(params.limit));
 
     return request<ScoutingRecommendationResponse>(
@@ -251,15 +255,31 @@ export const scoutApi = {
     );
   },
 
+  compareHeadToHead: (
+    params: {
+      clubId: number;
+      playerAId: number;
+      playerBId: number;
+      profile?: ScoutingProfile;
+    },
+    signal?: AbortSignal
+  ) => {
+    const query = new URLSearchParams({
+      clubId: String(params.clubId),
+      playerAId: String(params.playerAId),
+      playerBId: String(params.playerBId),
+    });
+    if (params.profile) query.set("profile", params.profile);
+    return request<HeadToHeadComparisonResponse>(
+      `/players/compare-head-to-head?${query.toString()}`,
+      { signal }
+    );
+  },
+
   listShortlist: (clubId: number, signal?: AbortSignal) =>
     request<ShortlistItem[]>(`/scouting/shortlists?clubId=${clubId}`, { signal }),
 
-  upsertShortlist: (payload: {
-    clubNeedId: number;
-    playerId: number;
-    status: ShortlistStatus;
-    analystNotes?: string;
-  }) =>
+  upsertShortlist: (payload: ShortlistUpsertRequest) =>
     request<ShortlistItem>("/scouting/shortlists", {
       method: "PUT",
       body: JSON.stringify(payload),

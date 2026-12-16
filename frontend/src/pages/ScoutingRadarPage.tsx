@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
   CalendarClock,
+  Check,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -12,7 +14,9 @@ import {
   Info,
   LayoutList,
   RotateCcw,
+  Scale,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -43,6 +47,7 @@ import {
   DataSourceLegend,
   DeltaPill,
   FitScoreBadge,
+  MarketRealismBadge,
   MetricLabel,
   ShortlistBadge,
   SquadRoleBadge,
@@ -57,6 +62,7 @@ interface Props {
   onProfileChange: (profile: ScoutingProfile) => void;
   configuredNeeds: ClubNeed[];
   onComparePlayer: (playerId: number) => void;
+  onCompareHeadToHead: (playerAId: number, playerBId: number) => void;
   onShortlistChanged: () => void;
   onNotify: (message: string) => void;
 }
@@ -135,6 +141,7 @@ export function ScoutingRadarPage({
   onProfileChange,
   configuredNeeds,
   onComparePlayer,
+  onCompareHeadToHead,
   onShortlistChanged,
   onNotify,
 }: Props) {
@@ -147,12 +154,16 @@ export function ScoutingRadarPage({
   const [availability, setAvailability] = useState<AvailabilityStatus | "">("");
   const [preferredFoot, setPreferredFoot] = useState<Foot | "">("");
   const [preContractOnly, setPreContractOnly] = useState<boolean>(false);
+  const [realisticOnly, setRealisticOnly] = useState<boolean>(true);
   const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
   const [competitionName, setCompetitionName] = useState<string>("");
   const [searchInput, setSearchInput] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"list" | "chart">("list");
+  const [selectedForH2H, setSelectedForH2H] = useState<
+    Array<{ playerId: number; name: string }>
+  >([]);
 
   const [data, setData] = useState<ScoutingRecommendationResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -213,6 +224,7 @@ export function ScoutingRadarPage({
           competitionName: competitionName || undefined,
           marketScope,
           search: debouncedSearch || undefined,
+          realisticOnly,
           limit: 20,
         },
         controller.signal
@@ -253,6 +265,7 @@ export function ScoutingRadarPage({
     competitionName,
     marketScope,
     debouncedSearch,
+    realisticOnly,
   ]);
 
   const activeAdvancedFiltersCount =
@@ -272,11 +285,26 @@ export function ScoutingRadarPage({
     setAvailability("");
     setPreferredFoot("");
     setPreContractOnly(false);
+    setRealisticOnly(true);
     setOnlyClubNeeds(false);
     setCompetitionName("");
     setSearchInput("");
     setDebouncedSearch("");
     onProfileChange("BALANCED");
+  }
+
+  function handleToggleH2H(player: RecommendedPlayer) {
+    setSelectedForH2H((prev) => {
+      const exists = prev.some((item) => item.playerId === player.playerId);
+      if (exists) {
+        return prev.filter((item) => item.playerId !== player.playerId);
+      }
+      if (prev.length >= 2) {
+        onNotify("Máximo de 2 finalistas selecionados. Desmarque um atleta para trocar.");
+        return prev;
+      }
+      return [...prev, { playerId: player.playerId, name: player.name }];
+    });
   }
 
   const intentShortcuts: Array<{
@@ -543,6 +571,21 @@ export function ScoutingRadarPage({
               ))}
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setRealisticOnly((v) => !v)}
+            aria-pressed={realisticOnly}
+            title="Oculta titulares e protagonistas de elite da Série A fora da realidade financeira do Santa Cruz."
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+              realisticOnly
+                ? "border-red-600 bg-red-50 text-red-800"
+                : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900"
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Só alvos realistas para o Santa</span>
+          </button>
 
           <button
             type="button"
@@ -884,6 +927,10 @@ export function ScoutingRadarPage({
                       {player.name}
                     </h2>
                     <SquadRoleBadge role={player.squadRoleTag} />
+                    <MarketRealismBadge
+                      realism={player.marketRealism}
+                      reason={player.realismReason}
+                    />
                     {player.opportunityTag && (
                       <span
                         className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getOpportunityTagClasses(
@@ -1052,33 +1099,64 @@ export function ScoutingRadarPage({
                   </div>
 
                   {/* Clean Primary & Secondary Action Buttons */}
-                  <div className="grid grid-cols-2 gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onComparePlayer(player.playerId)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                    >
-                      <GitCompare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      Comparar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingId === player.playerId}
-                      onClick={() => handleSaveShortlist(player)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                    >
-                      {player.shortlistStatus ? (
-                        <>
-                          <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          Atualizar
-                        </>
-                      ) : (
-                        <>
-                          <BookmarkPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          Salvar
-                        </>
-                      )}
-                    </button>
+                  <div className="space-y-2 pt-0.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onComparePlayer(player.playerId)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                      >
+                        <GitCompare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Comparar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingId === player.playerId}
+                        onClick={() => handleSaveShortlist(player)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                      >
+                        {player.shortlistStatus ? (
+                          <>
+                            <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Atualizar
+                          </>
+                        ) : (
+                          <>
+                            <BookmarkPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Salvar
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    {(() => {
+                      const isSelected = selectedForH2H.some(
+                        (item) => item.playerId === player.playerId
+                      );
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleH2H(player)}
+                          aria-pressed={isSelected}
+                          className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                            isSelected
+                              ? "border-red-600 bg-red-50 text-red-800"
+                              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                          }`}
+                        >
+                          {isSelected ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              Selecionado para A×B
+                            </>
+                          ) : (
+                            <>
+                              <Scale className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              + A×B
+                            </>
+                          )}
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -1099,6 +1177,55 @@ export function ScoutingRadarPage({
           );
         })}
       </div>
+      )}
+      {/* Floating Head-to-Head Selection Bar */}
+      {selectedForH2H.length > 0 && (
+        <div
+          role="region"
+          aria-label="Seleção de finalistas para comparativo A×B"
+          className="no-print fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-xl lg:left-68"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
+              <Scale className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold">
+                {selectedForH2H.length === 1
+                  ? `1 finalista selecionado: ${selectedForH2H[0].name}`
+                  : `2 finalistas selecionados: ${selectedForH2H[0].name} × ${selectedForH2H[1].name}`}
+              </p>
+              <p className="text-[11px] text-slate-300">
+                {selectedForH2H.length === 1
+                  ? "Selecione mais 1 atleta para abrir o comparador executivo A × B."
+                  : "Pronto para comparar lado a lado com o titular do Santa Cruz."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {selectedForH2H.length === 2 && (
+              <button
+                type="button"
+                onClick={() =>
+                  onCompareHeadToHead(selectedForH2H[0].playerId, selectedForH2H[1].playerId)
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-500 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                Comparar A × B
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSelectedForH2H([])}
+              aria-label="Limpar seleção de finalistas"
+              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Limpar
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

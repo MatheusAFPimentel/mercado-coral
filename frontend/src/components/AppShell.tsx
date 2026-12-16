@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { AuthUser, ClubSummary } from "../types/scout";
 
-export type AppTab = "squad" | "radar" | "compare" | "shortlist";
+export type AppTab = "squad" | "radar" | "compare" | "head-to-head" | "shortlist";
 export type PrimaryTab = "squad" | "radar" | "shortlist";
 export type CompareOrigin = "squad" | "radar" | "shortlist";
 
@@ -91,7 +91,9 @@ export function AppShell({
 
   const isStepActive = (stepId: PrimaryTab) => {
     if (activeTab === stepId) return true;
-    if (activeTab === "compare" && compareOrigin === stepId) return true;
+    if ((activeTab === "compare" || activeTab === "head-to-head") && compareOrigin === stepId) {
+      return true;
+    }
     return false;
   };
 
@@ -350,8 +352,8 @@ export function AppShell({
             </p>
           </div>
 
-          {/* Breadcrumb on Compare */}
-          {activeTab === "compare" && (
+          {/* Breadcrumb on Compare / Head-to-Head */}
+          {(activeTab === "compare" || activeTab === "head-to-head") && (
             <nav
               aria-label="Navegação estrutural"
               className="no-print mb-4 flex items-center gap-1.5 text-xs text-slate-600"
@@ -369,7 +371,7 @@ export function AppShell({
               </button>
               <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="font-semibold text-slate-900" aria-current="page">
-                Comparativo
+                {activeTab === "head-to-head" ? "Comparador A × B" : "Comparativo"}
               </span>
             </nav>
           )}

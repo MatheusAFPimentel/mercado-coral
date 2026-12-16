@@ -1,17 +1,20 @@
 package com.scoutcoral.service;
 
 import com.scoutcoral.domain.Club;
+import com.scoutcoral.domain.MarketRealism;
 import com.scoutcoral.domain.PlayerSeasonSummary;
 import com.scoutcoral.domain.PlayerStint;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.domain.ScoutingShortlist;
 import com.scoutcoral.domain.ShortlistStatus;
+import com.scoutcoral.dto.HeadToHeadComparisonResponse;
 import com.scoutcoral.dto.MetricPercentileDto;
 import com.scoutcoral.dto.PlayerComparisonResponse;
 import com.scoutcoral.dto.RecommendedPlayerDto;
 import com.scoutcoral.dto.SquadPlayerDto;
 import com.scoutcoral.dto.TacticalArchetypeDto;
+import com.scoutcoral.exception.BusinessRuleException;
 import com.scoutcoral.exception.ResourceNotFoundException;
 import com.scoutcoral.repository.*;
 import org.springframework.stereotype.Service;
@@ -147,6 +150,94 @@ public class PlayerComparisonService {
                 metricPercentiles,
                 tacticalArchetype
         );
+    }
+
+    @Transactional(readOnly = true)
+    public HeadToHeadComparisonResponse compareHeadToHead(
+            Long targetClubId,
+            Long playerAId,
+            Long playerBId,
+            ScoutingProfile profile,
+            Long currentUserId
+    ) {
+        if (Objects.equals(playerAId, playerBId)) {
+            throw new BusinessRuleException("Selecione dois jogadores diferentes para a comparação frente a frente.");
+        }
+        ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
+        PlayerComparisonResponse playerA = compareWithClubSquad(playerAId, targetClubId, effectiveProfile, currentUserId);
+        PlayerComparisonResponse playerB = compareWithClubSquad(playerBId, targetClubId, effectiveProfile, currentUserId);
+        String executiveVerdict = buildExecutiveVerdict(playerA, playerB);
+
+        return new HeadToHeadComparisonResponse(
+                playerA.targetClub(),
+                effectiveProfile,
+                playerA,
+                playerB,
+                executiveVerdict
+        );
+    }
+
+    private String buildExecutiveVerdict(PlayerComparisonResponse compA, PlayerComparisonResponse compB) {
+        RecommendedPlayerDto a = compA.candidate();
+        RecommendedPlayerDto b = compB.candidate();
+        Locale ptBr = Locale.forLanguageTag("pt-BR");
+
+        StringBuilder verdict = new StringBuilder();
+        double fitDiff = a.fitScore() - b.fitScore();
+        if (Math.abs(fitDiff) < 2.0) {
+            verdict.append(String.format(
+                    ptBr,
+                    "Equilíbrio técnico no FitScore entre %s (%.1f) e %s (%.1f).",
+                    a.name(), a.fitScore(), b.name(), b.fitScore()
+            ));
+        } else {
+            RecommendedPlayerDto leader = fitDiff > 0 ? a : b;
+            RecommendedPlayerDto runnerUp = fitDiff > 0 ? b : a;
+            verdict.append(String.format(
+                    ptBr,
+                    "%s lidera o FitScore (%.1f vs %.1f de %s).",
+                    leader.name(), leader.fitScore(), runnerUp.fitScore(), runnerUp.name()
+            ));
+        }
+
+        // Prontidão (minutagem)
+        if (a.minutesPct() != null && b.minutesPct() != null && Math.abs(a.minutesPct() - b.minutesPct()) >= 12.0) {
+            RecommendedPlayerDto moreReady = a.minutesPct() > b.minutesPct() ? a : b;
+            verdict.append(String.format(
+                    ptBr,
+                    " %s entrega mais prontidão imediata (%.0f%% dos minutos).",
+                    moreReady.name(), moreReady.minutesPct()
+            ));
+        }
+
+        // Nota média
+        if (a.avgRating() != null && b.avgRating() != null && Math.abs(a.avgRating() - b.avgRating()) >= 0.15) {
+            RecommendedPlayerDto higherRated = a.avgRating() > b.avgRating() ? a : b;
+            verdict.append(String.format(
+                    ptBr,
+                    " %s apresenta maior nota média oficial (%.2f).",
+                    higherRated.name(), higherRated.avgRating()
+            ));
+        }
+
+        // Potencial / idade
+        if (a.age() != null && b.age() != null && Math.abs(a.age() - b.age()) >= 3) {
+            RecommendedPlayerDto younger = a.age() < b.age() ? a : b;
+            verdict.append(String.format(
+                    ptBr,
+                    " %s oferece maior margem de evolução/revenda (%d anos).",
+                    younger.name(), younger.age()
+            ));
+        }
+
+        // Realismo de mercado
+        if (a.marketRealism() == MarketRealism.REALISTIC && b.marketRealism() != MarketRealism.REALISTIC) {
+            verdict.append(" ").append(a.name()).append(" é o alvo mais viável para a realidade do clube.");
+        } else if (b.marketRealism() == MarketRealism.REALISTIC && a.marketRealism() != MarketRealism.REALISTIC) {
+            verdict.append(" ").append(b.name()).append(" é o alvo mais viável para a realidade do clube.");
+        }
+
+        return verdict.toString();
     }
 
     private static final int MIN_PERCENTILE_MINUTES = 200;

@@ -20,7 +20,8 @@ import { AuthModal } from "./components/AuthModal";
 import { SquadAnalysisPage } from "./pages/SquadAnalysisPage";
 import { ScoutingRadarPage } from "./pages/ScoutingRadarPage";
 import { PlayerComparePage } from "./pages/PlayerComparePage";
-import { ShortlistPage } from "./pages/ShortlistPage";
+import { HeadToHeadComparePage } from "./pages/HeadToHeadComparePage";
+import { ShortlistPage, type ShortlistPrivatePatch } from "./pages/ShortlistPage";
 
 function toAppError(err: unknown): AppErrorState {
   if (err instanceof ApiError) {
@@ -42,6 +43,7 @@ function AppContent() {
   const [radarPosition, setRadarPosition] = useState<Position | "">("");
   const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>("BALANCED");
   const [comparePlayerId, setComparePlayerId] = useState<number | null>(null);
+  const [headToHeadIds, setHeadToHeadIds] = useState<[number, number] | null>(null);
   const [compareOrigin, setCompareOrigin] = useState<CompareOrigin>("radar");
   const [error, setError] = useState<AppErrorState | null>(null);
 
@@ -168,6 +170,16 @@ function AppContent() {
     showToast("Você saiu da sua conta.");
   }
 
+  function handleOpenHeadToHead(
+    playerAId: number,
+    playerBId: number,
+    origin: CompareOrigin
+  ) {
+    setHeadToHeadIds([playerAId, playerBId]);
+    setCompareOrigin(origin);
+    setActiveTab("head-to-head");
+  }
+
   async function handleInlineStatusChange(item: ShortlistItem, nextStatus: ShortlistStatus) {
     if (!isAuthenticated) {
       openAuthModal({
@@ -183,11 +195,52 @@ function AppContent() {
         playerId: item.playerId,
         status: nextStatus,
         analystNotes: item.analystNotes ?? undefined,
+        consultedSalaryRange: item.consultedSalaryRange ?? null,
+        negotiationStage: item.negotiationStage ?? null,
       });
       setShortlist((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
       showToast(
         `Status de ${item.playerName} atualizado para ${SHORTLIST_STATUS_LABELS[nextStatus]}.`
       );
+    } catch (err) {
+      setError(toAppError(err));
+    } finally {
+      setUpdatingShortlistId(null);
+    }
+  }
+
+  async function handleUpdateShortlistPrivateFields(
+    item: ShortlistItem,
+    patch: ShortlistPrivatePatch
+  ) {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para gerenciar sua shortlist pessoal.",
+      });
+      return;
+    }
+    setUpdatingShortlistId(item.id);
+    setError(null);
+    try {
+      const nextSalary =
+        patch.consultedSalaryRange !== undefined
+          ? patch.consultedSalaryRange
+          : (item.consultedSalaryRange ?? null);
+      const nextStage =
+        patch.negotiationStage !== undefined
+          ? patch.negotiationStage
+          : (item.negotiationStage ?? null);
+
+      const updated = await scoutApi.upsertShortlist({
+        clubNeedId: item.clubNeedId,
+        playerId: item.playerId,
+        status: item.status,
+        analystNotes: item.analystNotes ?? undefined,
+        consultedSalaryRange: nextSalary,
+        negotiationStage: nextStage,
+      });
+      setShortlist((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
+      showToast(`Dados privados de ${item.playerName} salvos.`);
     } catch (err) {
       setError(toAppError(err));
     } finally {
@@ -279,6 +332,7 @@ function AppContent() {
               setCompareOrigin("radar");
               setActiveTab("compare");
             }}
+            onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "radar")}
             onShortlistChanged={refreshClubData}
             onNotify={showToast}
           />
@@ -304,6 +358,28 @@ function AppContent() {
           />
         )}
 
+        {activeTab === "head-to-head" && clubId !== null && headToHeadIds !== null && (
+          <HeadToHeadComparePage
+            clubId={clubId}
+            playerAId={headToHeadIds[0]}
+            playerBId={headToHeadIds[1]}
+            profile={scoutingProfile}
+            onProfileChange={setScoutingProfile}
+            backLabel={
+              compareOrigin === "shortlist"
+                ? "Voltar para a Shortlist"
+                : compareOrigin === "squad"
+                  ? "Voltar para o Raio-X do Elenco"
+                  : "Voltar para o Radar de Mercado"
+            }
+            onBack={() => setActiveTab(compareOrigin)}
+            onOpenSingleCompare={(pid) => {
+              setComparePlayerId(pid);
+              setActiveTab("compare");
+            }}
+          />
+        )}
+
         {activeTab === "shortlist" && (
           <ShortlistPage
             key={clubId ?? "santa-cruz"}
@@ -311,13 +387,16 @@ function AppContent() {
             items={shortlist}
             updatingId={updatingShortlistId}
             onStatusChange={handleInlineStatusChange}
+            onUpdatePrivateFields={handleUpdateShortlistPrivateFields}
             onRemove={handleRemoveShortlistItem}
             onComparePlayer={(pid) => {
               setComparePlayerId(pid);
               setCompareOrigin("shortlist");
               setActiveTab("compare");
             }}
+            onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "shortlist")}
             onGoToRadar={() => setActiveTab("radar")}
+            onNotify={showToast}
           />
         )}
       </AppShell>

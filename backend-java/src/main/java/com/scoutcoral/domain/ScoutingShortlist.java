@@ -40,6 +40,12 @@ public class ScoutingShortlist {
     @Column(name = "analyst_notes", length = 500)
     private String analystNotes;
 
+    @Column(name = "consulted_salary_range", length = 120)
+    private String consultedSalaryRange;
+
+    @Column(name = "negotiation_stage", length = 40)
+    private String negotiationStage;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
@@ -58,6 +64,10 @@ public class ScoutingShortlist {
     public void setStatus(ShortlistStatus status) { this.status = status; }
     public String getAnalystNotes() { return analystNotes; }
     public void setAnalystNotes(String analystNotes) { this.analystNotes = analystNotes; }
+    public String getConsultedSalaryRange() { return consultedSalaryRange; }
+    public void setConsultedSalaryRange(String consultedSalaryRange) { this.consultedSalaryRange = consultedSalaryRange; }
+    public String getNegotiationStage() { return negotiationStage; }
+    public void setNegotiationStage(String negotiationStage) { this.negotiationStage = negotiationStage; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

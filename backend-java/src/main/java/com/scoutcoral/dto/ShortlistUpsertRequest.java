@@ -18,5 +18,11 @@ public record ShortlistUpsertRequest(
         ShortlistStatus status,
 
         @Size(max = 500)
-        String analystNotes
+        String analystNotes,
+
+        @Size(max = 120)
+        String consultedSalaryRange,
+
+        @Size(max = 40)
+        String negotiationStage
 ) {}

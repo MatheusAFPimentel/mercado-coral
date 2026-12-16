@@ -4,6 +4,7 @@ import type {
   AvailabilityStatus,
   DataConfidence,
   Foot,
+  MarketRealism,
   Priority,
   ShortlistStatus,
   SquadRoleTag,
@@ -67,6 +68,35 @@ export function SquadRoleBadge({ role }: { role: SquadRoleTag }) {
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[role]}`}
     >
       {SQUAD_ROLE_LABELS[role]}
+    </span>
+  );
+}
+
+export function MarketRealismBadge({
+  realism,
+  reason,
+}: {
+  realism?: MarketRealism;
+  reason?: string | null;
+}) {
+  if (!realism || realism === "REALISTIC") {
+    return null;
+  }
+
+  const isUnrealistic = realism === "UNREALISTIC";
+  const label = isUnrealistic ? "Fora da realidade" : "Negociação difícil";
+  const classes = isUnrealistic
+    ? "border-rose-200 bg-rose-50 text-rose-800"
+    : "border-amber-200 bg-amber-50 text-amber-800";
+  const tooltip = reason?.trim() || label;
+
+  return (
+    <span
+      title={tooltip}
+      aria-label={`${label}: ${tooltip}`}
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-help ${classes}`}
+    >
+      {label}
     </span>
   );
 }

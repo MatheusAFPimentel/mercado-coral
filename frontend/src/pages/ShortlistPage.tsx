@@ -1,19 +1,43 @@
 import { useState } from "react";
-import { Bookmark, Compass, GitCompare, Lock, LogIn, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  Compass,
+  GitCompare,
+  Lock,
+  LogIn,
+  Printer,
+  Scale,
+  Shield,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
 import type { ShortlistItem, ShortlistStatus } from "../types/scout";
-import { SHORTLIST_STATUS_LABELS } from "../types/scout";
+import { NEGOTIATION_STAGES, SHORTLIST_STATUS_LABELS } from "../types/scout";
 import { Card, MetricLabel } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 import { useAuth } from "../context/AuthContext";
+
+export interface ShortlistPrivatePatch {
+  consultedSalaryRange?: string | null;
+  negotiationStage?: string | null;
+}
 
 interface Props {
   clubName: string;
   items: ShortlistItem[];
   updatingId: number | null;
   onStatusChange: (item: ShortlistItem, nextStatus: ShortlistStatus) => Promise<void>;
+  onUpdatePrivateFields: (
+    item: ShortlistItem,
+    patch: ShortlistPrivatePatch
+  ) => Promise<void>;
   onRemove: (item: ShortlistItem) => Promise<void>;
   onComparePlayer: (playerId: number) => void;
+  onCompareHeadToHead: (playerAId: number, playerBId: number) => void;
   onGoToRadar: () => void;
+  onNotify?: (message: string) => void;
 }
 
 const FILTER_OPTIONS: Array<ShortlistStatus | "ALL"> = [
@@ -37,13 +61,20 @@ export function ShortlistPage({
   items,
   updatingId,
   onStatusChange,
+  onUpdatePrivateFields,
   onRemove,
   onComparePlayer,
+  onCompareHeadToHead,
   onGoToRadar,
+  onNotify,
 }: Props) {
   const { isAuthenticated, authLoading, openAuthModal } = useAuth();
   const [statusFilter, setStatusFilter] = useState<ShortlistStatus | "ALL">("ALL");
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
+  const [salaryDrafts, setSalaryDrafts] = useState<Record<number, string>>({});
+  const [selectedForH2H, setSelectedForH2H] = useState<number[]>([]);
+  // AppSec: unchecked by default so private notes & salary ranges never leak to PDF accidentally
+  const [includePrivateInPdf, setIncludePrivateInPdf] = useState<boolean>(false);
 
   if (!authLoading && !isAuthenticated) {
     return (
@@ -66,8 +97,8 @@ export function ShortlistPage({
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
             No modo <strong>Building in Public</strong>, cada torcedor ou analista tem sua própria
-            shortlist privada com status e pareceres salvos. Entre ou crie uma conta gratuita para
-            começar.
+            shortlist privada com status, estágio da conversa e faixas salariais consultadas. Entre
+            ou crie uma conta gratuita para começar.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
@@ -105,27 +136,130 @@ export function ShortlistPage({
   const countByStatus = (st: ShortlistStatus | "ALL") =>
     st === "ALL" ? items.length : items.filter((item) => item.status === st).length;
 
+  const validSelectedIds = selectedForH2H.filter((pid) =>
+    items.some((item) => item.playerId === pid)
+  );
+
+  function handleToggleSelectH2H(playerId: number) {
+    setSelectedForH2H((prev) => {
+      const cleaned = prev.filter((id) => items.some((it) => it.playerId === id));
+      if (cleaned.includes(playerId)) {
+        return cleaned.filter((id) => id !== playerId);
+      }
+      if (cleaned.length >= 2) {
+        onNotify?.("Máximo de 2 atletas selecionados para o comparativo A×B.");
+        return cleaned;
+      }
+      return [...cleaned, playerId];
+    });
+  }
+
   async function handleConfirmRemove(item: ShortlistItem) {
     await onRemove(item);
     setConfirmRemoveId(null);
+    setSelectedForH2H((prev) => prev.filter((pid) => pid !== item.playerId));
+  }
+
+  async function handleCommitSalaryRange(item: ShortlistItem) {
+    const draft = salaryDrafts[item.id];
+    if (draft === undefined) return;
+    const normalized = draft.trim();
+    const current = (item.consultedSalaryRange ?? "").trim();
+    if (normalized === current) {
+      setSalaryDrafts((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      return;
+    }
+    await onUpdatePrivateFields(item, {
+      consultedSalaryRange: normalized.length > 0 ? normalized : null,
+    });
+    setSalaryDrafts((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
   }
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">
-          Shortlist de Mercado — {clubName}
-        </h1>
-        <p className="mt-0.5 text-sm text-slate-600">
-          Alvos monitorados e avaliados pelo departamento de futebol.
-        </p>
+      {/* Screen-only Header + Export Controls */}
+      <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              Shortlist de Mercado — {clubName}
+            </h1>
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
+              <UserCheck className="h-3 w-3" aria-hidden="true" />
+              Informado pelo Usuário
+            </span>
+          </div>
+          <p className="mt-0.5 text-sm text-slate-600">
+            Alvos monitorados, faixa salarial consultada e estágio de conversa isolados na sua conta.
+          </p>
+        </div>
+
+        {items.length > 0 && (
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              Exportar Caderno de Janela (PDF)
+            </button>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includePrivateInPdf}
+                onChange={(e) => setIncludePrivateInPdf(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              />
+              <span>Incluir notas e faixas salariais privadas no PDF</span>
+            </label>
+          </div>
+        )}
       </div>
 
-      <Card className="overflow-hidden">
+      {/* Screen-only Interactive Shortlist Card */}
+      <Card className="no-print overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <p className="text-xs font-medium text-slate-600">
-            Filtrar por estágio ({filteredItems.length} de {items.length})
-          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p className="text-xs font-medium text-slate-600">
+              Filtrar por estágio ({filteredItems.length} de {items.length})
+            </p>
+            {validSelectedIds.length > 0 && (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1 text-xs">
+                <Scale className="h-3.5 w-3.5 text-red-700" aria-hidden="true" />
+                <span className="font-semibold text-red-900">
+                  {validSelectedIds.length}/2 selecionados
+                </span>
+                {validSelectedIds.length === 2 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCompareHeadToHead(validSelectedIds[0], validSelectedIds[1])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    Comparar A × B
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedForH2H([])}
+                  className="text-[11px] font-medium text-red-700 underline-offset-2 hover:underline cursor-pointer"
+                >
+                  Limpar
+                </button>
+              </div>
+            )}
+          </div>
 
           <div
             role="group"
@@ -193,106 +327,306 @@ export function ShortlistPage({
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">Atleta</th>
-                  <th className="px-4 py-3">Posição</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">
+                  <th scope="col" className="w-10 px-3 py-3 text-center">
+                    <span className="sr-only">Selecionar para A×B</span>
+                    A×B
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    Atleta
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    Pos.
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right whitespace-nowrap">
                     <MetricLabel
                       label="FitScore"
                       tooltip="Nota de 0 a 100 de aderência ao clube considerando ritmo, desempenho na função e faixa etária."
                       align="right"
                     />
                   </th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Parecer</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
+                  <th scope="col" className="px-3 py-3">
+                    Status
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span>Estágio da conversa</span>
+                      <span className="text-[10px] font-medium normal-case text-sky-700">
+                        Informado pelo Usuário
+                      </span>
+                    </div>
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span>Faixa salarial consultada</span>
+                      <span className="text-[10px] font-medium normal-case text-sky-700">
+                        Informado pelo Usuário
+                      </span>
+                    </div>
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    Parecer
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Ações
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      {item.playerName}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
-                        {item.position}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
-                      {formatDecimalPtBr(item.fitScore, 1)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <select
-                        aria-label={`Status de ${item.playerName}`}
-                        disabled={updatingId === item.id}
-                        value={item.status}
-                        onChange={(e) =>
-                          onStatusChange(item, e.target.value as ShortlistStatus)
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
-                      >
-                        {(Object.keys(SHORTLIST_STATUS_LABELS) as ShortlistStatus[]).map(
-                          (st) => (
-                            <option key={st} value={st}>
-                              {SHORTLIST_STATUS_LABELS[st]}
-                            </option>
-                          )
-                        )}
-                      </select>
-                    </td>
-                    <td className="max-w-xs px-4 py-3 text-xs text-slate-600">
-                      {item.analystNotes || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onComparePlayer(item.playerId)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                        >
-                          <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
-                          Comparar
-                        </button>
+                {filteredItems.map((item) => {
+                  const isSelected = validSelectedIds.includes(item.playerId);
+                  const draftSalary =
+                    salaryDrafts[item.id] !== undefined
+                      ? salaryDrafts[item.id]
+                      : (item.consultedSalaryRange ?? "");
+                  const isSalaryDirty =
+                    salaryDrafts[item.id] !== undefined &&
+                    salaryDrafts[item.id].trim() !== (item.consultedSalaryRange ?? "").trim();
+                  const currentStage = item.negotiationStage || "Não iniciado";
 
-                        {confirmRemoveId === item.id ? (
-                          <>
+                  return (
+                    <tr
+                      key={item.id}
+                      className={isSelected ? "bg-red-50/40" : "hover:bg-slate-50/70"}
+                    >
+                      <td className="px-3 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectH2H(item.playerId)}
+                          aria-label={`Selecionar ${item.playerName} para comparativo A×B`}
+                          className="h-4 w-4 rounded border-slate-300 accent-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        />
+                      </td>
+                      <td className="px-3 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                        {item.playerName}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
+                          {item.position}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
+                        {formatDecimalPtBr(item.fitScore, 1)}
+                      </td>
+                      <td className="px-3 py-3">
+                        <select
+                          aria-label={`Status de ${item.playerName}`}
+                          disabled={updatingId === item.id}
+                          value={item.status}
+                          onChange={(e) =>
+                            onStatusChange(item, e.target.value as ShortlistStatus)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
+                        >
+                          {(Object.keys(SHORTLIST_STATUS_LABELS) as ShortlistStatus[]).map(
+                            (st) => (
+                              <option key={st} value={st}>
+                                {SHORTLIST_STATUS_LABELS[st]}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </td>
+                      <td className="px-3 py-3">
+                        <select
+                          aria-label={`Estágio da conversa de ${item.playerName}`}
+                          disabled={updatingId === item.id}
+                          value={currentStage}
+                          onChange={(e) =>
+                            onUpdatePrivateFields(item, {
+                              negotiationStage: e.target.value,
+                            })
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
+                        >
+                          {NEGOTIATION_STAGES.map((stage) => (
+                            <option key={stage} value={stage}>
+                              {stage}
+                            </option>
+                          ))}
+                          {item.negotiationStage &&
+                            !(NEGOTIATION_STAGES as readonly string[]).includes(
+                              item.negotiationStage
+                            ) && (
+                              <option value={item.negotiationStage}>
+                                {item.negotiationStage}
+                              </option>
+                            )}
+                        </select>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            maxLength={120}
+                            disabled={updatingId === item.id}
+                            aria-label={`Faixa salarial consultada de ${item.playerName}`}
+                            placeholder="Ex.: R$ 45k–60k"
+                            value={draftSalary}
+                            onChange={(e) =>
+                              setSalaryDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            onBlur={() => handleCommitSalaryRange(item)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.currentTarget.blur();
+                              }
+                            }}
+                            className="w-36 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
+                          />
+                          {isSalaryDirty && (
                             <button
                               type="button"
                               disabled={updatingId === item.id}
-                              onClick={() => handleConfirmRemove(item)}
-                              className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => handleCommitSalaryRange(item)}
+                              aria-label={`Salvar faixa salarial de ${item.playerName}`}
+                              title="Salvar faixa salarial"
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white transition hover:bg-emerald-700 cursor-pointer"
                             >
-                              Confirmar
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                            <button
-                              type="button"
-                              disabled={updatingId === item.id}
-                              onClick={() => setConfirmRemoveId(null)}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                            >
-                              Cancelar
-                            </button>
-                          </>
-                        ) : (
+                          )}
+                        </div>
+                      </td>
+                      <td className="max-w-[200px] px-3 py-3 text-xs text-slate-600">
+                        <span className="line-clamp-2" title={item.analystNotes ?? undefined}>
+                          {item.analystNotes || "—"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            aria-label={`Remover ${item.playerName} da shortlist`}
-                            onClick={() => setConfirmRemoveId(item.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                            title="Remover da shortlist"
+                            onClick={() => onComparePlayer(item.playerId)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
+                            Dossiê
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+
+                          {confirmRemoveId === item.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={updatingId === item.id}
+                                onClick={() => handleConfirmRemove(item)}
+                                className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingId === item.id}
+                                onClick={() => setConfirmRemoveId(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label={`Remover ${item.playerName} da shortlist`}
+                              onClick={() => setConfirmRemoveId(item.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                              title="Remover da shortlist"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Card>
+
+      {/* Print-only Executive Window Notebook (Caderno de Janela) */}
+      <section aria-label="Caderno de Janela para impressão" className="print-only space-y-4">
+        <div className="border-b-2 border-red-600 pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 text-white">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <div className="text-base font-bold text-slate-900">
+                  ScoutCoral — Caderno de Janela ({clubName})
+                </div>
+                <div className="text-xs text-slate-600">
+                  Resumo executivo de alvos monitorados ({filteredItems.length} atletas)
+                  {includePrivateInPdf
+                    ? " · Contém dados privados informados pelo usuário"
+                    : " · Versão executiva (notas e valores privados ocultos)"}
+                </div>
+              </div>
+            </div>
+            <div className="text-right text-xs text-slate-600">
+              <div>Temporada 2027</div>
+              <div>Emitido em {new Date().toLocaleDateString("pt-BR")}</div>
+            </div>
+          </div>
+        </div>
+
+        <table className="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-300 bg-slate-100 text-[11px] uppercase text-slate-700">
+              <th className="px-2.5 py-2">Atleta</th>
+              <th className="px-2.5 py-2">Pos.</th>
+              <th className="px-2.5 py-2 text-right">FitScore</th>
+              <th className="px-2.5 py-2">Status</th>
+              <th className="px-2.5 py-2">Estágio</th>
+              {includePrivateInPdf && (
+                <>
+                  <th className="px-2.5 py-2">Faixa Salarial (Usuário)</th>
+                  <th className="px-2.5 py-2">Parecer Privado</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {filteredItems.map((item) => (
+              <tr key={`print-${item.id}`} className="print-avoid-break">
+                <td className="px-2.5 py-2 font-semibold text-slate-900">{item.playerName}</td>
+                <td className="px-2.5 py-2 font-medium text-slate-800">{item.position}</td>
+                <td className="px-2.5 py-2 text-right font-bold tabular-nums text-slate-900">
+                  {formatDecimalPtBr(item.fitScore, 1)}
+                </td>
+                <td className="px-2.5 py-2 text-slate-800">
+                  {SHORTLIST_STATUS_LABELS[item.status]}
+                </td>
+                <td className="px-2.5 py-2 text-slate-800">
+                  {item.negotiationStage || "Não iniciado"}
+                </td>
+                {includePrivateInPdf && (
+                  <>
+                    <td className="px-2.5 py-2 text-slate-800">
+                      {item.consultedSalaryRange || "—"}
+                    </td>
+                    <td className="px-2.5 py-2 text-slate-700">
+                      {item.analystNotes || "—"}
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <p className="border-t border-slate-200 pt-2 text-[10px] text-slate-500">
+          {includePrivateInPdf
+            ? "Documento confidencial: faixas salariais consultadas e pareceres são campos privados informados pelo usuário."
+            : "Documento executivo gerado pelo ScoutCoral sem exposição de notas privadas ou faixas salariais consultadas."}
+        </p>
+      </section>
     </div>
   );
 }

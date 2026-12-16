@@ -66,6 +66,7 @@ public class ScoutingController {
             @RequestParam(required = false) MarketScope marketScope,
             @RequestParam(required = false) Boolean onlyClubNeeds,
             @RequestParam(required = false) @Size(max = 80) String search,
+            @RequestParam(required = false) Boolean realisticOnly,
             @RequestParam(defaultValue = "15") @Min(1) @Max(50) int limit,
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
@@ -84,6 +85,7 @@ public class ScoutingController {
                 marketScope != null ? marketScope : MarketScope.ALL,
                 onlyClubNeeds,
                 search,
+                realisticOnly,
                 limit,
                 userId
         );

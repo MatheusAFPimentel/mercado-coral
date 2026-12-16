@@ -8,6 +8,17 @@ export type SquadRoleTag = "STARTER" | "CONTENDER" | "DEPTH";
 export type DataConfidence = "OFFICIAL" | "NEWS_RUMOR" | "ESTIMATE" | "UNAVAILABLE";
 export type MarketScope = "ALL" | "SERIE_B" | "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
+export type MarketRealism = "REALISTIC" | "STRETCH" | "UNREALISTIC";
+
+export const NEGOTIATION_STAGES = [
+  "Não iniciado",
+  "Sondagem",
+  "Proposta enviada",
+  "Em negociação",
+  "Travado",
+] as const;
+
+export type NegotiationStage = (typeof NEGOTIATION_STAGES)[number];
 
 export interface AuthUser {
   id: number;
@@ -253,6 +264,8 @@ export interface RecommendedPlayer {
   deltaProductionScore: number | null;
   deltaAge: number | null;
   shortlistStatus: ShortlistStatus | null;
+  marketRealism?: MarketRealism;
+  realismReason?: string | null;
 }
 
 export interface MetricPercentile {
@@ -291,6 +304,14 @@ export interface PlayerComparisonResponse {
   tacticalArchetype?: TacticalArchetype | null;
 }
 
+export interface HeadToHeadComparisonResponse {
+  targetClub: ClubSummary;
+  profile: ScoutingProfile;
+  playerA: PlayerComparisonResponse;
+  playerB: PlayerComparisonResponse;
+  executiveVerdict: string;
+}
+
 export interface ShortlistItem {
   id: number;
   clubNeedId: number;
@@ -300,7 +321,18 @@ export interface ShortlistItem {
   fitScore: number;
   status: ShortlistStatus;
   analystNotes: string | null;
+  consultedSalaryRange?: string | null;
+  negotiationStage?: string | null;
   updatedAt: string;
+}
+
+export interface ShortlistUpsertRequest {
+  clubNeedId: number;
+  playerId: number;
+  status: ShortlistStatus;
+  analystNotes?: string;
+  consultedSalaryRange?: string | null;
+  negotiationStage?: string | null;
 }
 
 export interface OpportunityPlayer {

@@ -3,6 +3,7 @@ package com.scoutcoral.dto;
 import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.DataConfidence;
 import com.scoutcoral.domain.Foot;
+import com.scoutcoral.domain.MarketRealism;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ShortlistStatus;
 import com.scoutcoral.domain.SquadRoleTag;
@@ -56,5 +57,7 @@ public record RecommendedPlayerDto(
         Double deltaAge,
         ShortlistStatus shortlistStatus,
         Integer seasonYear,
-        String opportunityTag
+        String opportunityTag,
+        MarketRealism marketRealism,
+        String realismReason
 ) {}

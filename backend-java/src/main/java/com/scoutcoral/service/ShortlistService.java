@@ -137,6 +137,8 @@ public class ShortlistService {
                         ss.getFitScore().doubleValue(),
                         ss.getStatus(),
                         ss.getAnalystNotes(),
+                        ss.getConsultedSalaryRange(),
+                        ss.getNegotiationStage(),
                         ss.getUpdatedAt()
                 ))
                 .toList();
@@ -169,9 +171,12 @@ public class ShortlistService {
         entry.setFitScore(BigDecimal.valueOf(computedFitScore));
         entry.setStatus(request.status());
         entry.setAnalystNotes(request.analystNotes());
+        entry.setConsultedSalaryRange(blankToNull(request.consultedSalaryRange()));
+        entry.setNegotiationStage(blankToNull(request.negotiationStage()));
         entry.setUpdatedAt(LocalDateTime.now());
 
         ScoutingShortlist saved = shortlistRepository.save(entry);
+        // Never log consultedSalaryRange or private analystNotes
         log.info("shortlist_upserted userId={} shortlistId={} clubId={} playerId={} status={}",
                 userId, saved.getId(), clubNeed.getClub().getId(), player.getId(), saved.getStatus());
         return new ShortlistItemDto(
@@ -183,8 +188,17 @@ public class ShortlistService {
                 saved.getFitScore().doubleValue(),
                 saved.getStatus(),
                 saved.getAnalystNotes(),
+                saved.getConsultedSalaryRange(),
+                saved.getNegotiationStage(),
                 saved.getUpdatedAt()
         );
+    }
+
+    private String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     @Transactional

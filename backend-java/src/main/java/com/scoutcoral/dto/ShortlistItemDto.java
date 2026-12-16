@@ -13,5 +13,7 @@ public record ShortlistItemDto(
         double fitScore,
         ShortlistStatus status,
         String analystNotes,
+        String consultedSalaryRange,
+        String negotiationStage,
         LocalDateTime updatedAt
 ) {}

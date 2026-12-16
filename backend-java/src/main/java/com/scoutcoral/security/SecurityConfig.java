@@ -69,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/scouting/recommendations").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/scouting/opportunities").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/players/*/compare").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/players/compare-head-to-head").permitAll()
                         .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/scouting/shortlists/**").authenticated()

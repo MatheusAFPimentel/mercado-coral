@@ -1,6 +1,7 @@
 package com.scoutcoral.controller;
 
 import com.scoutcoral.domain.ScoutingProfile;
+import com.scoutcoral.dto.HeadToHeadComparisonResponse;
 import com.scoutcoral.dto.PlayerComparisonResponse;
 import com.scoutcoral.security.AuthenticatedUser;
 import com.scoutcoral.service.PlayerComparisonService;
@@ -33,5 +34,18 @@ public class PlayerController {
     ) {
         Long userId = currentUser != null ? currentUser.id() : null;
         return comparisonService.compareWithClubSquad(playerId, clubId, profile, userId);
+    }
+
+    @GetMapping("/compare-head-to-head")
+    @Operation(summary = "Comparador 3 vias: Finalista A × Finalista B × Titular de referência do clube-alvo")
+    public HeadToHeadComparisonResponse compareHeadToHead(
+            @RequestParam @Positive Long clubId,
+            @RequestParam @Positive Long playerAId,
+            @RequestParam @Positive Long playerBId,
+            @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        Long userId = currentUser != null ? currentUser.id() : null;
+        return comparisonService.compareHeadToHead(clubId, playerAId, playerBId, profile, userId);
     }
 }
