@@ -30,15 +30,16 @@ import {
   POSITION_LABELS,
   SCOUTING_PROFILE_META,
 } from "../types/scout";
-import { getRadarModernKpis } from "../utils/modernKpis";
+import {
+  getPositionCardMetrics,
+  type PositionCardMetricTone,
+} from "../utils/modernKpis";
 import {
   Card,
   DataConfidenceBadge,
   DataSourceLegend,
   DeltaPill,
   FitScoreBadge,
-  MinutesBar,
-  SalaryTierPips,
   ShortlistBadge,
   SquadRoleBadge,
 } from "../components/UiPrimitives";
@@ -74,6 +75,51 @@ function getOpportunityTagClasses(tag: string): string {
     return "border-emerald-200 bg-emerald-50 text-emerald-800";
   }
   return "border-indigo-200 bg-indigo-50 text-indigo-800";
+}
+
+const TILE_SUBTEXT_TONE_CLASSES: Record<PositionCardMetricTone, string> = {
+  emerald: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80",
+  slate: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80",
+  amber: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80",
+};
+
+function FitPillarMiniBar({
+  label,
+  score,
+  maxWeight,
+}: {
+  label: string;
+  score: number;
+  maxWeight: number;
+}) {
+  const ratio = maxWeight > 0 ? Math.min(100, Math.max(0, (score / maxWeight) * 100)) : 0;
+  const barColor =
+    ratio >= 75 ? "bg-emerald-500" : ratio >= 50 ? "bg-slate-700" : "bg-amber-500";
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-[11px] leading-none">
+        <span className="font-medium text-slate-600">{label}</span>
+        <span className="font-semibold tabular-nums text-slate-900">
+          {Math.round(score)}
+          <span className="font-normal text-slate-400">/{Math.round(maxWeight)}</span>
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={`${label}: ${Math.round(score)} de ${Math.round(maxWeight)}`}
+        aria-valuenow={Math.round(score)}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(maxWeight)}
+        className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+      >
+        <div
+          className={`h-full rounded-full transition-all ${barColor}`}
+          style={{ width: `${ratio}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 export function ScoutingRadarPage({
@@ -583,8 +629,8 @@ export function ScoutingRadarPage({
         )
       )}
 
-      {/* Clean 3-Zone Candidate Cards */}
-      <div className="grid gap-3.5">
+      {/* Executive Scouting Cards */}
+      <div className="grid gap-4">
         {data?.recommendations.map((player, index) => {
           const matchedViaSecondary =
             Boolean(position) &&
@@ -606,22 +652,40 @@ export function ScoutingRadarPage({
                   : "Pré-Contrato"
                 : null;
 
-          const modernKpiSummary = getRadarModernKpis(player.primaryPosition, player);
-          const hasModernKpiRow =
-            modernKpiSummary.avgRatingFormatted !== null ||
-            modernKpiSummary.positionKpis.length > 0;
+          const positionMetrics = getPositionCardMetrics(player);
+          const squadAdj = player.breakdown.squadFitAdjustment;
+          const hasSquadAdj = Math.abs(squadAdj) >= 0.05;
+          const fitHeadline = player.breakdown.fitHeadline?.trim() || null;
+          const isPositiveHeadline = fitHeadline
+            ? fitHeadline.toLowerCase().startsWith("puxou") || player.fitScore >= 80
+            : player.fitScore >= 80;
 
           return (
-            <Card key={player.playerId} className="p-4 sm:p-5 transition hover:border-slate-300">
-              <div className="grid gap-4 lg:grid-cols-12 lg:items-center">
-                {/* Zone 1: Identity + Role Seal (Left) */}
-                <div className="min-w-0 lg:col-span-5">
+            <Card
+              key={player.playerId}
+              className="p-4 sm:p-5 transition hover:border-slate-300"
+            >
+              <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+                {/* Main Column: Identity + Scout Callout + 4 Position Decision Tiles */}
+                <div className="min-w-0 lg:col-span-8">
+                  {/* Top Header */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold tabular-nums text-slate-500">
+                    <span className="text-xs font-bold tabular-nums text-slate-400">
                       #{index + 1}
                     </span>
-                    <h2 className="text-base font-bold text-slate-900">{player.name}</h2>
+                    <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                      {player.name}
+                    </h2>
                     <SquadRoleBadge role={player.squadRoleTag} />
+                    {player.opportunityTag && (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getOpportunityTagClasses(
+                          player.opportunityTag
+                        )}`}
+                      >
+                        {player.opportunityTag}
+                      </span>
+                    )}
                     <DataConfidenceBadge
                       confidence={player.dataConfidence}
                       source={player.dataSource}
@@ -630,7 +694,7 @@ export function ScoutingRadarPage({
                     <ShortlistBadge status={player.shortlistStatus} />
                   </div>
 
-                  {/* Clean Metadata Line (no badge clutter) */}
+                  {/* Clean Metadata Line */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-600">
                     <span className="font-semibold text-slate-800">{positionText}</span>
                     <span aria-hidden="true">·</span>
@@ -641,18 +705,9 @@ export function ScoutingRadarPage({
                         ? `${player.competitionName} · ${player.seasonYear}`
                         : player.competitionName}
                     </span>
-                    {player.opportunityTag && (
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getOpportunityTagClasses(
-                          player.opportunityTag
-                        )}`}
-                      >
-                        {player.opportunityTag}
-                      </span>
-                    )}
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
-                      {player.age !== null ? `${player.age} anos` : "Idade não divulgada"}
+                      {player.age !== null ? `${player.age} anos` : "Idade n/d"}
                     </span>
                     {player.preferredFoot && (
                       <>
@@ -660,117 +715,60 @@ export function ScoutingRadarPage({
                         <span>{FOOT_LABELS[player.preferredFoot]}</span>
                       </>
                     )}
-                    {contractPill ? (
+                    {player.hasOfficialStats &&
+                      player.matchesPlayed !== null &&
+                      player.totalMinutes !== null && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums text-slate-700">
+                            {player.matchesPlayed} jogos ·{" "}
+                            {player.totalMinutes.toLocaleString("pt-BR")}&apos;
+                          </span>
+                        </>
+                      )}
+                    {contractPill && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                           {contractPill}
                         </span>
                       </>
-                    ) : player.contractUntil ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>Contrato até {player.contractUntil}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>Contrato não divulgado</span>
-                      </>
                     )}
                   </div>
 
-                  {/* 1-Line Technical Summary */}
-                  <p className="mt-2 text-xs leading-relaxed text-slate-700">
-                    {player.breakdown.explanation}
-                  </p>
-
-                  {/* Consolidated 1-Line Risk Alerts */}
-                  {player.breakdown.riskAlerts.length > 0 && (
-                    <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
-                      <AlertTriangle
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                        aria-hidden="true"
-                      />
-                      <span>{player.breakdown.riskAlerts.join(" · ")}</span>
+                  {/* Scout Reading Callout */}
+                  {player.breakdown.explanation && (
+                    <div className="mt-3 rounded-r-lg border-l-2 border-red-500/70 bg-slate-50/80 px-3 py-2 text-xs leading-relaxed text-slate-700">
+                      {player.breakdown.explanation}
                     </div>
                   )}
-                </div>
 
-                {/* Zone 2: Key Numbers + Delta vs Incumbent (Center) */}
-                <div className="lg:col-span-5">
-                  <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 px-3.5 py-3 sm:grid-cols-5">
-                    <div className="col-span-2 sm:col-span-1">
-                      <div className="text-[11px] text-slate-600">Minutagem</div>
-                      <div className="mt-1">
-                        <MinutesBar
-                          pct={player.hasOfficialStats ? player.minutesPct : null}
-                        />
+                  {/* 4 Position-Adapted Decision Tiles */}
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {positionMetrics.map((metric) => (
+                      <div
+                        key={metric.label}
+                        className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2.5"
+                      >
+                        <span className="truncate text-[11px] font-medium text-slate-500">
+                          {metric.label}
+                        </span>
+                        <span className="mt-1 text-sm font-bold tabular-nums tracking-tight text-slate-900 sm:text-[15px]">
+                          {metric.value}
+                        </span>
+                        <span
+                          className={`mt-1.5 inline-flex w-fit items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${TILE_SUBTEXT_TONE_CLASSES[metric.tone]}`}
+                        >
+                          {metric.subtext}
+                        </span>
                       </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-600">Jogos / Min</div>
-                      <div className="mt-1 text-xs font-semibold tabular-nums text-slate-900">
-                        {player.hasOfficialStats &&
-                        player.matchesPlayed !== null &&
-                        player.totalMinutes !== null
-                          ? `${player.matchesPlayed} · ${player.totalMinutes}'`
-                          : "—"}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-600">G/90</div>
-                      <div className="mt-1 text-xs font-semibold tabular-nums text-slate-900">
-                        {player.hasOfficialStats && player.goalsPer90 !== null
-                          ? player.goalsPer90.toFixed(2)
-                          : "—"}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-600">A/90</div>
-                      <div className="mt-1 text-xs font-semibold tabular-nums text-slate-900">
-                        {player.hasOfficialStats && player.assistsPer90 !== null
-                          ? player.assistsPer90.toFixed(2)
-                          : "—"}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-600">Prateleira</div>
-                      <div className="mt-1.5">
-                        <SalaryTierPips tier={player.salaryTierEstimate} />
-                      </div>
-                    </div>
+                    ))}
                   </div>
 
-                  {/* Modern Position KPIs Strip (avgRating + top 2 role KPIs) */}
-                  {hasModernKpiRow && (
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-700">
-                      {modernKpiSummary.avgRatingFormatted !== null && (
-                        <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-900">
-                          Nota {modernKpiSummary.avgRatingFormatted}
-                        </span>
-                      )}
-                      {modernKpiSummary.positionKpis.length > 0 && (
-                        <span className="tabular-nums text-slate-700">
-                          {modernKpiSummary.positionKpis.map((kpi, idx) => (
-                            <span key={kpi.key}>
-                              {idx > 0 && (
-                                <span className="mx-1.5 text-slate-400" aria-hidden="true">
-                                  ·
-                                </span>
-                              )}
-                              <span className="text-slate-500">{kpi.label}</span>{" "}
-                              <strong className="font-semibold text-slate-900">{kpi.value}</strong>
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
+                  {/* Incumbent Comparison Strip (when available) */}
                   {(player.benchmarkPlayerName || player.deltaAge !== null) && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-                      <span className="font-medium">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                      <span className="font-medium text-slate-500">
                         {player.benchmarkPlayerName
                           ? `vs. ${player.benchmarkPlayerName}:`
                           : "vs. média do setor:"}
@@ -786,12 +784,61 @@ export function ScoutingRadarPage({
                   )}
                 </div>
 
-                {/* Zone 3: FitScore + 2 Direct Action Buttons (Right) */}
-                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:col-span-2 lg:flex-col lg:items-stretch lg:border-t-0 lg:pt-0">
-                  <div className="flex lg:justify-center">
-                    <FitScoreBadge score={player.fitScore} />
+                {/* Right Panel: Explainable FitScore + 3 Pillar Mini-Bars + Headline + CTAs */}
+                <div className="flex flex-col justify-between gap-3 border-t border-slate-100 pt-3.5 lg:col-span-4 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-4">
+                  <div className="space-y-3">
+                    {/* FitScore Badge + Squad Adjustment Chip */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <FitScoreBadge score={player.fitScore} label="FIT" />
+                      {hasSquadAdj && (
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            squadAdj > 0
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {squadAdj > 0 ? "+" : ""}
+                          {squadAdj.toFixed(1)} elenco
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 3 Active Pillars Mini-Bars */}
+                    <div className="space-y-2">
+                      <FitPillarMiniBar
+                        label="Ritmo"
+                        score={player.breakdown.minutesScore}
+                        maxWeight={player.breakdown.minutesMaxWeight}
+                      />
+                      <FitPillarMiniBar
+                        label="Em campo"
+                        score={player.breakdown.productionScore}
+                        maxWeight={player.breakdown.productionMaxWeight}
+                      />
+                      <FitPillarMiniBar
+                        label="Idade"
+                        score={player.breakdown.ageScore}
+                        maxWeight={player.breakdown.ageMaxWeight}
+                      />
+                    </div>
+
+                    {/* Explainable Fit Headline */}
+                    {fitHeadline && (
+                      <p
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium leading-snug ${
+                          isPositiveHeadline
+                            ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-900"
+                            : "border-amber-200/80 bg-amber-50/70 text-amber-900"
+                        }`}
+                      >
+                        {fitHeadline}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex flex-1 items-center justify-end gap-2 lg:flex-col lg:items-stretch">
+
+                  {/* Clean Primary & Secondary Action Buttons */}
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
                     <button
                       type="button"
                       onClick={() => onComparePlayer(player.playerId)}
@@ -821,6 +868,19 @@ export function ScoutingRadarPage({
                   </div>
                 </div>
               </div>
+
+              {/* Subtle 1-Line Risk Alert Footer */}
+              {player.breakdown.riskAlerts.length > 0 && (
+                <div className="mt-3.5 flex items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-amber-800">
+                  <AlertTriangle
+                    className="h-3.5 w-3.5 shrink-0 text-amber-600"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate" title={player.breakdown.riskAlerts.join(" · ")}>
+                    {player.breakdown.riskAlerts.join(" · ")}
+                  </span>
+                </div>
+              )}
             </Card>
           );
         })}

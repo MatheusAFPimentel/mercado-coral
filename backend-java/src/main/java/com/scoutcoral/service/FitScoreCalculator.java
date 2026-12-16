@@ -43,6 +43,8 @@ public class FitScoreCalculator {
         }
     }
 
+    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
+
     public record FitScoreInput(
             Position position,
             Integer age,
@@ -66,8 +68,49 @@ public class FitScoreCalculator {
             Double sectorAvgAge,
             boolean sectorHasLeftFooted,
             Foot preferredFoot,
-            Double deltaProduction
-    ) {}
+            Double deltaProduction,
+            Integer matchesPlayed,
+            Integer matchesStarted,
+            Integer goals,
+            Integer assists,
+            String competitionName,
+            Integer seasonYear
+    ) {
+        public FitScoreInput(
+                Position position,
+                Integer age,
+                int maxAge,
+                boolean hasOfficialStats,
+                Double minutesPct,
+                Integer totalMinutes,
+                Double goalsPer90,
+                Double assistsPer90,
+                Double cardsPer90,
+                Double consistencyScore,
+                ModernKpis modernKpis,
+                AvailabilityStatus availabilityStatus,
+                LocalDate contractUntil,
+                Integer salaryTierEstimate,
+                int maxSalaryTier,
+                int candidateCompTier,
+                int targetClubTier,
+                ScoutingProfile profile,
+                boolean isSecondaryPositionMatch,
+                Double sectorAvgAge,
+                boolean sectorHasLeftFooted,
+                Foot preferredFoot,
+                Double deltaProduction
+        ) {
+            this(
+                    position, age, maxAge, hasOfficialStats, minutesPct, totalMinutes,
+                    goalsPer90, assistsPer90, cardsPer90, consistencyScore, modernKpis,
+                    availabilityStatus, contractUntil, salaryTierEstimate, maxSalaryTier,
+                    candidateCompTier, targetClubTier, profile, isSecondaryPositionMatch,
+                    sectorAvgAge, sectorHasLeftFooted, preferredFoot, deltaProduction,
+                    null, null, null, null, null, null
+            );
+        }
+    }
 
     public record FitScoreResult(double totalScore, ScoreBreakdownDto breakdown) {}
 
@@ -187,8 +230,17 @@ public class FitScoreCalculator {
 
         populateStrengths(in, kpis, productionScore, productionMaxWeight, squadFitAdjustment, strengths);
         String explanation = buildExplanation(
-                in, minutesScore, minutesMaxWeight, productionScore, productionMaxWeight,
+                in, kpis, minutesScore, minutesMaxWeight, productionScore, productionMaxWeight,
                 budgetFitScore, budgetMaxWeight, squadFitAdjustment
+        );
+        String fitHeadline = buildFitHeadline(
+                in, kpis, totalScore,
+                minutesScore, minutesMaxWeight,
+                productionScore, productionMaxWeight,
+                ageScore, ageMaxWeight,
+                availabilityScore, availabilityMaxWeight,
+                budgetFitScore, budgetMaxWeight,
+                squadFitAdjustment
         );
 
         return new FitScoreResult(
@@ -209,7 +261,8 @@ public class FitScoreCalculator {
                         List.copyOf(strengths),
                         List.copyOf(riskAlerts),
                         List.copyOf(missingDataNotes),
-                        explanation
+                        explanation,
+                        fitHeadline
                 )
         );
     }
@@ -539,6 +592,7 @@ public class FitScoreCalculator {
 
     private String buildExplanation(
             FitScoreInput in,
+            ModernKpis k,
             double minutesScore,
             double minutesMaxWeight,
             double productionScore,
@@ -547,38 +601,379 @@ public class FitScoreCalculator {
             double budgetMaxWeight,
             double squadFitAdjustment
     ) {
-        List<String> notes = new ArrayList<>();
         if (!in.hasOfficialStats()) {
-            notes.add("aguardando estatísticas oficiais");
+            return "Sem estatísticas oficiais sincronizadas na temporada — aguardando estatísticas oficiais para leitura completa de desempenho.";
+        }
+
+        double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
+        int totalMinutesVal = in.totalMinutes() != null ? in.totalMinutes() : 0;
+        boolean fromHigherTier = in.candidateCompTier() < in.targetClubTier();
+        boolean fromLowerTier = in.candidateCompTier() > in.targetClubTier();
+        String compPhrase = formatCompetitionPreposition(resolveCompetitionLabel(in));
+
+        // 1. Volume + liga
+        StringBuilder lead = new StringBuilder();
+        if (in.matchesPlayed() != null && in.matchesPlayed() > 0) {
+            boolean regularStarter = in.matchesStarted() != null
+                    && in.matchesStarted() >= Math.ceil(in.matchesPlayed() * 0.75)
+                    && minutesPctVal >= 60.0;
+            lead.append(regularStarter ? "Titular em " : "")
+                    .append(in.matchesPlayed())
+                    .append(in.matchesPlayed() == 1 ? " jogo" : " jogos");
+            if (totalMinutesVal > 0) {
+                lead.append(" (").append(fmtInt(totalMinutesVal)).append(" min)");
+            }
+        } else if (totalMinutesVal > 0) {
+            lead.append(fmtInt(totalMinutesVal)).append(" min (").append(Math.round(minutesPctVal)).append("% da temporada)");
         } else {
-            double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
-            boolean fromHigherTier = in.candidateCompTier() < in.targetClubTier();
-            if (minutesPctVal >= 65.0) {
-                notes.add("alta minutagem (" + Math.round(minutesPctVal) + "%)");
-            } else if (minutesPctVal < 35.0 && !(fromHigherTier && minutesPctVal >= 15.0)) {
-                notes.add("alerta de baixa minutagem (" + Math.round(minutesPctVal) + "%)");
+            lead.append(Math.round(minutesPctVal)).append("% dos minutos da temporada");
+        }
+        lead.append(" ").append(compPhrase);
+
+        // 2. Métricas concretas da posição (até 3)
+        List<String> metrics = collectPositionalMetrics(in, k);
+        if (!metrics.isEmpty()) {
+            lead.append(" com ").append(joinPortuguese(metrics));
+        }
+
+        // 3. Fechamento executivo de impacto / alerta
+        String closing = buildExplanationClosing(
+                in, minutesPctVal, fromHigherTier, fromLowerTier,
+                productionScore, productionMaxWeight, budgetFitScore, budgetMaxWeight, squadFitAdjustment
+        );
+        return lead + " — " + closing;
+    }
+
+    private List<String> collectPositionalMetrics(FitScoreInput in, ModernKpis k) {
+        List<String> metrics = new ArrayList<>();
+        if (k.avgRating() != null) {
+            metrics.add("nota " + fmtPt2(k.avgRating()));
+        }
+
+        switch (in.position()) {
+            case GOL -> {
+                if (k.savesPer90() != null && k.savesPer90() > 0.0) {
+                    metrics.add(fmtPt1(k.savesPer90()) + " defesas/90 min");
+                }
+                if (metrics.size() < 3 && k.passAccuracy() != null && k.passAccuracy() > 0.0) {
+                    metrics.add(Math.round(k.passAccuracy()) + "% de acerto de passe");
+                }
             }
-            if (productionMaxWeight > 0 && productionScore >= productionMaxWeight * 0.72) {
-                notes.add("forte entrega na função");
+            case ZAG, VOL -> {
+                if (k.duelsWonPct() != null && k.duelsWonPct() > 0.0) {
+                    metrics.add(Math.round(k.duelsWonPct()) + "% de duelos ganhos");
+                }
+                double defensiveActions = (k.tacklesPer90() != null ? k.tacklesPer90() : 0.0)
+                        + (k.interceptionsPer90() != null ? k.interceptionsPer90() : 0.0);
+                if (metrics.size() < 3 && defensiveActions > 0.0) {
+                    metrics.add(fmtPt1(defensiveActions) + " desarmes+interceptações/90");
+                }
+                if (metrics.size() < 3 && k.passAccuracy() != null && k.passAccuracy() > 0.0) {
+                    metrics.add(Math.round(k.passAccuracy()) + "% de acerto de passe");
+                }
             }
+            case LAT, MEI -> {
+                if (k.keyPassesPer90() != null && k.keyPassesPer90() > 0.0) {
+                    metrics.add(fmtPt1(k.keyPassesPer90()) + " passes-chave/90");
+                }
+                String gaText = formatGoalContributions(in.goals(), in.assists(), in.goalsPer90(), in.assistsPer90());
+                if (metrics.size() < 3 && gaText != null) {
+                    metrics.add(gaText);
+                }
+                if (metrics.size() < 3 && k.passAccuracy() != null && k.passAccuracy() > 0.0) {
+                    metrics.add(Math.round(k.passAccuracy()) + "% de acerto de passe");
+                }
+            }
+            case PON -> {
+                String gaText = formatGoalContributions(in.goals(), in.assists(), in.goalsPer90(), in.assistsPer90());
+                if (gaText != null) {
+                    metrics.add(gaText);
+                }
+                if (metrics.size() < 3 && k.dribblesPer90() != null && k.dribblesPer90() > 0.0) {
+                    metrics.add(fmtPt1(k.dribblesPer90()) + " dribles/90");
+                }
+                if (metrics.size() < 3 && k.keyPassesPer90() != null && k.keyPassesPer90() > 0.0) {
+                    metrics.add(fmtPt1(k.keyPassesPer90()) + " passes-chave/90");
+                }
+                if (metrics.size() < 3 && k.shotsOnTargetPer90() != null && k.shotsOnTargetPer90() > 0.0) {
+                    metrics.add(fmtPt1(k.shotsOnTargetPer90()) + " chutes no alvo/90");
+                }
+            }
+            case ATA -> {
+                String gaText = formatGoalContributions(in.goals(), in.assists(), in.goalsPer90(), in.assistsPer90());
+                if (gaText != null) {
+                    metrics.add(gaText);
+                }
+                if (metrics.size() < 3 && k.shotsOnTargetPer90() != null && k.shotsOnTargetPer90() > 0.0) {
+                    metrics.add(fmtPt1(k.shotsOnTargetPer90()) + " chutes no alvo/90");
+                }
+                if (metrics.size() < 3 && k.duelsWonPct() != null && k.duelsWonPct() > 0.0) {
+                    metrics.add(Math.round(k.duelsWonPct()) + "% de duelos ganhos");
+                }
+            }
+        }
+
+        if (metrics.isEmpty() && in.consistencyScore() != null && in.consistencyScore() > 0.0) {
+            metrics.add("regularidade " + Math.round(in.consistencyScore()) + "/100");
+        }
+        return metrics;
+    }
+
+    private String buildExplanationClosing(
+            FitScoreInput in,
+            double minutesPctVal,
+            boolean fromHigherTier,
+            boolean fromLowerTier,
+            double productionScore,
+            double productionMaxWeight,
+            Double budgetFitScore,
+            double budgetMaxWeight,
+            double squadFitAdjustment
+    ) {
+        if (fromHigherTier) {
+            return minutesPctVal < 35.0
+                    ? "nível de Série A com espaço para empréstimo e impacto imediato."
+                    : "nível competitivo de Série A para elevar o patamar do setor.";
+        }
+        if (minutesPctVal < 35.0) {
+            return fromLowerTier
+                    ? "alerta de baixa minutagem (" + Math.round(minutesPctVal) + "%) e salto de divisão."
+                    : "alerta de baixa minutagem (" + Math.round(minutesPctVal) + "%) na temporada.";
         }
         if (in.availabilityStatus() == AvailabilityStatus.FREE_AGENT) {
-            notes.add("livre no mercado");
-        } else if (in.availabilityStatus() == AvailabilityStatus.EXPIRING) {
-            notes.add("contrato perto do fim");
+            return "livre no mercado e pronto para entrega imediata.";
         }
-        if (budgetFitScore != null && budgetMaxWeight > 0 && budgetFitScore < budgetMaxWeight * 0.5) {
-            notes.add("acima do teto salarial");
+        if (in.availabilityStatus() == AvailabilityStatus.EXPIRING) {
+            return "contrato perto do fim com perfil pronto para a função.";
+        }
+        if (budgetFitScore != null && budgetMaxWeight > 0.0 && budgetFitScore < budgetMaxWeight * 0.5) {
+            return "acima do teto salarial planejado para a posição.";
+        }
+        if (fromLowerTier) {
+            return "destaque de divisão inferior, exigindo validação de salto competitivo.";
+        }
+        if (in.isSecondaryPositionMatch()) {
+            return "atua aqui como posição secundária, exigindo ajuste tático.";
+        }
+        if (in.deltaProduction() != null && in.deltaProduction() >= 2.5) {
+            return "supera a produção atual do elenco na função.";
+        }
+        if (productionMaxWeight > 0.0 && productionScore >= productionMaxWeight * 0.72) {
+            return switch (in.position()) {
+                case GOL -> "entrega segurança imediata para o gol.";
+                case ZAG, VOL -> "perfil sólido para sustentar o setor.";
+                case LAT, MEI -> "boa produção criativa e regularidade na função.";
+                case PON, ATA -> "boa entrega ofensiva para qualificar o ataque.";
+            };
         }
         if (squadFitAdjustment >= 3.0) {
-            notes.add("bom encaixe no elenco atual");
-        } else if (squadFitAdjustment <= -3.0) {
-            notes.add("atua como posição secundária");
+            return "bom encaixe complementar para o elenco atual.";
         }
-        if (notes.isEmpty() && in.hasOfficialStats() && minutesMaxWeight > 0 && minutesScore >= minutesMaxWeight * 0.42) {
-            notes.add("perfil equilibrado em campo");
+        return "perfil equilibrado para compor o setor.";
+    }
+
+    private String buildFitHeadline(
+            FitScoreInput in,
+            ModernKpis k,
+            double totalScore,
+            double minutesScore,
+            double minutesMaxWeight,
+            double productionScore,
+            double productionMaxWeight,
+            double ageScore,
+            double ageMaxWeight,
+            Double availabilityScore,
+            double availabilityMaxWeight,
+            Double budgetFitScore,
+            double budgetMaxWeight,
+            double squadFitAdjustment
+    ) {
+        if (!in.hasOfficialStats()) {
+            return "Segurou a nota: sem estatísticas oficiais sincronizadas";
         }
-        return String.join(" · ", notes);
+
+        double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
+        int totalMinutesVal = in.totalMinutes() != null ? in.totalMinutes() : 0;
+        boolean fromHigherTier = in.candidateCompTier() < in.targetClubTier();
+        boolean fromLowerTier = in.candidateCompTier() > in.targetClubTier();
+
+        if (totalScore >= 80.0) {
+            List<String> drivers = new ArrayList<>();
+            if (fromHigherTier) {
+                drivers.add("nível Série A");
+            }
+            if (minutesPctVal >= 85.0) {
+                if (in.matchesStarted() != null && in.matchesPlayed() != null
+                        && in.matchesPlayed() > 0 && in.matchesStarted().equals(in.matchesPlayed())) {
+                    drivers.add("titularidade máxima (100%)");
+                } else {
+                    drivers.add("alta minutagem (" + Math.round(minutesPctVal) + "%)");
+                }
+            }
+            if (productionMaxWeight > 0.0 && productionScore >= productionMaxWeight * 0.72) {
+                if (k.avgRating() != null && k.avgRating() >= 6.80) {
+                    drivers.add("nota " + fmtPt2(k.avgRating()) + " na função");
+                } else {
+                    drivers.add("forte produção na função");
+                }
+            }
+            if (drivers.size() < 2 && in.age() != null && in.age() <= 24) {
+                drivers.add("perfil jovem (" + in.age() + " anos)");
+            }
+            if (drivers.size() < 2 && minutesPctVal >= 65.0 && minutesPctVal < 85.0) {
+                drivers.add("minutagem sólida (" + Math.round(minutesPctVal) + "%)");
+            }
+            if (drivers.size() < 2 && in.availabilityStatus() == AvailabilityStatus.FREE_AGENT) {
+                drivers.add("livre no mercado");
+            } else if (drivers.size() < 2 && in.availabilityStatus() == AvailabilityStatus.EXPIRING) {
+                drivers.add("contrato no fim");
+            }
+            if (drivers.size() < 2 && squadFitAdjustment >= 3.0) {
+                drivers.add("bom encaixe no elenco");
+            }
+            if (drivers.size() < 2 && in.age() != null && in.age() <= in.maxAge()) {
+                drivers.add("faixa etária ideal (" + in.age() + " anos)");
+            }
+            if (drivers.isEmpty()) {
+                drivers.add("regularidade nos pilares de campo");
+            }
+            List<String> topTwo = drivers.size() > 2 ? drivers.subList(0, 2) : drivers;
+            return "Puxou para cima: " + String.join(" + ", topTwo);
+        }
+
+        // totalScore < 80.0: identificar o principal limitador real pela maior perda em pontos
+        double minutesLoss = minutesMaxWeight - minutesScore;
+        double productionLoss = productionMaxWeight - productionScore;
+        double ageLoss = ageMaxWeight - ageScore;
+        double budgetLoss = (budgetFitScore != null && budgetMaxWeight > 0.0) ? (budgetMaxWeight - budgetFitScore) : 0.0;
+        double availLoss = (availabilityScore != null && availabilityMaxWeight > 0.0) ? (availabilityMaxWeight - availabilityScore) : 0.0;
+        double secondaryLoss = in.isSecondaryPositionMatch() ? 4.0 : 0.0;
+
+        String limiter = "produção mediana na função";
+        double maxLoss = productionLoss;
+        int minReliableSample = fromHigherTier ? MIN_HIGHER_TIER_SAMPLE_MINUTES : MIN_RELIABLE_SAMPLE_MINUTES;
+
+        if (fromLowerTier && totalMinutesVal >= minReliableSample) {
+            limiter = in.candidateCompTier() == 3 ? "adaptação da Série C" : "adaptação de divisão inferior";
+        } else if (totalMinutesVal < minReliableSample) {
+            limiter = "amostra curta (" + fmtInt(totalMinutesVal) + " min)";
+        }
+
+        if (minutesLoss > maxLoss) {
+            maxLoss = minutesLoss;
+            limiter = minutesPctVal < 45.0
+                    ? "baixa minutagem (" + Math.round(minutesPctVal) + "%)"
+                    : "minutagem irregular (" + Math.round(minutesPctVal) + "%)";
+        }
+        if (ageLoss > maxLoss) {
+            maxLoss = ageLoss;
+            limiter = (in.age() != null && in.age() > in.maxAge())
+                    ? "idade acima da faixa ideal (" + in.age() + " anos)"
+                    : (in.age() == null ? "idade não confirmada" : "faixa etária elevada (" + in.age() + " anos)");
+        }
+        if (budgetLoss > maxLoss && budgetLoss >= budgetMaxWeight * 0.5) {
+            maxLoss = budgetLoss;
+            limiter = "acima do teto salarial";
+        }
+        if (availLoss > maxLoss && in.availabilityStatus() == AvailabilityStatus.ACTIVE) {
+            maxLoss = availLoss;
+            limiter = "contrato vigente dificulta negociação";
+        }
+        if (secondaryLoss > maxLoss) {
+            limiter = "atua como posição secundária";
+        }
+
+        return "Segurou a nota: " + limiter;
+    }
+
+    private String resolveCompetitionLabel(FitScoreInput in) {
+        String raw = in.competitionName();
+        String base;
+        if (raw != null && !raw.isBlank()) {
+            String trimmed = raw.trim();
+            if (trimmed.contains("Série A") || trimmed.contains("Serie A")) {
+                base = "Série A";
+            } else if (trimmed.contains("Série B") || trimmed.contains("Serie B")) {
+                base = "Série B";
+            } else if (trimmed.contains("Série C") || trimmed.contains("Serie C")) {
+                base = "Série C";
+            } else if (trimmed.contains("Série D") || trimmed.contains("Serie D")) {
+                base = "Série D";
+            } else {
+                base = trimmed;
+            }
+        } else {
+            base = switch (in.candidateCompTier()) {
+                case 1 -> "Série A";
+                case 2 -> "Série B";
+                case 3 -> "Série C";
+                case 4 -> "Série D";
+                default -> "competição oficial";
+            };
+        }
+        if (in.candidateCompTier() == 3 && in.seasonYear() != null && !base.contains(String.valueOf(in.seasonYear()))) {
+            return base + " " + in.seasonYear();
+        }
+        if (in.candidateCompTier() == 1 && in.seasonYear() != null && !base.contains(String.valueOf(in.seasonYear()))) {
+            return base + " " + in.seasonYear();
+        }
+        return base;
+    }
+
+    private static String formatCompetitionPreposition(String compLabel) {
+        if (compLabel.startsWith("Série ") || compLabel.startsWith("Copa ")) {
+            return "na " + compLabel;
+        }
+        if (compLabel.startsWith("Campeonato ") || compLabel.startsWith("Brasileirão ")) {
+            return "no " + compLabel;
+        }
+        return "em " + compLabel;
+    }
+
+    private static String formatGoalContributions(Integer goals, Integer assists, Double g90, Double a90) {
+        int g = goals != null ? goals : 0;
+        int a = assists != null ? assists : 0;
+        if (g > 0 && a > 0) {
+            return g + (g == 1 ? " gol" : " gols") + " e " + a + (a == 1 ? " assistência" : " assistências");
+        }
+        if (g > 0) {
+            return g + (g == 1 ? " gol" : " gols");
+        }
+        if (a > 0) {
+            return a + (a == 1 ? " assistência" : " assistências");
+        }
+        if (g90 != null && g90 >= 0.15) {
+            return fmtPt2(g90) + " gols/90";
+        }
+        if (a90 != null && a90 >= 0.12) {
+            return fmtPt2(a90) + " assist./90";
+        }
+        return null;
+    }
+
+    private static String joinPortuguese(List<String> items) {
+        if (items.isEmpty()) {
+            return "";
+        }
+        if (items.size() == 1) {
+            return items.get(0);
+        }
+        if (items.size() == 2) {
+            return items.get(0) + " e " + items.get(1);
+        }
+        return String.join(", ", items.subList(0, items.size() - 1)) + " e " + items.get(items.size() - 1);
+    }
+
+    private static String fmtPt1(double val) {
+        return String.format(PT_BR, "%.1f", val);
+    }
+
+    private static String fmtPt2(double val) {
+        return String.format(PT_BR, "%.2f", val);
+    }
+
+    private static String fmtInt(int val) {
+        return String.format(PT_BR, "%,d", val);
     }
 
     private static double norm(double val, double target) {

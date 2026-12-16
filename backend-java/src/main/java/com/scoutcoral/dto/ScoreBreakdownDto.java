@@ -19,5 +19,6 @@ public record ScoreBreakdownDto(
         List<String> strengths,
         List<String> riskAlerts,
         List<String> missingDataNotes,
-        String explanation
+        String explanation,
+        String fitHeadline
 ) {}

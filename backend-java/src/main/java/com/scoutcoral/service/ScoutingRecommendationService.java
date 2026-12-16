@@ -351,7 +351,13 @@ public class ScoutingRecommendationService {
                         ctx.sectorAvgAge(),
                         ctx.sectorHasLeftFooted(),
                         player.getPreferredFoot(),
-                        deltaProductionScore
+                        deltaProductionScore,
+                        hasOfficialStats ? summary.getMatchesPlayed() : null,
+                        hasOfficialStats ? summary.getMatchesStarted() : null,
+                        hasOfficialStats ? summary.getGoals() : null,
+                        hasOfficialStats ? summary.getAssists() : null,
+                        stint.getSeason().getCompetition().getName(),
+                        stint.getSeason().getSeasonYear()
                 )
         );
 

@@ -200,6 +200,7 @@ export interface ScoreBreakdown {
   riskAlerts: string[];
   missingDataNotes?: string[];
   explanation: string;
+  fitHeadline?: string | null;
 }
 
 export interface RecommendedPlayer {
@@ -223,6 +224,7 @@ export interface RecommendedPlayer {
   salaryTierEstimate: number | null;
   hasOfficialStats: boolean;
   matchesPlayed: number | null;
+  matchesStarted?: number | null;
   totalMinutes: number | null;
   minutesPct: number | null;
   goals: number | null;

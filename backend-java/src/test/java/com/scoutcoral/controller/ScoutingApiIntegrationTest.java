@@ -634,4 +634,65 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.recommendations[0].competitionTier").value(2))
                 .andExpect(jsonPath("$.recommendations[0].opportunityTag").value(nullValue()));
     }
+
+    @Test
+    void shouldReturnConcretePositionExplanationAndFitHeadlineForHighAndLowerScores() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        MvcResult res = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "ALL")
+                        .param("minMinutesPct", "10")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode recommendations = objectMapper.readTree(res.getResponse().getContentAsString()).get("recommendations");
+        boolean sawHighHeadline = false;
+        boolean sawLimiterHeadline = false;
+
+        for (JsonNode rec : recommendations) {
+            double fitScore = rec.get("fitScore").asDouble();
+            JsonNode breakdown = rec.get("breakdown");
+            String explanation = breakdown.get("explanation").asText();
+            String fitHeadline = breakdown.get("fitHeadline").asText();
+
+            assertThat(explanation)
+                    .isNotBlank()
+                    .doesNotContain("alta minutagem ·")
+                    .doesNotContain("forte entrega na função")
+                    .contains("—");
+
+            assertThat(fitHeadline).isNotBlank();
+            if (fitScore >= 80.0) {
+                assertThat(fitHeadline).startsWith("Puxou para cima: ");
+                sawHighHeadline = true;
+            } else {
+                assertThat(fitHeadline).startsWith("Segurou a nota: ");
+                sawLimiterHeadline = true;
+            }
+        }
+
+        // Also check lower-score candidates explicitly via SERIE_C_STANDOUT + minMinutesPct=0
+        if (!sawLimiterHeadline) {
+            MvcResult lowRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                            .param("clubId", String.valueOf(santaClubId))
+                            .param("marketScope", "SERIE_C_STANDOUT")
+                            .param("minMinutesPct", "0")
+                            .param("limit", "50"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            for (JsonNode rec : objectMapper.readTree(lowRes.getResponse().getContentAsString()).get("recommendations")) {
+                if (rec.get("fitScore").asDouble() < 80.0) {
+                    assertThat(rec.get("breakdown").get("fitHeadline").asText()).startsWith("Segurou a nota: ");
+                    sawLimiterHeadline = true;
+                    break;
+                }
+            }
+        }
+
+        assertThat(sawHighHeadline).isTrue();
+        assertThat(sawLimiterHeadline).isTrue();
+    }
 }

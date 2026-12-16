@@ -381,6 +381,121 @@ class FitScoreCalculatorTest {
                 .anyMatch(a -> a.contains("< 450 min"));
     }
 
+    @Test
+    void shouldGeneratePositionRichExplanationAndPositiveFitHeadlineForHighScoreCandidates() {
+        var gkKpis = new ModernKpis(7.05, null, 0.05, 81.0, null, null, null, null, 2.90);
+        var gkResult = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.GOL, 27, 30, true, 100.0, 3448, 0.0, 0.0, 0.05, 99.0,
+                gkKpis,
+                AvailabilityStatus.ACTIVE, null, null, 3, 2, 2,
+                ScoutingProfile.BALANCED, false, 29.0, true, Foot.RIGHT, 2.0,
+                38, 38, 0, 0, "Brasileirão Série B", 2026
+        ));
+
+        assertThat(gkResult.totalScore()).isGreaterThanOrEqualTo(80.0);
+        assertThat(gkResult.breakdown().explanation())
+                .contains("Titular em 38 jogos")
+                .contains("3.448 min")
+                .contains("Série B")
+                .contains("nota 7,05")
+                .contains("2,9 defesas/90 min")
+                .doesNotContain("forte entrega na função");
+        assertThat(gkResult.breakdown().fitHeadline())
+                .startsWith("Puxou para cima: ")
+                .contains("titularidade máxima (100%)")
+                .contains("nota 7,05 na função");
+
+        var zagKpis = new ModernKpis(6.92, 0.10, 0.20, 89.0, 1.80, 1.30, 68.0, 0.20, 0.0);
+        var zagResult = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.ZAG, 25, 29, true, 82.0, 2521, 0.04, 0.0, 0.18, 86.0,
+                zagKpis,
+                AvailabilityStatus.ACTIVE, null, null, 3, 2, 2,
+                ScoutingProfile.BALANCED, false, 30.5, false, Foot.LEFT, 3.0,
+                30, 29, 1, 0, "Brasileirão Série B", 2026
+        ));
+
+        assertThat(zagResult.totalScore()).isGreaterThanOrEqualTo(80.0);
+        assertThat(zagResult.breakdown().explanation())
+                .contains("Titular em 30 jogos")
+                .contains("2.521 min")
+                .contains("nota 6,92")
+                .contains("68% de duelos ganhos")
+                .contains("3,1 desarmes+interceptações/90");
+        assertThat(zagResult.breakdown().fitHeadline()).startsWith("Puxou para cima: ");
+
+        var serieAMeiKpis = new ModernKpis(7.08, 0.70, 1.85, 86.0, 1.20, 0.60, 54.0, 1.50, 0.0);
+        var serieAMeiResult = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.MEI, 22, 29, true, 32.0, 540, 0.25, 0.35, 0.10, 78.0,
+                serieAMeiKpis,
+                AvailabilityStatus.ACTIVE, null, null, 3, 1, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 2.5,
+                14, 5, 2, 3, "Brasileirão Série A", 2026
+        ));
+
+        assertThat(serieAMeiResult.totalScore()).isGreaterThanOrEqualTo(80.0);
+        assertThat(serieAMeiResult.breakdown().explanation())
+                .contains("14 jogos (540 min)")
+                .contains("Série A 2026")
+                .contains("1,9 passes-chave/90")
+                .contains("2 gols e 3 assistências");
+        assertThat(serieAMeiResult.breakdown().fitHeadline())
+                .startsWith("Puxou para cima: ")
+                .contains("nível Série A");
+
+        var ataKpis = new ModernKpis(7.15, 1.45, 0.80, 76.0, 0.40, 0.20, 52.0, 1.10, 0.0);
+        var ataResult = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.ATA, 24, 29, true, 88.0, 2200, 0.52, 0.16, 0.12, 85.0,
+                ataKpis,
+                AvailabilityStatus.FREE_AGENT, null, null, 3, 2, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 3.0,
+                26, 25, 13, 4, "Brasileirão Série B", 2026
+        ));
+        assertThat(ataResult.breakdown().explanation())
+                .contains("13 gols e 4 assistências")
+                .contains("1,5 chutes no alvo/90");
+        assertThat(ataResult.breakdown().fitHeadline()).startsWith("Puxou para cima: ");
+    }
+
+    @Test
+    void shouldGenerateConcreteLimiterFitHeadlineWhenTotalScoreBelow80() {
+        var lowMinutes = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.PON, 24, 29, true, 24.0, 520, 0.30, 0.20, 0.10, 70.0,
+                new ModernKpis(6.85, 0.90, 1.20, 78.0, 0.80, 0.40, 48.0, 1.70, 0.0),
+                AvailabilityStatus.ACTIVE, null, null, 3, 2, 2,
+                ScoutingProfile.BALANCED, false, 27.0, true, Foot.RIGHT, 0.0,
+                16, 4, 2, 1, "Brasileirão Série B", 2026
+        ));
+        assertThat(lowMinutes.totalScore()).isLessThan(80.0);
+        assertThat(lowMinutes.breakdown().fitHeadline())
+                .startsWith("Segurou a nota: ")
+                .contains("baixa minutagem (24%)");
+
+        var serieCCandidate = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.VOL, 26, 29, true, 78.0, 1500, 0.08, 0.06, 0.25, 68.0,
+                new ModernKpis(6.65, 0.20, 0.55, 81.0, 1.50, 0.95, 53.0, 0.50, 0.0),
+                AvailabilityStatus.ACTIVE, null, null, 3, 3, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 0.0,
+                19, 17, 1, 1, "Brasileirão Série C", 2025
+        ));
+        assertThat(serieCCandidate.totalScore()).isLessThan(80.0);
+        assertThat(serieCCandidate.breakdown().explanation()).contains("Série C 2025");
+        assertThat(serieCCandidate.breakdown().fitHeadline())
+                .startsWith("Segurou a nota: ")
+                .contains("adaptação da Série C");
+
+        var overAgeCandidate = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.ZAG, 35, 29, true, 88.0, 2400, 0.05, 0.0, 0.15, 84.0,
+                new ModernKpis(6.95, 0.10, 0.15, 88.0, 1.90, 1.50, 64.0, 0.10, 0.0),
+                AvailabilityStatus.ACTIVE, null, null, 3, 2, 2,
+                ScoutingProfile.BALANCED, false, 27.0, true, Foot.RIGHT, 0.5,
+                28, 28, 1, 0, "Brasileirão Série B", 2026
+        ));
+        assertThat(overAgeCandidate.totalScore()).isLessThan(80.0);
+        assertThat(overAgeCandidate.breakdown().fitHeadline())
+                .startsWith("Segurou a nota: ")
+                .contains("idade acima da faixa ideal (35 anos)");
+    }
+
     private FitScoreCalculator.FitScoreInput withProfile(
             FitScoreCalculator.FitScoreInput in,
             ScoutingProfile profile
