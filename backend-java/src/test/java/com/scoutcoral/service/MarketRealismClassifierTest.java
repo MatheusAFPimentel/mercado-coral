@@ -27,6 +27,19 @@ class MarketRealismClassifierTest {
         assertThat(highGoalContrib.realism()).isEqualTo(MarketRealism.UNREALISTIC);
         assertThat(highRatingAndMins.realism()).isEqualTo(MarketRealism.UNREALISTIC);
         assertThat(eliteExperiencedStarter.realism()).isEqualTo(MarketRealism.UNREALISTIC);
+
+        assertThat(frequentStarter.reason())
+                .contains("Perfil elite Série A — titular frequente na 1ª divisão")
+                .doesNotContainIgnoringCase("fora da realidade");
+        assertThat(highGoalContrib.reason())
+                .contains("Perfil elite Série A")
+                .doesNotContainIgnoringCase("fora da realidade");
+        assertThat(highRatingAndMins.reason())
+                .contains("Perfil elite Série A")
+                .doesNotContainIgnoringCase("fora da realidade");
+        assertThat(eliteExperiencedStarter.reason())
+                .contains("Perfil elite Série A")
+                .doesNotContainIgnoringCase("fora da realidade");
     }
 
     @Test

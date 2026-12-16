@@ -84,13 +84,13 @@ public final class MarketRealismClassifier {
         if (matchesStarted >= 10) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Titular frequente na Série A (" + matchesStarted + " jogos como titular) — fora da realidade para empréstimo."
+                    "Perfil elite Série A — titular frequente na 1ª divisão (" + matchesStarted + " jogos como titular)."
             );
         }
         if (goalContributions >= 5) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Protagonista ofensivo na Série A (" + goals + "G/" + assists + "A) — fora da realidade financeira."
+                    "Perfil elite Série A — protagonista ofensivo na 1ª divisão (" + goals + "G/" + assists + "A)."
             );
         }
         if (avgRating != null && avgRating >= 7.05 && totalMinutes >= 700) {
@@ -98,7 +98,7 @@ public final class MarketRealismClassifier {
                     MarketRealism.UNREALISTIC,
                     String.format(
                             PT_BR,
-                            "Alto rendimento consolidado na Série A (nota %.2f em %d min) — fora da realidade.",
+                            "Perfil elite Série A — alto rendimento consolidado na 1ª divisão (nota %.2f em %d min).",
                             avgRating,
                             totalMinutes
                     )
@@ -107,7 +107,7 @@ public final class MarketRealismClassifier {
         if (eliteClub && age != null && age >= 24 && matchesStarted >= 6) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Atleta consolidado em clube da elite da Série A (" + clubName + ", " + age + " anos, " + matchesStarted + " titularidades)."
+                    "Perfil elite Série A — atleta consolidado em clube da 1ª divisão (" + clubName + ", " + age + " anos, " + matchesStarted + " titularidades)."
             );
         }
 
@@ -115,13 +115,13 @@ public final class MarketRealismClassifier {
         if (eliteClub && age != null && age >= 24) {
             return new Classification(
                     MarketRealism.STRETCH,
-                    "Negociação difícil: atleta de " + age + " anos com vínculo em clube da elite da Série A (" + clubName + ")."
+                    "Negociação complexa: atleta de " + age + " anos com vínculo em clube da elite da Série A (" + clubName + ")."
             );
         }
         if (matchesStarted >= 7) {
             return new Classification(
                     MarketRealism.STRETCH,
-                    "Negociação difícil: presença regular na Série A (" + matchesStarted + " jogos como titular)."
+                    "Negociação complexa: presença regular na Série A (" + matchesStarted + " jogos como titular)."
             );
         }
         if (avgRating != null && avgRating >= 6.95 && totalMinutes >= 500) {
@@ -129,7 +129,7 @@ public final class MarketRealismClassifier {
                     MarketRealism.STRETCH,
                     String.format(
                             PT_BR,
-                            "Negociação difícil: bom rendimento na Série A (nota %.2f em %d min).",
+                            "Negociação complexa: bom rendimento na Série A (nota %.2f em %d min).",
                             avgRating,
                             totalMinutes
                     )
@@ -152,7 +152,7 @@ public final class MarketRealismClassifier {
 
         return new Classification(
                 MarketRealism.STRETCH,
-                "Negociação difícil na Série A (" + clubName + ") — validar viabilidade de empréstimo."
+                "Negociação complexa na Série A (" + clubName + ") — validar viabilidade de empréstimo."
         );
     }
 

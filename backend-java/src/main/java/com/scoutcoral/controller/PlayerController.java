@@ -1,5 +1,6 @@
 package com.scoutcoral.controller;
 
+import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.ScoutingProfile;
 import com.scoutcoral.dto.HeadToHeadComparisonResponse;
 import com.scoutcoral.dto.PlayerComparisonResponse;
@@ -30,10 +31,11 @@ public class PlayerController {
             @PathVariable @Positive Long playerId,
             @RequestParam @Positive Long clubId,
             @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
+            @RequestParam(required = false) Position position,
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
         Long userId = currentUser != null ? currentUser.id() : null;
-        return comparisonService.compareWithClubSquad(playerId, clubId, profile, userId);
+        return comparisonService.compareWithClubSquad(playerId, clubId, profile, position, userId);
     }
 
     @GetMapping("/compare-head-to-head")
@@ -43,9 +45,10 @@ public class PlayerController {
             @RequestParam @Positive Long playerAId,
             @RequestParam @Positive Long playerBId,
             @RequestParam(required = false, defaultValue = "BALANCED") ScoutingProfile profile,
+            @RequestParam(required = false) Position position,
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
         Long userId = currentUser != null ? currentUser.id() : null;
-        return comparisonService.compareHeadToHead(clubId, playerAId, playerBId, profile, userId);
+        return comparisonService.compareHeadToHead(clubId, playerAId, playerBId, profile, position, userId);
     }
 }

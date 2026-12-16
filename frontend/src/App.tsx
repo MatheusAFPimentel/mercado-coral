@@ -43,6 +43,7 @@ function AppContent() {
   const [radarPosition, setRadarPosition] = useState<Position | "">("");
   const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>("BALANCED");
   const [comparePlayerId, setComparePlayerId] = useState<number | null>(null);
+  const [comparePosition, setComparePosition] = useState<Position | "">("");
   const [headToHeadIds, setHeadToHeadIds] = useState<[number, number] | null>(null);
   const [compareOrigin, setCompareOrigin] = useState<CompareOrigin>("radar");
   const [error, setError] = useState<AppErrorState | null>(null);
@@ -173,9 +174,11 @@ function AppContent() {
   function handleOpenHeadToHead(
     playerAId: number,
     playerBId: number,
-    origin: CompareOrigin
+    origin: CompareOrigin,
+    position?: Position | ""
   ) {
     setHeadToHeadIds([playerAId, playerBId]);
+    setComparePosition(position ?? "");
     setCompareOrigin(origin);
     setActiveTab("head-to-head");
   }
@@ -306,6 +309,7 @@ function AppContent() {
               }}
               onComparePlayer={(pid) => {
                 setComparePlayerId(pid);
+                setComparePosition("");
                 setCompareOrigin("squad");
                 setActiveTab("compare");
               }}
@@ -327,12 +331,13 @@ function AppContent() {
             profile={scoutingProfile}
             onProfileChange={setScoutingProfile}
             configuredNeeds={analysis?.configuredNeeds ?? []}
-            onComparePlayer={(pid) => {
+            onComparePlayer={(pid, pos) => {
               setComparePlayerId(pid);
+              setComparePosition(pos ?? "");
               setCompareOrigin("radar");
               setActiveTab("compare");
             }}
-            onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "radar")}
+            onCompareHeadToHead={(aId, bId, pos) => handleOpenHeadToHead(aId, bId, "radar", pos)}
             onShortlistChanged={refreshClubData}
             onNotify={showToast}
           />
@@ -342,6 +347,7 @@ function AppContent() {
           <PlayerComparePage
             clubId={clubId}
             playerId={comparePlayerId}
+            position={comparePosition}
             profile={scoutingProfile}
             onProfileChange={setScoutingProfile}
             configuredNeeds={analysis?.configuredNeeds ?? []}
@@ -363,6 +369,7 @@ function AppContent() {
             clubId={clubId}
             playerAId={headToHeadIds[0]}
             playerBId={headToHeadIds[1]}
+            position={comparePosition}
             profile={scoutingProfile}
             onProfileChange={setScoutingProfile}
             backLabel={
@@ -391,10 +398,11 @@ function AppContent() {
             onRemove={handleRemoveShortlistItem}
             onComparePlayer={(pid) => {
               setComparePlayerId(pid);
+              setComparePosition("");
               setCompareOrigin("shortlist");
               setActiveTab("compare");
             }}
-            onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "shortlist")}
+            onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "shortlist", "")}
             onGoToRadar={() => setActiveTab("radar")}
             onNotify={showToast}
           />

@@ -54,6 +54,17 @@ public class PlayerComparisonService {
             ScoutingProfile profile,
             Long currentUserId
     ) {
+        return compareWithClubSquad(candidatePlayerId, targetClubId, profile, null, currentUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public PlayerComparisonResponse compareWithClubSquad(
+            Long candidatePlayerId,
+            Long targetClubId,
+            ScoutingProfile profile,
+            Position requestedPosition,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -62,12 +73,14 @@ public class PlayerComparisonService {
                 .or(() -> stintRepository.findAllByPlayerIdOrdered(candidatePlayerId).stream().findFirst())
                 .orElseThrow(() -> new ResourceNotFoundException("Jogador não encontrado com id: " + candidatePlayerId));
 
-        Position targetPosition = candidateStint.getPlayer().getPrimaryPosition();
+        Position evaluatedPosition = (requestedPosition != null)
+                ? requestedPosition
+                : candidateStint.getPlayer().getPrimaryPosition();
         List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(targetClubId);
         List<PlayerStint> incumbentStints = clubSquadStints.stream()
                 .filter(stint -> !stint.getPlayer().getId().equals(candidatePlayerId))
-                .filter(stint -> stint.getPlayer().getPrimaryPosition() == targetPosition
-                        || stint.getPlayer().getSecondaryPosition() == targetPosition)
+                .filter(stint -> stint.getPlayer().getPrimaryPosition() == evaluatedPosition
+                        || stint.getPlayer().getSecondaryPosition() == evaluatedPosition)
                 .toList();
 
         // Fetch only summaries for the candidate and the incumbents in the same position
@@ -104,14 +117,14 @@ public class PlayerComparisonService {
 
         int targetClubTier = recommendationService.resolveTargetClubTier(targetClub, clubSquadStints);
         ScoutingRecommendationService.SectorContext sectorContext = recommendationService.buildSectorContext(
-                targetPosition, clubSquadStints, summaryIndex, candidatePlayerId, today
+                evaluatedPosition, clubSquadStints, summaryIndex, candidatePlayerId, today
         );
         ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
 
         RecommendedPlayerDto candidateDto = recommendationService.evaluateCandidate(
                 candidateStint,
                 candidateSummary,
-                targetPosition,
+                evaluatedPosition,
                 Math.min(5, targetClub.getBudgetTier() + 1),
                 29,
                 effectiveProfile,
@@ -134,13 +147,11 @@ public class PlayerComparisonService {
                 .toList();
 
         List<MetricPercentileDto> metricPercentiles = computeMetricPercentiles(
-                targetPosition,
+                evaluatedPosition,
                 candidateSummary,
-                candidateSummary == null
-                        ? List.of()
-                        : summaryRepository.findCurrentByPrimaryPositionAndMinMinutes(targetPosition, MIN_PERCENTILE_MINUTES)
+                candidateSummary == null ? List.of() : resolvePercentilePeers(evaluatedPosition)
         );
-        TacticalArchetypeDto tacticalArchetype = computeTacticalArchetype(targetPosition, candidateSummary);
+        TacticalArchetypeDto tacticalArchetype = computeTacticalArchetype(evaluatedPosition, candidateSummary);
 
         return new PlayerComparisonResponse(
                 PlayerMetricsMapper.toClubSummary(targetClub),
@@ -160,12 +171,28 @@ public class PlayerComparisonService {
             ScoutingProfile profile,
             Long currentUserId
     ) {
+        return compareHeadToHead(targetClubId, playerAId, playerBId, profile, null, currentUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public HeadToHeadComparisonResponse compareHeadToHead(
+            Long targetClubId,
+            Long playerAId,
+            Long playerBId,
+            ScoutingProfile profile,
+            Position requestedPosition,
+            Long currentUserId
+    ) {
         if (Objects.equals(playerAId, playerBId)) {
             throw new BusinessRuleException("Selecione dois jogadores diferentes para a comparação frente a frente.");
         }
         ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
-        PlayerComparisonResponse playerA = compareWithClubSquad(playerAId, targetClubId, effectiveProfile, currentUserId);
-        PlayerComparisonResponse playerB = compareWithClubSquad(playerBId, targetClubId, effectiveProfile, currentUserId);
+        PlayerComparisonResponse playerA = compareWithClubSquad(
+                playerAId, targetClubId, effectiveProfile, requestedPosition, currentUserId
+        );
+        PlayerComparisonResponse playerB = compareWithClubSquad(
+                playerBId, targetClubId, effectiveProfile, requestedPosition, currentUserId
+        );
         String executiveVerdict = buildExecutiveVerdict(playerA, playerB);
 
         return new HeadToHeadComparisonResponse(
@@ -175,6 +202,34 @@ public class PlayerComparisonService {
                 playerB,
                 executiveVerdict
         );
+    }
+
+    private List<PlayerSeasonSummary> resolvePercentilePeers(Position evaluatedPosition) {
+        List<PlayerSeasonSummary> directPeers = summaryRepository
+                .findCurrentByPrimaryPositionAndMinMinutes(evaluatedPosition, MIN_PERCENTILE_MINUTES);
+        if (evaluatedPosition != Position.VOL || directPeers.size() >= MIN_PEER_SAMPLE_SIZE) {
+            return directPeers;
+        }
+        // Série B API-Football classifies midfielders generically as MEI; use defensive MEIs (or full MEI pool) as VOL benchmark.
+        List<PlayerSeasonSummary> meiPeers = summaryRepository
+                .findCurrentByPrimaryPositionAndMinMinutes(Position.MEI, MIN_PERCENTILE_MINUTES);
+        Map<Long, PlayerSeasonSummary> defensivePool = new LinkedHashMap<>();
+        for (PlayerSeasonSummary s : directPeers) {
+            defensivePool.put(s.getId(), s);
+        }
+        for (PlayerSeasonSummary s : meiPeers) {
+            if (ScoutingRecommendationService.isDefensiveMidfielderProfile(s)) {
+                defensivePool.putIfAbsent(s.getId(), s);
+            }
+        }
+        if (defensivePool.size() >= MIN_PEER_SAMPLE_SIZE) {
+            return new ArrayList<>(defensivePool.values());
+        }
+        Map<Long, PlayerSeasonSummary> fullPool = new LinkedHashMap<>(defensivePool);
+        for (PlayerSeasonSummary s : meiPeers) {
+            fullPool.putIfAbsent(s.getId(), s);
+        }
+        return new ArrayList<>(fullPool.values());
     }
 
     private String buildExecutiveVerdict(PlayerComparisonResponse compA, PlayerComparisonResponse compB) {
@@ -241,6 +296,7 @@ public class PlayerComparisonService {
     }
 
     private static final int MIN_PERCENTILE_MINUTES = 200;
+    private static final int MIN_PEER_SAMPLE_SIZE = 5;
 
     private record MetricSpec(
             String key,

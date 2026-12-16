@@ -87,9 +87,9 @@ export const SCOUTING_PROFILE_META: Record<
     description: "Prioriza quem já joga muito e resolve a posição agora",
   },
   VALUE_MARKET: {
-    label: "Oportunidade / Pré-Contrato",
-    shortLabel: "Pré-Contrato",
-    description: "Foco em atletas livres, fim de contrato e custo baixo",
+    label: "Custo-Benefício",
+    shortLabel: "Custo-Benefício",
+    description: "Foco em atletas acessíveis, com bom retorno esportivo dentro do orçamento",
   },
   YOUTH_UPSIDE: {
     label: "Potencial Sub-25",

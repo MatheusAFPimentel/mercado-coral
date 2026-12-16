@@ -12,6 +12,7 @@ import type {
   HeadToHeadComparisonResponse,
   MetricPercentile,
   PlayerComparisonResponse,
+  Position,
   ScoutingProfile,
   SquadPlayer,
 } from "../types/scout";
@@ -35,6 +36,7 @@ interface Props {
   clubId: number;
   playerAId: number;
   playerBId: number;
+  position?: Position | "";
   profile: ScoutingProfile;
   onProfileChange: (profile: ScoutingProfile) => void;
   backLabel: string;
@@ -267,6 +269,7 @@ export function HeadToHeadComparePage({
   clubId,
   playerAId,
   playerBId,
+  position,
   profile,
   onProfileChange,
   backLabel,
@@ -284,7 +287,7 @@ export function HeadToHeadComparePage({
 
     scoutApi
       .compareHeadToHead(
-        { clubId, playerAId, playerBId, profile },
+        { clubId, playerAId, playerBId, profile, position },
         controller.signal
       )
       .then((res) => {
@@ -311,7 +314,7 @@ export function HeadToHeadComparePage({
     return () => {
       controller.abort();
     };
-  }, [clubId, playerAId, playerBId, profile]);
+  }, [clubId, playerAId, playerBId, profile, position]);
 
   if (error) {
     return (
@@ -345,15 +348,16 @@ export function HeadToHeadComparePage({
   const { targetClub, playerA, playerB, executiveVerdict } = data;
   const candA = playerA.candidate;
   const candB = playerB.candidate;
-  const samePosition = candA.primaryPosition === candB.primaryPosition;
+  const samePosition = Boolean(position) || candA.primaryPosition === candB.primaryPosition;
+  const evaluatedPosition: Position = position || candA.primaryPosition;
   const benchmark: SquadPlayer | null = samePosition
     ? (playerA.incumbentPlayersInPosition[0] ?? playerB.incumbentPlayersInPosition[0] ?? null)
     : null;
   const activeProfileMeta = SCOUTING_PROFILE_META[data.profile];
 
   // Build KPI rows
-  const kpisA = getDossierModernKpis(candA.primaryPosition, candA, benchmark);
-  const kpisB = getDossierModernKpis(candA.primaryPosition, candB, benchmark);
+  const kpisA = getDossierModernKpis(evaluatedPosition, candA, benchmark);
+  const kpisB = getDossierModernKpis(evaluatedPosition, candB, benchmark);
 
   const rows: ComparisonRow[] = [
     {
@@ -531,7 +535,7 @@ export function HeadToHeadComparePage({
           </h1>
           <p className="mt-0.5 text-xs text-slate-600">
             {samePosition
-              ? `Decisão executiva na posição ${POSITION_LABELS[candA.primaryPosition]} (${candA.primaryPosition})${
+              ? `Decisão executiva na posição ${POSITION_LABELS[evaluatedPosition]} (${evaluatedPosition})${
                   benchmark ? ` com referência do titular ${benchmark.name} (${targetClub.shortName})` : ""
                 }.`
               : `Comparativo entre ${candA.primaryPosition} e ${candB.primaryPosition} para o ${targetClub.name}.`}

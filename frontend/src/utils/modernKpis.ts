@@ -519,7 +519,7 @@ export function getPositionCardMetrics(player: RecommendedPlayer): PositionCardM
           tooltip: KPI_DEFS.keyPassesPer90.tooltip,
         };
 
-    const involvementsTile = buildGoalInvolvementsTile(player, "Participações em Gol");
+    const involvementsTile = buildGoalInvolvementsTile(player, "Gols + Assist.");
     const passTile = buildPassAccuracyTile(player, {
       elite: 84,
       regular: 75,

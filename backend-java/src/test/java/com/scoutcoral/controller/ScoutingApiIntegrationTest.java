@@ -146,11 +146,12 @@ class ScoutingApiIntegrationTest {
         assertThat(withOfficialStats).isEqualTo(17);
         assertThat(withoutStats).isEqualTo(1);
 
-        // V12 UTF-8 hygiene: zero mojibake ('Ã') in players table
+        // V12 UTF-8 hygiene & V13 double-space cleanup: zero mojibake ('Ã') and zero double spaces in players table
         var allPlayers = playerRepository.findAll();
         assertThat(allPlayers)
                 .extracting(Player::getName)
                 .noneMatch(name -> name != null && name.contains("Ã"))
+                .noneMatch(name -> name != null && name.contains("  "))
                 .contains("João Miguel", "Isaías Pereira", "João Pedro Chermont");
     }
 
@@ -1143,5 +1144,66 @@ class ScoutingApiIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
                         .param("clubId", String.valueOf(santaClubId)))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void shouldEvaluateDefensiveMeiAsVolInCompareAndHeadToHeadAgainstFernandinho() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // Pick two defensive MEI candidates returned by the Radar when filtering by VOL
+        MvcResult volRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("position", "VOL")
+                        .param("marketScope", "ALL")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", hasSize(greaterThanOrEqualTo(2))))
+                .andReturn();
+
+        JsonNode volRecs = objectMapper.readTree(volRes.getResponse().getContentAsString()).get("recommendations");
+        JsonNode firstMeiAsVol = null;
+        JsonNode secondMeiAsVol = null;
+        for (JsonNode rec : volRecs) {
+            if ("MEI".equals(rec.get("primaryPosition").asText())) {
+                if (firstMeiAsVol == null) {
+                    firstMeiAsVol = rec;
+                } else {
+                    secondMeiAsVol = rec;
+                    break;
+                }
+            }
+        }
+        assertThat(firstMeiAsVol).isNotNull();
+        assertThat(secondMeiAsVol).isNotNull();
+
+        long playerAId = firstMeiAsVol.get("playerId").asLong();
+        long playerBId = secondMeiAsVol.get("playerId").asLong();
+        double radarFitScoreA = firstMeiAsVol.get("fitScore").asDouble();
+
+        // 1. Compare with position=VOL must return Santa Cruz VOL incumbent (Fernandinho), coherent FitScore & percentiles
+        MvcResult compareRes = mockMvc.perform(get("/api/v1/players/{playerId}/compare", playerAId)
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("position", "VOL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidate.playerId").value(playerAId))
+                .andExpect(jsonPath("$.incumbentPlayersInPosition[*].name", hasItem("Fernandinho")))
+                .andExpect(jsonPath("$.metricPercentiles", not(empty())))
+                .andExpect(jsonPath("$.tacticalArchetype.primaryLabel").value("Construtor"))
+                .andExpect(jsonPath("$.tacticalArchetype.secondaryLabel").value("Marcador"))
+                .andReturn();
+
+        double compareFitScoreA = objectMapper.readTree(compareRes.getResponse().getContentAsString())
+                .get("candidate").get("fitScore").asDouble();
+        assertThat(compareFitScoreA).isEqualTo(radarFitScoreA);
+
+        // 2. Head-to-head with position=VOL must propagate evaluatedPosition to both finalists
+        mockMvc.perform(get("/api/v1/players/compare-head-to-head")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("playerAId", String.valueOf(playerAId))
+                        .param("playerBId", String.valueOf(playerBId))
+                        .param("position", "VOL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerA.incumbentPlayersInPosition[*].name", hasItem("Fernandinho")))
+                .andExpect(jsonPath("$.playerB.incumbentPlayersInPosition[*].name", hasItem("Fernandinho")));
     }
 }

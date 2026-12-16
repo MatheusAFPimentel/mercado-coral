@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
-  CalendarClock,
   Check,
   ChevronDown,
   ChevronUp,
@@ -23,7 +22,6 @@ import {
 import { scoutApi } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type {
-  AvailabilityStatus,
   ClubNeed,
   Foot,
   MarketScope,
@@ -61,8 +59,8 @@ interface Props {
   profile: ScoutingProfile;
   onProfileChange: (profile: ScoutingProfile) => void;
   configuredNeeds: ClubNeed[];
-  onComparePlayer: (playerId: number) => void;
-  onCompareHeadToHead: (playerAId: number, playerBId: number) => void;
+  onComparePlayer: (playerId: number, position?: Position | "") => void;
+  onCompareHeadToHead: (playerAId: number, playerBId: number, position?: Position | "") => void;
   onShortlistChanged: () => void;
   onNotify: (message: string) => void;
 }
@@ -151,9 +149,7 @@ export function ScoutingRadarPage({
   const [maxSalaryTier, setMaxSalaryTier] = useState<number>(3);
   const [maxAge, setMaxAge] = useState<number>(28);
   const [minMinutesPct, setMinMinutesPct] = useState<number>(35);
-  const [availability, setAvailability] = useState<AvailabilityStatus | "">("");
   const [preferredFoot, setPreferredFoot] = useState<Foot | "">("");
-  const [preContractOnly, setPreContractOnly] = useState<boolean>(false);
   const [realisticOnly, setRealisticOnly] = useState<boolean>(true);
   const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
   const [competitionName, setCompetitionName] = useState<string>("");
@@ -216,10 +212,8 @@ export function ScoutingRadarPage({
           maxSalaryTier,
           maxAge,
           minMinutesPct,
-          availability,
           preferredFoot,
           profile,
-          preContractOnly,
           onlyClubNeeds,
           competitionName: competitionName || undefined,
           marketScope,
@@ -257,10 +251,8 @@ export function ScoutingRadarPage({
     maxSalaryTier,
     maxAge,
     minMinutesPct,
-    availability,
     preferredFoot,
     profile,
-    preContractOnly,
     onlyClubNeeds,
     competitionName,
     marketScope,
@@ -271,7 +263,6 @@ export function ScoutingRadarPage({
   const activeAdvancedFiltersCount =
     (preferredFoot !== "" ? 1 : 0) +
     (competitionName !== "" ? 1 : 0) +
-    (availability !== "" ? 1 : 0) +
     (maxSalaryTier < 5 ? 1 : 0) +
     (maxAge < 36 ? 1 : 0) +
     (minMinutesPct > 0 ? 1 : 0);
@@ -282,9 +273,7 @@ export function ScoutingRadarPage({
     setMaxSalaryTier(5);
     setMaxAge(36);
     setMinMinutesPct(0);
-    setAvailability("");
     setPreferredFoot("");
-    setPreContractOnly(false);
     setRealisticOnly(true);
     setOnlyClubNeeds(false);
     setCompetitionName("");
@@ -576,7 +565,7 @@ export function ScoutingRadarPage({
             type="button"
             onClick={() => setRealisticOnly((v) => !v)}
             aria-pressed={realisticOnly}
-            title="Oculta titulares e protagonistas de elite da Série A fora da realidade financeira do Santa Cruz."
+            title="Oculta titulares consolidados e protagonistas de clubes de ponta da Série A; desligue para ver todos os atletas."
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
               realisticOnly
                 ? "border-red-600 bg-red-50 text-red-800"
@@ -584,21 +573,7 @@ export function ScoutingRadarPage({
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Só alvos realistas para o Santa</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPreContractOnly((v) => !v)}
-            aria-pressed={preContractOnly}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
-              preContractOnly
-                ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:border-emerald-500 hover:text-emerald-800"
-            }`}
-          >
-            <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Só Livres / Pré-Contrato</span>
+            <span>Filtrar estrelas da Série A</span>
           </button>
 
           <button
@@ -703,21 +678,6 @@ export function ScoutingRadarPage({
                 <option value="Série B">Série B</option>
                 <option value="Série C">Série C</option>
                 <option value="Pernambucano">Pernambucano</option>
-              </select>
-            </label>
-
-            <label className="block text-xs font-medium text-slate-700">
-              Situação Contratual
-              <select
-                value={availability}
-                onChange={(e) => setAvailability(e.target.value as AvailabilityStatus | "")}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-              >
-                <option value="">Qualquer situação</option>
-                <option value="FREE_AGENT">Livre no mercado</option>
-                <option value="EXPIRING">Fim de contrato</option>
-                <option value="LOAN">Empréstimo</option>
-                <option value="ACTIVE">Contrato vigente</option>
               </select>
             </label>
 
@@ -873,7 +833,7 @@ export function ScoutingRadarPage({
         <RadarScatterChart
           players={data.recommendations}
           savingId={savingId}
-          onComparePlayer={onComparePlayer}
+          onComparePlayer={(pid) => onComparePlayer(pid, position)}
           onSaveShortlist={handleSaveShortlist}
         />
       )}
@@ -1103,7 +1063,7 @@ export function ScoutingRadarPage({
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => onComparePlayer(player.playerId)}
+                        onClick={() => onComparePlayer(player.playerId, position)}
                         className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                       >
                         <GitCompare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1208,7 +1168,11 @@ export function ScoutingRadarPage({
               <button
                 type="button"
                 onClick={() =>
-                  onCompareHeadToHead(selectedForH2H[0].playerId, selectedForH2H[1].playerId)
+                  onCompareHeadToHead(
+                    selectedForH2H[0].playerId,
+                    selectedForH2H[1].playerId,
+                    position
+                  )
                 }
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-500 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >

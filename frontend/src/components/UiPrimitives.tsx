@@ -84,7 +84,7 @@ export function MarketRealismBadge({
   }
 
   const isUnrealistic = realism === "UNREALISTIC";
-  const label = isUnrealistic ? "Fora da realidade" : "Negociação difícil";
+  const label = isUnrealistic ? "Perfil elite Série A" : "Negociação complexa";
   const classes = isUnrealistic
     ? "border-rose-200 bg-rose-50 text-rose-800"
     : "border-amber-200 bg-amber-50 text-amber-800";

@@ -247,9 +247,15 @@ export const scoutApi = {
     );
   },
 
-  comparePlayer: (playerId: number, clubId: number, profile?: ScoutingProfile) => {
+  comparePlayer: (
+    playerId: number,
+    clubId: number,
+    profile?: ScoutingProfile,
+    position?: Position | ""
+  ) => {
     const query = new URLSearchParams({ clubId: String(clubId) });
     if (profile) query.set("profile", profile);
+    if (position) query.set("position", position);
     return request<PlayerComparisonResponse>(
       `/players/${playerId}/compare?${query.toString()}`
     );
@@ -261,6 +267,7 @@ export const scoutApi = {
       playerAId: number;
       playerBId: number;
       profile?: ScoutingProfile;
+      position?: Position | "";
     },
     signal?: AbortSignal
   ) => {
@@ -270,6 +277,7 @@ export const scoutApi = {
       playerBId: String(params.playerBId),
     });
     if (params.profile) query.set("profile", params.profile);
+    if (params.position) query.set("position", params.position);
     return request<HeadToHeadComparisonResponse>(
       `/players/compare-head-to-head?${query.toString()}`,
       { signal }

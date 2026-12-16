@@ -1683,7 +1683,9 @@ export function SquadPitchView({
                         </div>
                         <span className="text-[11px] text-slate-600">
                           {missing > 0
-                            ? `Faltam ${missing} ${missing === 1 ? "peça" : "peças"}`
+                            ? missing === 1
+                              ? "Falta 1 peça"
+                              : `Faltam ${missing} peças`
                             : "Mínimo atendido"}
                         </span>
                       </div>

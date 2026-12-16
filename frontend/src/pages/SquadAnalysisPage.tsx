@@ -143,16 +143,16 @@ export function SquadAnalysisPage({
       };
       if (editingNeedId !== null) {
         await scoutApi.updateClubNeed(analysis.club.id, editingNeedId, payload);
-        onNotify("Carência atualizada com sucesso.");
+        onNotify("Meta atualizada com sucesso.");
       } else {
         await scoutApi.createClubNeed(analysis.club.id, payload);
-        onNotify("Nova carência cadastrada com sucesso.");
+        onNotify("Nova meta cadastrada com sucesso.");
       }
       setFormOpen(false);
       setEditingNeedId(null);
       onNeedsChanged();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Erro ao salvar carência.");
+      setFormError(err instanceof Error ? err.message : "Erro ao salvar meta.");
     } finally {
       setSubmitting(false);
     }
@@ -197,10 +197,10 @@ export function SquadAnalysisPage({
     try {
       await scoutApi.deleteClubNeed(analysis.club.id, needId);
       setConfirmDeleteId(null);
-      onNotify("Carência removida com sucesso.");
+      onNotify("Meta removida com sucesso.");
       onNeedsChanged();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Erro ao remover carência.");
+      setFormError(err instanceof Error ? err.message : "Erro ao remover meta.");
     } finally {
       setDeletingId(null);
     }
@@ -679,7 +679,7 @@ export function SquadAnalysisPage({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Nova Carência
+                Nova Meta
               </button>
             </div>
 
@@ -699,7 +699,7 @@ export function SquadAnalysisPage({
               >
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-900">
-                    {editingNeedId !== null ? "Editar Carência" : "Cadastrar Nova Carência"}
+                    {editingNeedId !== null ? "Editar Meta" : "Cadastrar Nova Meta"}
                   </h3>
                   <button
                     type="button"
@@ -822,7 +822,7 @@ export function SquadAnalysisPage({
                         ? "Salvando..."
                         : editingNeedId !== null
                           ? "Salvar Alterações"
-                          : "Cadastrar Carência"}
+                          : "Cadastrar Meta"}
                     </button>
                   </div>
                 </div>
@@ -831,8 +831,8 @@ export function SquadAnalysisPage({
 
             {analysis.configuredNeeds.length === 0 ? (
               <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-600">
-                Nenhuma carência cadastrada para {analysis.club.name}. Clique em{" "}
-                <strong>+ Nova Carência</strong> ou explore o Radar diretamente.
+                Nenhuma meta cadastrada para {analysis.club.name}. Clique em{" "}
+                <strong>+ Nova Meta</strong> ou explore o Radar diretamente.
               </div>
             ) : (
               <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -855,10 +855,10 @@ export function SquadAnalysisPage({
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            aria-label={`Editar carência de ${POSITION_LABELS[need.position]}`}
+                            aria-label={`Editar meta de ${POSITION_LABELS[need.position]}`}
                             onClick={() => openEditForm(need)}
                             className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                            title="Editar carência"
+                            title="Editar meta"
                           >
                             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -884,10 +884,10 @@ export function SquadAnalysisPage({
                           ) : (
                             <button
                               type="button"
-                              aria-label={`Excluir carência de ${POSITION_LABELS[need.position]}`}
+                              aria-label={`Excluir meta de ${POSITION_LABELS[need.position]}`}
                               onClick={() => setConfirmDeleteId(need.id)}
                               className="rounded-lg p-1.5 text-slate-600 transition hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                              title="Excluir carência"
+                              title="Excluir meta"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>

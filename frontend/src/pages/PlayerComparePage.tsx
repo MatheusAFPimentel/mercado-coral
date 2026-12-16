@@ -16,6 +16,7 @@ import type {
   ClubNeed,
   MetricPercentile,
   PlayerComparisonResponse,
+  Position,
   ScoutingProfile,
   ShortlistStatus,
 } from "../types/scout";
@@ -43,6 +44,7 @@ import {
 interface Props {
   clubId: number;
   playerId: number;
+  position?: Position | "";
   profile: ScoutingProfile;
   onProfileChange: (profile: ScoutingProfile) => void;
   configuredNeeds: ClubNeed[];
@@ -82,6 +84,7 @@ function getPercentileBadgeClasses(percentile: number): string {
 export function PlayerComparePage({
   clubId,
   playerId,
+  position,
   profile,
   onProfileChange,
   configuredNeeds,
@@ -110,10 +113,10 @@ export function PlayerComparePage({
 
   useEffect(() => {
     let active = true;
-    const targetKey = `${clubId}::${playerId}`;
+    const targetKey = `${clubId}::${playerId}::${position || ""}`;
     setError(null);
     scoutApi
-      .comparePlayer(playerId, clubId, profile)
+      .comparePlayer(playerId, clubId, profile, position)
       .then((res) => {
         if (!active) return;
         setComparison(res);
@@ -129,7 +132,7 @@ export function PlayerComparePage({
     return () => {
       active = false;
     };
-  }, [playerId, clubId, profile]);
+  }, [playerId, clubId, profile, position]);
 
   async function handleSave() {
     if (!comparison) return;
@@ -247,8 +250,10 @@ export function PlayerComparePage({
     candidate.breakdown.availabilityScore === null ||
     candidate.breakdown.budgetFitScore === null;
 
+  const evaluatedPosition: Position = position || candidate.primaryPosition;
+
   const modernKpis = getDossierModernKpis(
-    candidate.primaryPosition,
+    evaluatedPosition,
     candidate,
     benchmark
   );
@@ -294,7 +299,7 @@ export function PlayerComparePage({
             Comparativo &amp; Dossiê — {candidate.name}
           </h1>
           <p className="mt-0.5 text-xs text-slate-600">
-            Avaliação frente ao elenco do {targetClub.name} ({candidate.primaryPosition})
+            Avaliação frente ao elenco do {targetClub.name} ({evaluatedPosition})
           </p>
         </div>
 
@@ -453,8 +458,8 @@ export function PlayerComparePage({
               KPIs Modernos na Função (Série B 2026)
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              Indicadores-chave para {POSITION_LABELS[candidate.primaryPosition]} (
-              {candidate.primaryPosition}) · médias a cada 90 minutos jogados
+              Indicadores-chave para {POSITION_LABELS[evaluatedPosition]} (
+              {evaluatedPosition}) · médias a cada 90 minutos jogados
             </p>
           </div>
         </div>
@@ -510,8 +515,8 @@ export function PlayerComparePage({
                 Perfil Tático (Arquétipo na Função)
               </h3>
               <p className="mt-0.5 text-xs text-slate-600">
-                Tendência estilística entre atletas de {POSITION_LABELS[candidate.primaryPosition]} (
-                {candidate.primaryPosition}) na Série B 2026
+                Tendência estilística entre atletas de {POSITION_LABELS[evaluatedPosition]} (
+                {evaluatedPosition}) na Série B 2026
               </p>
             </div>
           </div>
@@ -666,7 +671,7 @@ export function PlayerComparePage({
         <div className="border-b border-slate-200 px-5 py-4">
           <h3 className="text-base font-semibold text-slate-900">
             Comparativo Direto — {candidate.name} vs. Elenco do {targetClub.name} (
-            {candidate.primaryPosition})
+            {evaluatedPosition})
           </h3>
           <p className="text-xs text-slate-600">
             Médias a cada 90 minutos jogados na temporada 2027
