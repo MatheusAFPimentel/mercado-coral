@@ -5,10 +5,10 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 | Agente | Papel | Skills Principais | Modelo Atribuído |
 | :--- | :--- | :--- | :--- |
 | **Plinio** | QA Senior (Testes Funcionais, Dados & Validação — não implementa CSS) | `qa-fullstack-audit` | `Gemini 4 Hydrogen Medium` |
-| **Loraynne** | Product Manager (Futebol BR — Séries A/B/C) | `football-product-discovery` | `Gemini 4 Carbon` |
+| **Loraynne** | Product Manager (Futebol BR — Séries A/B/C & Growth/SaaS) | `football-product-discovery`, `revenue-centric-design` | `Gemini 4 Carbon` |
 | **Aldo** | Senior Backend & Data Engineer (Java, Python, PostgreSQL) | `senior-dev-delivery` | `Claude Sonnet 5.5` |
-| **Frederico** | Senior Frontend Engineer (Implementação React, TS, Tailwind & Acessibilidade) | `frontend-engineering`, `ui-visual-craft` | `Claude Sonnet 5.5` |
-| **Clara** | Senior Product & UX/UI Designer (Identidade Tricolor Coral, Hierarquia & Simplicidade) | `frontend-design`, `emil-design-eng` | `Gemini 4 Carbon` |
+| **Frederico** | Senior Frontend Engineer (Implementação React, TS, Tailwind & Motion) | `frontend-engineering`, `ui-visual-craft`, `improve-animations` | `Claude Sonnet 5.5` |
+| **Clara** | Senior Product & UX/UI Designer (Identidade Tricolor Coral, Hierarquia & Fluidez) | `frontend-design`, `emil-design-eng`, `apple-design` | `Gemini 4 Carbon` |
 | **Ênio** | Tech Lead, Arquiteto, SDD & Revisão de Código/Testes | `tech-lead-governance` | `Gemini 4 Neon` |
 | **Rildo** | Security Engineer & AppSec (Foco exclusivo: OWASP, Auth, Segredos, IDOR) | `appsec-governance` | `Claude Sonnet 5.5` |
 | **Douglas** | Token & Cost Controller (Regras automáticas + relatório sob demanda no fim de sprint) | `token-cost-controller` | `Gemini 4 Flash` |
@@ -22,9 +22,9 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 - Agrupar tarefas relacionadas e evitar loops redundantes, **sem nunca sacrificar revisões independentes de segurança (Rildo) ou qualidade (Ênio/Plinio)**.
 
 ## Checklist Obrigatório Pré-Deploy (Lembrete Rildo — AppSec)
-- **ROTACIONAR `API_FOOTBALL_KEY`** no painel da API-Sports antes de qualquer deploy ou publicação (chave anterior trafegou em histórico de chat).
-- Definir `JWT_SECRET` forte (>= 32 bytes aleatórios) em variável de ambiente de produção e remover credenciais default (`scoutcoral_dev`).
-- Restringir `POST/PUT/DELETE /api/v1/clubs/*/needs/**` a `ROLE_ADMIN` e habilitar rate limiting em `/api/v1/auth/*`.
+- [x] **ROTACIONAR `API_FOOTBALL_KEY`** no painel da API-Sports (concluído pelo usuário no `.env` local; usar a nova chave também nos Secrets da nuvem na Sprint 18).
+- [x] Restringir `POST/PUT/DELETE /api/v1/clubs/*/needs/**` a `ROLE_ADMIN` (`V20`) e habilitar rate limiting anti-spoof em `/api/v1/auth/*` + logs de segurança OWASP (`SPEC-020` + `8f37968`).
+- [ ] Definir `JWT_SECRET` forte (>= 32 bytes aleatórios), `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL` (PostgreSQL 16) e `CORS_ALLOWED_ORIGINS` nas variáveis de ambiente da nuvem (Sprint 18).
 
 ## Estado Atual do Projeto (Memória Compartilhada — Todos os Agentes)
 - **Foco do Produto (Building in Public):** Análise 100% focada no **Santa Cruz FC (Temporada 2027)** (`GET /api/v1/clubs/focus`), leitura pública aberta e login público simples (Spring Security + BCrypt + JWT HS256) para cada usuário gerenciar sua própria Shortlist isolada por `user_id`.
@@ -34,9 +34,9 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
   - `V7` + `V8`: histórico real **2025** dos 7 atletas do Santa Cruz + **9 KPIs modernos reais da Série B 2026** (`avg_rating`, `duels_won_pct`, `tackles_per_90`, `interceptions_per_90`, `key_passes_per_90`, `pass_accuracy`, `dribbles_per_90`, `shots_on_target_per_90`, `saves_per_90`) em **761 atletas** + redistribuição automática de pesos no `FitScore` quando Orçamento/Contrato não forem públicos (zero notas falsas).
   - `V9`–`V18`: **~1.875 atletas reais oficiais** unificados no `2. Radar de Mercado`: **755 Série B 2026** + **371 Série A 2026** (trava folha ~R$ 2M filtra para 46 empréstimos viáveis) + **238 Série C** (8 atualizados em `V13` com jogos de 2026 + 184 novos na `V15`) + **245 Estaduais 2026** (`100` Paulistão A1 + `145` Carioca na `V15`) + **266 Mercado Sul-Americano** (Argentina B 2025, Uruguai 2025, Paraguai 2026 na `V17`, gerados pelo CLI 1-comando `python -m scout_etl.cli`) + **11 recém-contratados** (`V16`) + **371 atletas com histórico real de DM/Lesões** (`V18`, API-Football `/injuries`) + **24 atletas no elenco do Santa Cruz** (18 profissionais + 6 da Base Sub-20 na `V16`) + links de vídeo validados (`https://`) na Shortlist e Dossiê (`V18`).
 - **Specs SDD Aprovadas (`docs/specs/`):**
-  - `SPEC-001` a `SPEC-017` concluídas (últimas: `SPEC-016` Sprint 14 — CLI 1-comando `etl-python` + `V17` Mercado Sul-Americano; `SPEC-017` Sprint 15 — `sync-injuries` + `V18` DM/Lesões reais + `videoUrl` com validação AppSec).
+  - `SPEC-001` a `SPEC-020` concluídas + auditoria OWASP Top 10 (2021) aprovada e corrigida (`8f37968`): RBAC `V20`, Rate Limit anti-spoof, BCrypt timing, logs de segurança, `application-prod.yml`, `Dockerfile`, CI (`.github/workflows/ci.yml`), 404, SEO/OG/sitemap/robots, LGPD + GA4 opt-in, CSP/HSTS em `vercel.json`, code-splitting e Playwright E2E.
 - **Documentação Consolidada:** ver `docs/PROJECT_STATUS.md` para o inventário completo de dados, funcionalidades, testes e pendências pré-deploy.
-- **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V18` (`http://localhost:8080`) e frontend Vite (`http://localhost:5173`). `.env` local (gitignored) contém `API_FOOTBALL_KEY` no plano pago.
+- **Ambiente Local:** Sem Docker instalado; backend roda em H2 (PostgreSQL mode) com Flyway `V1`–`V20` (`http://localhost:8080`, `53/53` testes `mvn test`) e frontend Vite (`http://localhost:5173`, `0` erros build). `.env` local (gitignored) já atualizado com a nova `API_FOOTBALL_KEY`.
 
 ## Atribuição de Modelos & Execução em Runtime
 - `AGENTS.md` e os arquivos `.agents/skills/*/SKILL.md` funcionam como **contratos declarativos de documentação e governança** da equipe, e **não** como um motor automático de troca de modelos em tempo de execução.

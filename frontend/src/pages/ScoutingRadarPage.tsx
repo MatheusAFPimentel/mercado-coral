@@ -1100,9 +1100,9 @@ export function ScoutingRadarPage({
               key={player.playerId}
               className="p-4 sm:p-5 transition-[box-shadow,ring-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:ring-black/[0.11] hover:shadow-[0_4px_14px_rgba(0,0,0,0.04)]"
             >
-              <div className="grid gap-4 lg:grid-cols-12 lg:items-center">
-                {/* Left Column (5 cols): Rank + Circular Avatar + Name + Subtitle + 1-Line Verdict + Discreet Badges */}
-                <div className="flex min-w-0 items-start gap-3.5 lg:col-span-5">
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_285px_276px] lg:items-center">
+                {/* Left Column: Rank + Circular Avatar + Name + Subtitle + 1-Line Verdict + Discreet Badges */}
+                <div className="flex min-w-0 items-start gap-3.5">
                   <div className="flex shrink-0 items-center gap-2 pt-0.5">
                     <span className="w-6 text-right text-xs font-bold tabular-nums text-slate-400">
                       #{index + 1}
@@ -1195,8 +1195,8 @@ export function ScoutingRadarPage({
                   </div>
                 </div>
 
-                {/* Center Column (4 cols): 3 Open Inline Key Metrics (no bordered boxes) */}
-                <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 pt-3 lg:col-span-4 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-2">
+                {/* Center Column: 3 Open Inline Key Metrics (no bordered boxes) */}
+                <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-2">
                   {keyMetrics.map((metric) => (
                     <div
                       key={metric.label}
@@ -1222,8 +1222,8 @@ export function ScoutingRadarPage({
                   ))}
                 </div>
 
-                {/* Right Column (3 cols): Circular FitScore + 1 Primary CTA + 3 Compact Ghost Actions */}
-                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:col-span-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-4">
+                {/* Right Column: Circular FitScore + 1 Primary CTA + 3 Compact Ghost Actions */}
+                <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-3">
                   <div className="flex flex-col items-center gap-1">
                     <FitScoreBadge
                       score={player.fitScore}
@@ -1242,7 +1242,7 @@ export function ScoutingRadarPage({
                     )}
                   </div>
 
-                  <div className="flex min-w-[182px] flex-1 flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <button
                       type="button"
                       onClick={() => onComparePlayer(player.playerId, position)}
@@ -1257,7 +1257,7 @@ export function ScoutingRadarPage({
                         type="button"
                         onClick={() => setQuickViewPlayerId(player.playerId)}
                         title="Abrir resumo rápido"
-                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-100 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+                        className="inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold text-slate-600 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-100 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
                       >
                         <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span>Resumo</span>
@@ -1268,7 +1268,7 @@ export function ScoutingRadarPage({
                         disabled={savingId === player.playerId}
                         onClick={() => handleSaveShortlist(player)}
                         title={player.shortlistStatus ? "Atualizar na shortlist" : "Salvar na shortlist"}
-                        className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                        className={`inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                           player.shortlistStatus
                             ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                             : "text-slate-600 hover:bg-slate-100 hover:text-[#0B0D10]"
@@ -1287,7 +1287,7 @@ export function ScoutingRadarPage({
                         onClick={() => handleToggleH2H(player)}
                         aria-pressed={isSelectedH2H}
                         title={isSelectedH2H ? "Remover do comparador A×B" : "Adicionar ao comparador A×B"}
-                        className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                        className={`inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                           isSelectedH2H
                             ? "bg-red-50 text-[#D91E2A] ring-1 ring-inset ring-red-600/20"
                             : "text-slate-600 hover:bg-slate-100 hover:text-[#0B0D10]"

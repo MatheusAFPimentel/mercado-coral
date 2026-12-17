@@ -21,7 +21,7 @@ export function CookieConsentBanner({
     <aside
       role="region"
       aria-label="Aviso de cookies e privacidade"
-      className="no-print fixed right-4 bottom-4 left-4 z-40 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:left-auto"
+      className="no-print animate-panel-in fixed right-4 bottom-4 left-4 z-40 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:left-auto"
     >
       <div className="flex items-start gap-3">
         <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0B0D10]">

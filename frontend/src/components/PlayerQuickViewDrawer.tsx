@@ -168,11 +168,11 @@ export function PlayerQuickViewDrawer({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] transition-opacity"
+        className="animate-fade-in fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
       />
 
       {/* Slide-over Panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl">
+      <aside className="animate-drawer-in relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl">
         {/* Sticky Header */}
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
           <div className="flex min-w-0 flex-1 items-start gap-3">

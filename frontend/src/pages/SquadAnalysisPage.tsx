@@ -42,6 +42,7 @@ import {
 } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 import { SquadPitchView } from "../components/SquadPitchView";
+import { ShareButtons } from "../components/ShareButtons";
 
 interface Props {
   analysis: SquadAnalysisResponse;
@@ -221,22 +222,28 @@ export function SquadAnalysisPage({
   return (
     <div className="space-y-5">
       {/* Page Title + Competition Lens Selector */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
             Raio-X do Elenco — {analysis.club.name}
           </h1>
           <p className="mt-0.5 text-sm text-slate-600">
-            Diagnóstico do elenco para a temporada 2027 com régua competitiva real.
+            Diagnóstico real do elenco e 1.875+ alvos monitorados para a Série B 2027 — acesso livre, sem cadastro.
           </p>
         </div>
 
-        {/* Seletor de Lente: Série B 2027 (Foco Principal) | Pernambucano 2027 (Turno Frevo) */}
-        <div
-          role="group"
-          aria-label="Lente de competição do Raio-X"
-          className="inline-flex w-full gap-1 rounded-xl bg-slate-200/60 p-1 sm:w-auto"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <ShareButtons
+            compact
+            tweetText={`Analisando o elenco do ${analysis.club.name} para a Série B 2027 no ScoutCoral (100% dados reais):`}
+            onCopied={onNotify}
+          />
+          {/* Seletor de Lente: Série B 2027 (Foco Principal) | Pernambucano 2027 (Turno Frevo) */}
+          <div
+            role="group"
+            aria-label="Lente de competição do Raio-X"
+            className="inline-flex w-full gap-1 rounded-xl bg-slate-200/60 p-1 sm:w-auto"
+          >
           <button
             type="button"
             aria-pressed={lens === "serie_b"}
@@ -261,6 +268,7 @@ export function SquadAnalysisPage({
           >
             Pernambucano 2027 <span className="hidden sm:inline font-normal opacity-90">(Turno Frevo)</span>
           </button>
+          </div>
         </div>
       </div>
 
