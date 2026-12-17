@@ -205,13 +205,18 @@ function computePositionalTechnicalScore(player: SquadPlayer): number | null {
   return parts.reduce((acc, v) => acc + v, 0) / parts.length;
 }
 
-/**
- * Índice técnico de titularidade no Campinho (0–100):
- * 55% Critérios técnicos da função (com trava de amostra curta < 450 min)
- * + 35% Volume real de minutos acumulados (2026 + 50% de 2025)
- * + 10% Prontidão profissional (Base Sub-20 sem stats entra como rotação)
- */
-function getPlayerPriorityScore(player: SquadPlayer): number {
+interface StarterScoreBreakdown {
+  total: number;
+  techPts: number;
+  volumePts: number;
+  readinessPts: number;
+  sampleConfidencePct: number;
+  slotSecurity: "SOLID" | "WATCH" | "FRAGILE";
+  slotSecurityLabel: string;
+  slotVerdict: string;
+}
+
+function computeStarterBreakdown(player: SquadPlayer): StarterScoreBreakdown {
   const totalMin2026 =
     player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
   const prevMin = player.prevSeasonMinutes ?? 0;
@@ -233,7 +238,119 @@ function getPlayerPriorityScore(player: SquadPlayer): number {
       ? 1.0
       : 0.45;
 
-  return technicalScore * 55 + volumeScore * 35 + readinessScore * 10;
+  const techPts = Math.round(technicalScore * 55);
+  const volumePts = Math.round(volumeScore * 35);
+  const readinessPts = Math.round(readinessScore * 10);
+  const total = techPts + volumePts + readinessPts;
+
+  const minutesPct = player.minutesPct ?? 0;
+  const hasRealProSample = totalMin2026 >= 450 || prevMin >= 1800;
+
+  let slotSecurity: "SOLID" | "WATCH" | "FRAGILE";
+  let slotSecurityLabel: string;
+  let slotVerdict: string;
+
+  if (player.youthPromoted && !player.hasOfficialStats) {
+    slotSecurity = "FRAGILE";
+    slotSecurityLabel = "Vaga provisória · Base Sub-20";
+    slotVerdict =
+      "Ocupa a vaga hoje por ausência de profissional consolidado na função — setor prioritário para contratação na Série B.";
+  } else if (total >= 70 && hasRealProSample && (minutesPct >= 40 || prevMin >= 2000)) {
+    slotSecurity = "SOLID";
+    slotSecurityLabel = "Titular consolidado";
+    slotVerdict =
+      "Entrega combinada de nível técnico + volume real de minutos sustenta a titularidade para a Série B.";
+  } else if (total >= 55 && (totalMin2026 >= 300 || prevMin >= 1200)) {
+    slotSecurity = "WATCH";
+    slotSecurityLabel = "Melhor opção atual · Atenção";
+    slotVerdict =
+      totalMin2026 < 450
+        ? `Amostra curta em 2026 (${totalMin2026}') — lidera a disputa interna hoje, mas merece concorrência forte.`
+        : "Vence a disputa interna no elenco atual, porém com margem para elevação de nível na Série B.";
+  } else {
+    slotSecurity = "FRAGILE";
+    slotSecurityLabel = "Vaga frágil · Precisa reforço";
+    slotVerdict =
+      totalMin2026 < 300
+        ? `Baixíssima minutagem recente (${totalMin2026}' em 2026) — é titular hoje apenas por carência do elenco.`
+        : "Rendimento/ritmo abaixo do padrão de titular de Série B — recomendável buscar reforço no Radar.";
+  }
+
+  return {
+    total,
+    techPts,
+    volumePts,
+    readinessPts,
+    sampleConfidencePct: Math.round(sampleConfidence * 100),
+    slotSecurity,
+    slotSecurityLabel,
+    slotVerdict,
+  };
+}
+
+function getPlayerPriorityScore(player: SquadPlayer): number {
+  return computeStarterBreakdown(player).total;
+}
+
+function getPrimaryKpiForComparison(player: SquadPlayer): {
+  label: string;
+  valueText: string;
+  numeric: number | null;
+} {
+  switch (player.primaryPosition) {
+    case "GOL":
+      return {
+        label: "Defesas / 90",
+        valueText:
+          player.savesPer90 != null
+            ? player.savesPer90.toFixed(1).replace(".", ",")
+            : "—",
+        numeric: player.savesPer90 ?? null,
+      };
+    case "ZAG":
+    case "VOL": {
+      const def = (player.tacklesPer90 ?? 0) + (player.interceptionsPer90 ?? 0);
+      const has = player.tacklesPer90 != null || player.interceptionsPer90 != null;
+      return {
+        label: "Ações Def. / 90",
+        valueText: has ? def.toFixed(1).replace(".", ",") : "—",
+        numeric: has ? def : null,
+      };
+    }
+    case "LAT":
+    case "MEI":
+      return {
+        label: "Passes-Chave / 90",
+        valueText:
+          player.keyPassesPer90 != null
+            ? player.keyPassesPer90.toFixed(1).replace(".", ",")
+            : "—",
+        numeric: player.keyPassesPer90 ?? null,
+      };
+    case "PON":
+      return {
+        label: "G + A / 90",
+        valueText:
+          player.goalsPer90 != null || player.assistsPer90 != null
+            ? ((player.goalsPer90 ?? 0) + (player.assistsPer90 ?? 0))
+                .toFixed(2)
+                .replace(".", ",")
+            : "—",
+        numeric:
+          player.goalsPer90 != null || player.assistsPer90 != null
+            ? (player.goalsPer90 ?? 0) + (player.assistsPer90 ?? 0)
+            : null,
+      };
+    case "ATA":
+      return {
+        label: "Gols / 90",
+        valueText:
+          player.goalsPer90 != null
+            ? player.goalsPer90.toFixed(2).replace(".", ",")
+            : "—",
+        numeric: player.goalsPer90 ?? null,
+      };
+  }
 }
 
 function shortDisplayName(fullName: string): string {
@@ -323,87 +440,6 @@ function getStarterChipBadge(
         : "bg-slate-600 text-white";
 
   return { text: String(score), toneClass };
-}
-
-interface StarterEvidence {
-  score: number;
-  onPitchLine: string;
-  volumeLine: string;
-  versusLine: string;
-}
-
-function buildStarterEvidence(
-  player: SquadPlayer,
-  topReserve: SquadPlayer | null
-): StarterEvidence {
-  const score = Math.round(getPlayerPriorityScore(player));
-  const hasValidRating = player.avgRating != null && player.avgRating >= 5.0;
-  const totalMin2026 =
-    player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
-  const prevMin = player.prevSeasonMinutes ?? 0;
-  const prevMatches = player.prevSeasonMatches ?? 0;
-  const tech = getStarterTechHighlight(player);
-
-  // 1. Pilar Na Bola (55%)
-  const pitchParts: string[] = [];
-  if (hasValidRating) {
-    pitchParts.push(`Nota ${player.avgRating!.toFixed(2).replace(".", ",")}`);
-  }
-  if (tech) pitchParts.push(tech);
-  if (player.passAccuracy != null && player.primaryPosition !== "ATA") {
-    pitchParts.push(`${Math.round(player.passAccuracy)}% passe`);
-  }
-  const onPitchLine =
-    pitchParts.length > 0
-      ? pitchParts.join(" · ")
-      : player.youthPromoted
-        ? "Promovido da Base Sub-20 (ainda sem minutagem profissional)"
-        : "Sem KPIs detalhados em 2026 — avaliado pelo histórico recente";
-
-  // 2. Pilar Ritmo & Lastro (35%)
-  const volParts: string[] = [];
-  if (totalMin2026 > 0) {
-    const pctText =
-      player.minutesPct != null ? ` (${Math.round(player.minutesPct)}%)` : "";
-    volParts.push(`${totalMin2026.toLocaleString("pt-BR")}' em 2026${pctText}`);
-  }
-  if (prevMin > 0) {
-    const year = player.prevSeasonYear ?? 2025;
-    const matchText = prevMatches > 0 ? ` em ${prevMatches}J` : "";
-    volParts.push(`${prevMin.toLocaleString("pt-BR")}' em ${year}${matchText}`);
-  }
-  const volumeLine =
-    volParts.length > 0 ? volParts.join(" + ") : "Sem minutagem oficial registrada";
-
-  // 3. Comparação direta contra o reserva imediato
-  let versusLine: string;
-  if (!topReserve) {
-    versusLine = "Único nome da posição no elenco atual — setor sem reposição.";
-  } else {
-    const reserveScore = Math.round(getPlayerPriorityScore(topReserve));
-    const playerAccum = totalMin2026 + prevMin;
-    const reserveAccum =
-      (topReserve.hasOfficialStats && topReserve.totalMinutes !== null
-        ? topReserve.totalMinutes
-        : 0) + (topReserve.prevSeasonMinutes ?? 0);
-
-    if (topReserve.youthPromoted && !topReserve.hasOfficialStats) {
-      versusLine = `Titular sobre ${topReserve.name} (Base Sub-20 em transição — índice ${score} vs ${reserveScore}).`;
-    } else if (playerAccum > reserveAccum + 400) {
-      versusLine = `À frente de ${topReserve.name} (índice ${score} vs ${reserveScore}): mais lastro acumulado (${playerAccum.toLocaleString("pt-BR")}' vs ${reserveAccum.toLocaleString("pt-BR")}').`;
-    } else if (
-      hasValidRating &&
-      topReserve.avgRating != null &&
-      topReserve.avgRating >= 5.0 &&
-      player.avgRating! > topReserve.avgRating
-    ) {
-      versusLine = `À frente de ${topReserve.name} (índice ${score} vs ${reserveScore}): nota superior (${player.avgRating!.toFixed(2).replace(".", ",")} vs ${topReserve.avgRating.toFixed(2).replace(".", ",")}).`;
-    } else {
-      versusLine = `Vence a disputa interna contra ${topReserve.name} (índice ${score} vs ${reserveScore}) na soma técnica + ritmo.`;
-    }
-  }
-
-  return { score, onPitchLine, volumeLine, versusLine };
 }
 
 function buildStarterJustification(player: SquadPlayer): string {
@@ -1017,28 +1053,192 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                         {isStarter && (() => {
                           const topReserve =
                             focusedPlayers.find((p) => !starterIds.has(p.playerId)) ?? null;
-                          const ev = buildStarterEvidence(player, topReserve);
+                          const bd = computeStarterBreakdown(player);
+                          const resBd = topReserve ? computeStarterBreakdown(topReserve) : null;
+                          const pKpi = getPrimaryKpiForComparison(player);
+                          const rKpi = topReserve ? getPrimaryKpiForComparison(topReserve) : null;
+                          const pMin26 = player.hasOfficialStats ? (player.totalMinutes ?? 0) : 0;
+                          const rMin26 =
+                            topReserve && topReserve.hasOfficialStats
+                              ? (topReserve.totalMinutes ?? 0)
+                              : 0;
+                          const pMin25 = player.prevSeasonMinutes ?? 0;
+                          const rMin25 = topReserve?.prevSeasonMinutes ?? 0;
+                          const pRating =
+                            player.avgRating != null && player.avgRating >= 5.0
+                              ? player.avgRating
+                              : null;
+                          const rRating =
+                            topReserve &&
+                            topReserve.avgRating != null &&
+                            topReserve.avgRating >= 5.0
+                              ? topReserve.avgRating
+                              : null;
+
+                          const secBadgeClass =
+                            bd.slotSecurity === "SOLID"
+                              ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20"
+                              : bd.slotSecurity === "WATCH"
+                                ? "bg-amber-50 text-amber-800 ring-amber-600/20"
+                                : "bg-red-50 text-[#D91E2A] ring-red-600/20";
+
                           return (
-                            <div className="mt-2 rounded-xl bg-white p-2.5 text-[11px] text-slate-700 ring-1 ring-black/[0.06] space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-[#0B0D10]">
-                                  Por que é titular
+                            <div className="mt-2.5 rounded-xl bg-white p-3 text-[11px] text-slate-700 ring-1 ring-black/[0.06] space-y-2.5">
+                              {/* Header: Segurança da Vaga + Índice */}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${secBadgeClass}`}
+                                >
+                                  {bd.slotSecurityLabel}
                                 </span>
-                                <span className="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
-                                  Índice {ev.score}/100
+                                <span className="font-display text-sm font-bold tabular-nums text-[#0B0D10]">
+                                  Índice {bd.total}/100
                                 </span>
                               </div>
-                              <p>
-                                <strong className="text-slate-900">Na bola (55%):</strong>{" "}
-                                {ev.onPitchLine}
+
+                              {/* Veredito honesto da vaga */}
+                              <p className="text-[11px] leading-relaxed text-slate-700">
+                                {bd.slotVerdict}
                               </p>
-                              <p>
-                                <strong className="text-slate-900">Ritmo &amp; lastro (35%):</strong>{" "}
-                                {ev.volumeLine}
-                              </p>
-                              <p className="text-emerald-800 font-medium">
-                                {ev.versusLine}
-                              </p>
+
+                              {/* 3 Barras Transparentes do Índice */}
+                              <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50/90 p-2 ring-1 ring-black/[0.04]">
+                                {[
+                                  { label: "Técnico", pts: bd.techPts, max: 55 },
+                                  { label: "Lastro", pts: bd.volumePts, max: 35 },
+                                  { label: "Prontidão", pts: bd.readinessPts, max: 10 },
+                                ].map((axis) => (
+                                  <div key={axis.label} className="space-y-1">
+                                    <div className="flex items-center justify-between text-[10px]">
+                                      <span className="text-slate-500">{axis.label}</span>
+                                      <span className="font-semibold tabular-nums text-slate-900">
+                                        {axis.pts}/{axis.max}
+                                      </span>
+                                    </div>
+                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                                      <div
+                                        className="h-full rounded-full bg-[#0B0D10]"
+                                        style={{
+                                          width: `${Math.round((axis.pts / axis.max) * 100)}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* Comparação Direta: Titular × Reserva Imediato */}
+                              {topReserve && resBd ? (
+                                <div className="overflow-hidden rounded-lg ring-1 ring-black/[0.06]">
+                                  <table className="w-full text-left text-[11px]">
+                                    <thead className="bg-slate-50 text-[10px] font-semibold text-slate-500">
+                                      <tr>
+                                        <th className="px-2 py-1.5">Disputa interna</th>
+                                        <th className="px-2 py-1.5 text-right text-[#0B0D10]">
+                                          {shortDisplayName(player.name)} ({bd.total})
+                                        </th>
+                                        <th className="px-2 py-1.5 text-right">
+                                          {shortDisplayName(topReserve.name)} ({resBd.total})
+                                        </th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 tabular-nums">
+                                      <tr>
+                                        <td className="px-2 py-1 text-slate-500">Minutos 2026</td>
+                                        <td
+                                          className={`px-2 py-1 text-right font-semibold ${
+                                            pMin26 > rMin26 ? "text-emerald-700" : "text-slate-800"
+                                          }`}
+                                        >
+                                          {pMin26 > 0 ? `${pMin26.toLocaleString("pt-BR")}'` : "—"}
+                                        </td>
+                                        <td
+                                          className={`px-2 py-1 text-right ${
+                                            rMin26 > pMin26
+                                              ? "font-semibold text-emerald-700"
+                                              : "text-slate-600"
+                                          }`}
+                                        >
+                                          {rMin26 > 0 ? `${rMin26.toLocaleString("pt-BR")}'` : "—"}
+                                        </td>
+                                      </tr>
+                                      <tr>
+                                        <td className="px-2 py-1 text-slate-500">Lastro 2025</td>
+                                        <td
+                                          className={`px-2 py-1 text-right font-semibold ${
+                                            pMin25 > rMin25 ? "text-emerald-700" : "text-slate-800"
+                                          }`}
+                                        >
+                                          {pMin25 > 0 ? `${pMin25.toLocaleString("pt-BR")}'` : "—"}
+                                        </td>
+                                        <td
+                                          className={`px-2 py-1 text-right ${
+                                            rMin25 > pMin25
+                                              ? "font-semibold text-emerald-700"
+                                              : "text-slate-600"
+                                          }`}
+                                        >
+                                          {rMin25 > 0 ? `${rMin25.toLocaleString("pt-BR")}'` : "—"}
+                                        </td>
+                                      </tr>
+                                      <tr>
+                                        <td className="px-2 py-1 text-slate-500">Nota Média</td>
+                                        <td
+                                          className={`px-2 py-1 text-right font-semibold ${
+                                            pRating != null &&
+                                            (rRating == null || pRating > rRating)
+                                              ? "text-emerald-700"
+                                              : "text-slate-800"
+                                          }`}
+                                        >
+                                          {pRating != null
+                                            ? pRating.toFixed(2).replace(".", ",")
+                                            : "—"}
+                                        </td>
+                                        <td
+                                          className={`px-2 py-1 text-right ${
+                                            rRating != null &&
+                                            (pRating == null || rRating > pRating)
+                                              ? "font-semibold text-emerald-700"
+                                              : "text-slate-600"
+                                          }`}
+                                        >
+                                          {rRating != null
+                                            ? rRating.toFixed(2).replace(".", ",")
+                                            : "—"}
+                                        </td>
+                                      </tr>
+                                      <tr>
+                                        <td className="px-2 py-1 text-slate-500">{pKpi.label}</td>
+                                        <td
+                                          className={`px-2 py-1 text-right font-semibold ${
+                                            pKpi.numeric != null &&
+                                            (rKpi?.numeric == null || pKpi.numeric > rKpi.numeric)
+                                              ? "text-emerald-700"
+                                              : "text-slate-800"
+                                          }`}
+                                        >
+                                          {pKpi.valueText}
+                                        </td>
+                                        <td
+                                          className={`px-2 py-1 text-right ${
+                                            rKpi?.numeric != null &&
+                                            (pKpi.numeric == null || rKpi.numeric > pKpi.numeric)
+                                              ? "font-semibold text-emerald-700"
+                                              : "text-slate-600"
+                                          }`}
+                                        >
+                                          {rKpi?.valueText ?? "—"}
+                                        </td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+                                </div>
+                              ) : (
+                                <p className="text-[11px] font-medium text-amber-800">
+                                  Sem reserva imediato cadastrado nesta posição no elenco atual.
+                                </p>
+                              )}
                             </div>
                           );
                         })()}
