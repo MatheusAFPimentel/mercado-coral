@@ -10,6 +10,7 @@ import { FOOT_LABELS, POSITION_LABELS } from "../types/scout";
 import {
   DataConfidenceBadge,
   MedicalRiskBadge,
+  PlayerAvatar,
   PriorityBadge,
   YouthPromotedBadge,
 } from "./UiPrimitives";
@@ -266,6 +267,154 @@ function formatPlayerMinutesSummary(player: SquadPlayer): string {
     );
   }
   return parts.join(" · ");
+}
+
+function getStarterTechHighlight(player: SquadPlayer): string | null {
+  if (
+    player.primaryPosition === "GOL" &&
+    player.savesPer90 !== null &&
+    player.savesPer90 !== undefined &&
+    player.savesPer90 > 0
+  ) {
+    return `${player.savesPer90.toFixed(1).replace(".", ",")} defesas/90`;
+  }
+  if (player.primaryPosition === "ATA" && (player.goals ?? 0) > 0) {
+    const g = player.goals ?? 0;
+    return `${g} ${g === 1 ? "gol" : "gols"} em 2026`;
+  }
+  if (
+    (player.primaryPosition === "PON" || player.primaryPosition === "MEI") &&
+    (player.goals ?? 0) + (player.assists ?? 0) > 0
+  ) {
+    return `${player.goals ?? 0}G ${player.assists ?? 0}A em 2026`;
+  }
+  if (
+    player.primaryPosition === "ZAG" ||
+    player.primaryPosition === "VOL" ||
+    player.primaryPosition === "LAT"
+  ) {
+    if (player.duelsWonPct != null && player.duelsWonPct >= 50) {
+      return `${Math.round(player.duelsWonPct)}% duelos ganhos`;
+    }
+    const defActions = (player.tacklesPer90 ?? 0) + (player.interceptionsPer90 ?? 0);
+    if (defActions >= 1.5) {
+      return `${defActions.toFixed(1).replace(".", ",")} ações def./90`;
+    }
+  }
+  return null;
+}
+
+function getStarterChipBadge(
+  player: SquadPlayer
+): { text: string; toneClass: string } | null {
+  if (player.avgRating != null && player.avgRating >= 5.0) {
+    const ratingStr = player.avgRating.toFixed(1).replace(".", ",");
+    const toneClass =
+      player.avgRating >= 7.0
+        ? "bg-emerald-500 text-white"
+        : player.avgRating >= 6.5
+          ? "bg-amber-400 text-slate-950"
+          : "bg-slate-600 text-white";
+    return { text: `★ ${ratingStr}`, toneClass };
+  }
+
+  const prevMatches = player.prevSeasonMatches ?? 0;
+  const totalMin2026 =
+    player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
+
+  if (prevMatches >= 15 || totalMin2026 >= 450) {
+    if (prevMatches >= 15) {
+      const shortYear = String(player.prevSeasonYear ?? 2025).slice(-2);
+      return {
+        text: `${prevMatches}J '${shortYear}`,
+        toneClass: "bg-white/15 text-emerald-200",
+      };
+    }
+    return {
+      text: `${totalMin2026.toLocaleString("pt-BR")}'`,
+      toneClass: "bg-white/15 text-emerald-200",
+    };
+  }
+
+  if (player.youthPromoted) {
+    return {
+      text: "Base",
+      toneClass: "bg-emerald-500/25 text-emerald-200 ring-1 ring-inset ring-emerald-400/35",
+    };
+  }
+
+  if ((player.prevSeasonMinutes ?? 0) > 0) {
+    return {
+      text: `${player.prevSeasonMinutes!.toLocaleString("pt-BR")}'`,
+      toneClass: "bg-white/15 text-slate-200",
+    };
+  }
+
+  if (totalMin2026 > 0) {
+    return {
+      text: `${totalMin2026.toLocaleString("pt-BR")}'`,
+      toneClass: "bg-white/15 text-slate-200",
+    };
+  }
+
+  return null;
+}
+
+function buildStarterJustification(player: SquadPlayer): string {
+  const hasValidRating = player.avgRating != null && player.avgRating >= 5.0;
+  const totalMin2026 =
+    player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
+  const has2026Pct =
+    player.hasOfficialStats && player.minutesPct !== null && player.minutesPct > 0;
+  const prevYear = player.prevSeasonYear ?? 2025;
+  const prevMatches = player.prevSeasonMatches ?? 0;
+  const prevMinutes = player.prevSeasonMinutes ?? 0;
+  const techHighlight = getStarterTechHighlight(player);
+
+  if (hasValidRating) {
+    const parts: string[] = [`Nota ${player.avgRating!.toFixed(1).replace(".", ",")}`];
+    if (has2026Pct) {
+      parts.push(`${Math.round(player.minutesPct!)}% min em 2026`);
+    } else if (totalMin2026 > 0) {
+      parts.push(`${totalMin2026.toLocaleString("pt-BR")}' em 2026`);
+    }
+    if (prevMatches >= 15 && parts.length < 3) {
+      parts.push(`${prevMatches} jogos em ${prevYear}`);
+    } else if (techHighlight && parts.length < 3) {
+      parts.push(techHighlight);
+    }
+    return parts.join(" · ");
+  }
+
+  if (prevMatches > 0 || prevMinutes > 0) {
+    let base = "";
+    if (prevMatches > 0 && prevMinutes > 0) {
+      base = `${prevMatches} ${prevMatches === 1 ? "jogo" : "jogos"} (${prevMinutes.toLocaleString("pt-BR")}') em ${prevYear}`;
+    } else if (prevMatches > 0) {
+      base = `${prevMatches} ${prevMatches === 1 ? "jogo" : "jogos"} em ${prevYear}`;
+    } else {
+      base = `${prevMinutes.toLocaleString("pt-BR")}' em ${prevYear}`;
+    }
+
+    if (totalMin2026 > 0) {
+      base += ` + ${totalMin2026.toLocaleString("pt-BR")}' em 2026`;
+    }
+    return techHighlight ? `${base} · ${techHighlight}` : base;
+  }
+
+  if (totalMin2026 > 0) {
+    const base =
+      player.matchesPlayed && player.matchesPlayed > 0
+        ? `${player.matchesPlayed} ${player.matchesPlayed === 1 ? "jogo" : "jogos"} (${totalMin2026.toLocaleString("pt-BR")}') em 2026`
+        : `${totalMin2026.toLocaleString("pt-BR")}' em 2026`;
+    return techHighlight ? `${base} · ${techHighlight}` : base;
+  }
+
+  if (player.youthPromoted) {
+    return "Promovido da Base Sub-20 com melhor índice técnico da posição";
+  }
+
+  return "Melhor índice técnico da posição no elenco";
 }
 
 interface AllocatedSlot {
@@ -617,16 +766,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                 );
               }
 
-              const hasMin2026 = starter.hasOfficialStats && starter.minutesPct !== null;
               const isHighGapSlot = gapByPosition.get(slot.position)?.gapSeverity === "HIGH";
               const hasMedicalAlert = (starter.injuryCountRecent ?? 0) >= 2;
-              const badgeText = hasMin2026
-                ? `${Math.round(starter.minutesPct!)}%`
-                : starter.prevSeasonMinutes != null
-                  ? `${starter.prevSeasonMinutes.toLocaleString("pt-BR")}'`
-                  : starter.youthPromoted
-                    ? "Sub-20"
-                    : "s/ stats";
+              const chipBadge = getStarterChipBadge(starter);
+              const starterJustification = buildStarterJustification(starter);
 
               return (
                 <div
@@ -638,8 +781,8 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                     type="button"
                     onClick={() => handleSlotClick(slot)}
                     aria-expanded={isSelected}
-                    title={`${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}${hasMedicalAlert ? ` · DM: ${starter.injuryCountRecent} registros` : ""}`}
-                    className={`flex flex-col items-center rounded-xl bg-[#0B0D10]/85 px-2.5 py-1.5 text-center backdrop-blur-xs shadow-sm transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                    title={`${starter.name} (${starter.primaryPosition}) · Titular: ${starterJustification}${hasMedicalAlert ? ` · DM: ${starter.injuryCountRecent} registros` : ""}`}
+                    className={`flex flex-col items-center rounded-xl bg-[#0B0D10]/85 px-2 py-1.5 text-center backdrop-blur-xs shadow-sm transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       isSelected
                         ? "bg-[#0B0D10] ring-2 ring-white shadow-md"
                         : isHighGapSlot
@@ -647,7 +790,13 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                           : "ring-1 ring-white/25 hover:ring-white/60 hover:bg-[#0B0D10]"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
+                      <PlayerAvatar
+                        photoUrl={starter.photoUrl}
+                        name={starter.name}
+                        size="xs"
+                        dark
+                      />
                       <span
                         className={`rounded px-1 py-0.5 text-[9px] font-bold uppercase leading-none ${
                           isHighGapSlot
@@ -657,9 +806,13 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                       >
                         {slot.label}
                       </span>
-                      <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
-                        {badgeText}
-                      </span>
+                      {chipBadge && (
+                        <span
+                          className={`rounded px-1 py-0.5 text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${chipBadge.toneClass}`}
+                        >
+                          {chipBadge.text}
+                        </span>
+                      )}
                       {hasMedicalAlert && (
                         <span
                           title={`DM: ${starter.injuryCountRecent} registros recentes`}
@@ -669,18 +822,9 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[112px]">
+                    <span className="mt-1 max-w-[96px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[116px]">
                       {shortDisplayName(starter.name)}
                     </span>
-                    {starter.youthPromoted && (
-                      <span className="mt-0.5">
-                        <YouthPromotedBadge
-                          youthPromoted={starter.youthPromoted}
-                          note={starter.sourceNote}
-                          dark
-                        />
-                      </span>
-                    )}
                   </button>
 
                   {/* Reserves chip */}
@@ -769,54 +913,67 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                     return (
                       <li
                         key={player.playerId}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-0 text-xs"
+                        className="py-2.5 first:pt-1 last:pb-0 text-xs"
                       >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                              isStarter
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-slate-200 text-slate-700"
-                            }`}
-                          >
-                            {isStarter ? "Titular" : "Reserva"}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <PlayerAvatar
+                              photoUrl={player.photoUrl}
+                              name={player.name}
+                              size="xs"
+                            />
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                isStarter
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-slate-200 text-slate-700"
+                              }`}
+                            >
+                              {isStarter ? "Titular" : "Reserva"}
+                            </span>
+                            <span className="font-semibold text-slate-900">{player.name}</span>
+                            <YouthPromotedBadge
+                              youthPromoted={player.youthPromoted}
+                              note={player.sourceNote}
+                            />
+                            <MedicalRiskBadge
+                              injuryCountRecent={player.injuryCountRecent}
+                              lastInjuryReason={player.lastInjuryReason}
+                              lastInjuryDate={player.lastInjuryDate}
+                            />
+                            {player.age !== null && (
+                              <span className="tabular-nums text-slate-500">
+                                {player.age} anos
+                              </span>
+                            )}
+                            {player.preferredFoot && (
+                              <span className="text-slate-500">
+                                · {FOOT_LABELS[player.preferredFoot]}
+                              </span>
+                            )}
+                            <DataConfidenceBadge
+                              confidence={player.dataConfidence}
+                              source={player.dataSource}
+                              note={player.sourceNote}
+                              labelOverride={
+                                player.dataConfidence === "OFFICIAL"
+                                  ? "Anunciado"
+                                  : player.dataConfidence === "NEWS_RUMOR"
+                                    ? "Imprensa"
+                                    : undefined
+                              }
+                            />
+                          </div>
+                          <span className="tabular-nums font-medium text-slate-700">
+                            {formatPlayerMinutesSummary(player)}
                           </span>
-                          <span className="font-semibold text-slate-900">{player.name}</span>
-                          <YouthPromotedBadge
-                            youthPromoted={player.youthPromoted}
-                            note={player.sourceNote}
-                          />
-                          <MedicalRiskBadge
-                            injuryCountRecent={player.injuryCountRecent}
-                            lastInjuryReason={player.lastInjuryReason}
-                            lastInjuryDate={player.lastInjuryDate}
-                          />
-                          {player.age !== null && (
-                            <span className="tabular-nums text-slate-500">
-                              {player.age} anos
-                            </span>
-                          )}
-                          {player.preferredFoot && (
-                            <span className="text-slate-500">
-                              · {FOOT_LABELS[player.preferredFoot]}
-                            </span>
-                          )}
-                          <DataConfidenceBadge
-                            confidence={player.dataConfidence}
-                            source={player.dataSource}
-                            note={player.sourceNote}
-                            labelOverride={
-                              player.dataConfidence === "OFFICIAL"
-                                ? "Anunciado"
-                                : player.dataConfidence === "NEWS_RUMOR"
-                                  ? "Imprensa"
-                                  : undefined
-                            }
-                          />
                         </div>
-                        <span className="tabular-nums font-medium text-slate-700">
-                          {formatPlayerMinutesSummary(player)}
-                        </span>
+                        {isStarter && (
+                          <p className="mt-1.5 rounded-lg bg-emerald-50/80 px-2.5 py-1 text-[11px] text-emerald-900 ring-1 ring-inset ring-emerald-600/15">
+                            <strong className="font-semibold">Por que é titular:</strong>{" "}
+                            {buildStarterJustification(player)}
+                          </p>
+                        )}
                       </li>
                     );
                   })}

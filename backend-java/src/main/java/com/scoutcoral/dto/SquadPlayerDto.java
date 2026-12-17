@@ -50,5 +50,6 @@ public record SquadPlayerDto(
         boolean youthPromoted,
         int injuryCountRecent,
         LocalDate lastInjuryDate,
-        String lastInjuryReason
+        String lastInjuryReason,
+        String photoUrl
 ) {}

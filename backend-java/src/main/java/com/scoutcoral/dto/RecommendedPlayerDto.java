@@ -66,5 +66,6 @@ public record RecommendedPlayerDto(
         String lastTransferNote,
         int injuryCountRecent,
         LocalDate lastInjuryDate,
-        String lastInjuryReason
+        String lastInjuryReason,
+        String photoUrl
 ) {}

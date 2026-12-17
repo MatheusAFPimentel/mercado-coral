@@ -49,6 +49,7 @@ import {
   FitScoreBadge,
   MedicalRiskBadge,
   MetricLabel,
+  PlayerAvatar,
   RecentlyTransferredBadge,
   ShortlistBadge,
   SquadRoleBadge,
@@ -207,13 +208,6 @@ const METRIC_DOT_TONE_CLASSES: Record<PositionCardMetricTone, string> = {
   slate: "bg-slate-400",
   amber: "bg-amber-500",
 };
-
-function getPlayerInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function formatInlineDelta(
   value: number | null,
@@ -1113,19 +1107,17 @@ export function ScoutingRadarPage({
                     <span className="w-6 text-right text-xs font-bold tabular-nums text-slate-400">
                       #{index + 1}
                     </span>
-                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0B0D10] text-xs font-bold tracking-tight text-white shadow-xs">
-                      <span>{getPlayerInitials(player.name)}</span>
-                      <span
-                        title={
-                          matchedViaSecondary
-                            ? `${player.primaryPosition} → atua como ${player.secondaryPosition}`
-                            : POSITION_LABELS[player.primaryPosition]
-                        }
-                        className="absolute -right-1 -bottom-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0B0D10] ring-1 ring-black/[0.12]"
-                      >
-                        {player.primaryPosition}
-                      </span>
-                    </div>
+                    <PlayerAvatar
+                      photoUrl={player.photoUrl}
+                      name={player.name}
+                      position={player.primaryPosition}
+                      positionTitle={
+                        matchedViaSecondary
+                          ? `${player.primaryPosition} → atua como ${player.secondaryPosition}`
+                          : POSITION_LABELS[player.primaryPosition]
+                      }
+                      size="md"
+                    />
                   </div>
 
                   <div className="min-w-0 flex-1">

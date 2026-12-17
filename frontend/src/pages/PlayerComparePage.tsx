@@ -41,6 +41,7 @@ import {
   MedicalRiskBadge,
   MetricLabel,
   MinutesBar,
+  PlayerAvatar,
   PreContractBadge,
   RecentlyTransferredBadge,
   SalaryTierPips,
@@ -364,10 +365,17 @@ export function PlayerComparePage({
       <Card className="print-avoid-break p-5 sm:p-6">
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="flex items-start gap-4 lg:col-span-7">
-            <FitScoreBadge
-              score={candidate.fitScore}
-              tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
-            />
+            <div className="flex shrink-0 flex-col items-center gap-2 sm:flex-row sm:items-start sm:gap-3">
+              <PlayerAvatar
+                photoUrl={candidate.photoUrl}
+                name={candidate.name}
+                size="lg"
+              />
+              <FitScoreBadge
+                score={candidate.fitScore}
+                tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
+              />
+            </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{candidate.name}</h2>

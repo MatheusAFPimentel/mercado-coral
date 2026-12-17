@@ -30,6 +30,7 @@ import {
   MarketRealismBadge,
   MetricLabel,
   MinutesBar,
+  PlayerAvatar,
   SquadRoleBadge,
 } from "../components/UiPrimitives";
 
@@ -74,39 +75,47 @@ function FinalistCard({
       <div className="space-y-3.5">
         {/* Top Tag + Badges */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                  isA ? "bg-red-600 text-white" : "bg-blue-600 text-white"
-                }`}
-              >
-                {tag}
-              </span>
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-800">
-                {candidate.primaryPosition}
-              </span>
-              <SquadRoleBadge role={candidate.squadRoleTag} />
-              <MarketRealismBadge
-                realism={candidate.marketRealism}
-                reason={candidate.realismReason}
-              />
-            </div>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <PlayerAvatar
+              photoUrl={candidate.photoUrl}
+              name={candidate.name}
+              size="md"
+              className="mt-0.5"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                    isA ? "bg-red-600 text-white" : "bg-blue-600 text-white"
+                  }`}
+                >
+                  {tag}
+                </span>
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-800">
+                  {candidate.primaryPosition}
+                </span>
+                <SquadRoleBadge role={candidate.squadRoleTag} />
+                <MarketRealismBadge
+                  realism={candidate.marketRealism}
+                  reason={candidate.realismReason}
+                />
+              </div>
 
-            <h2 className="mt-2 text-lg font-bold tracking-tight text-slate-900">
-              {candidate.name}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              <strong className="text-slate-800">{candidate.currentClubName}</strong> ·{" "}
-              {candidate.competitionName}
-              {candidate.seasonYear ? ` (${candidate.seasonYear})` : ""}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
-              {candidate.age !== null ? `${candidate.age} anos` : "Idade n/d"}
-              {candidate.preferredFoot ? ` · ${FOOT_LABELS[candidate.preferredFoot]}` : ""}
-              {candidate.heightCm ? ` · ${candidate.heightCm} cm` : ""}
-              {candidate.contractUntil ? ` · Contrato até ${candidate.contractUntil}` : ""}
-            </p>
+              <h2 className="mt-2 text-lg font-bold tracking-tight text-slate-900">
+                {candidate.name}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                <strong className="text-slate-800">{candidate.currentClubName}</strong> ·{" "}
+                {candidate.competitionName}
+                {candidate.seasonYear ? ` (${candidate.seasonYear})` : ""}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
+                {candidate.age !== null ? `${candidate.age} anos` : "Idade n/d"}
+                {candidate.preferredFoot ? ` · ${FOOT_LABELS[candidate.preferredFoot]}` : ""}
+                {candidate.heightCm ? ` · ${candidate.heightCm} cm` : ""}
+                {candidate.contractUntil ? ` · Contrato até ${candidate.contractUntil}` : ""}
+              </p>
+            </div>
           </div>
 
           <FitScoreBadge

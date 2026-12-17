@@ -167,7 +167,8 @@ public final class PlayerMetricsMapper {
                 p.isYouthPromoted(),
                 p.getInjuryCountRecent(),
                 p.getLastInjuryDate(),
-                p.getLastInjuryReason()
+                p.getLastInjuryReason(),
+                p.getPhotoUrl()
         );
     }
 }

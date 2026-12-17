@@ -1,16 +1,18 @@
-import React from "react";
+import React, { useState } from "react";
 import { HelpCircle } from "lucide-react";
 import type {
   AvailabilityStatus,
   DataConfidence,
   Foot,
   MarketRealism,
+  Position,
   Priority,
   ShortlistStatus,
   SquadRoleTag,
 } from "../types/scout";
 import {
   FOOT_LABELS,
+  POSITION_LABELS,
   SHORTLIST_STATUS_LABELS,
   SQUAD_ROLE_LABELS,
 } from "../types/scout";
@@ -608,6 +610,89 @@ export function SalaryTierPips({ tier }: { tier: number | null }) {
           }`}
         />
       ))}
+    </div>
+  );
+}
+
+function getAvatarInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function normalizePhotoUrl(photoUrl?: string | null): string | null {
+  if (!photoUrl) return null;
+  const trimmed = photoUrl.trim();
+  if (/^(https?:\/\/|\/)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+const PLAYER_AVATAR_SIZES: Record<"xs" | "sm" | "md" | "lg", string> = {
+  xs: "h-6 w-6 text-[9px]",
+  sm: "h-9 w-9 text-[11px]",
+  md: "h-11 w-11 text-xs",
+  lg: "h-14 w-14 text-sm",
+};
+
+export function PlayerAvatar({
+  photoUrl,
+  name,
+  position,
+  positionTitle,
+  size = "md",
+  dark = false,
+  className = "",
+}: {
+  photoUrl?: string | null;
+  name: string;
+  position?: Position;
+  positionTitle?: string;
+  size?: "xs" | "sm" | "md" | "lg";
+  dark?: boolean;
+  className?: string;
+}) {
+  const normalizedUrl = normalizePhotoUrl(photoUrl);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showPhoto = normalizedUrl !== null && failedUrl !== normalizedUrl;
+  const sizeClass = PLAYER_AVATAR_SIZES[size];
+
+  const surfaceClass = showPhoto
+    ? dark
+      ? "bg-slate-800 ring-1 ring-white/25"
+      : "bg-slate-100 ring-1 ring-black/10"
+    : dark
+      ? "bg-white/15 text-white ring-1 ring-white/25"
+      : "bg-[#0B0D10] text-white ring-1 ring-black/10";
+
+  return (
+    <div
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-tight select-none ${sizeClass} ${surfaceClass} ${className}`}
+    >
+      {showPhoto ? (
+        <img
+          src={normalizedUrl}
+          alt={name}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedUrl(normalizedUrl)}
+          className="h-full w-full rounded-full object-cover"
+        />
+      ) : (
+        <span aria-label={name}>{getAvatarInitials(name)}</span>
+      )}
+
+      {position && (
+        <span
+          title={positionTitle ?? POSITION_LABELS[position]}
+          className="absolute -right-1 -bottom-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0B0D10] ring-1 ring-black/[0.12]"
+        >
+          {position}
+        </span>
+      )}
     </div>
   );
 }

@@ -135,6 +135,7 @@ export interface ClubSummary {
 export interface SquadPlayer {
   playerId: number;
   name: string;
+  photoUrl?: string | null;
   age: number | null;
   primaryPosition: Position;
   secondaryPosition: Position | null;
@@ -241,6 +242,7 @@ export interface ScoreBreakdown {
 export interface RecommendedPlayer {
   playerId: number;
   name: string;
+  photoUrl?: string | null;
   age: number | null;
   primaryPosition: Position;
   secondaryPosition: Position | null;

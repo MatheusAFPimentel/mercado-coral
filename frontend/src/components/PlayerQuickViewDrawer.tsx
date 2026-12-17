@@ -32,6 +32,7 @@ import {
   MedicalRiskBadge,
   MetricLabel,
   MinutesBar,
+  PlayerAvatar,
   RecentlyTransferredBadge,
   ShortlistBadge,
   SquadRoleBadge,
@@ -174,7 +175,14 @@ export function PlayerQuickViewDrawer({
       <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl">
         {/* Sticky Header */}
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <PlayerAvatar
+              photoUrl={player.photoUrl}
+              name={player.name}
+              size="md"
+              className="mt-0.5"
+            />
+            <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
                 {player.primaryPosition}
@@ -221,6 +229,7 @@ export function PlayerQuickViewDrawer({
                 ? ` · ${player.matchesPlayed}j (${player.totalMinutes.toLocaleString("pt-BR")}')`
                 : ""}
             </p>
+            </div>
           </div>
 
           <button

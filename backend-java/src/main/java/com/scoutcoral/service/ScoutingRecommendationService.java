@@ -815,7 +815,8 @@ public class ScoutingRecommendationService {
                 lastTransferNote,
                 injuryCountRecent,
                 lastInjuryDate,
-                lastInjuryReason
+                lastInjuryReason,
+                player.getPhotoUrl()
         );
     }
 
