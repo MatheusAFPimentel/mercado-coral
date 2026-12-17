@@ -1,7 +1,7 @@
 # ScoutCoral — Estado Atual do Projeto & Documentação Consolidada
 
-**Última atualização:** 2026-12-16  
-**Foco atual:** MVP *Building in Public* focado no **Santa Cruz FC (Temporada 2027)** com **100% de transparência de dados** (zero métricas inventadas).  
+**Última atualização:** 2026-12-17 (Sprint 17 — `SPEC-020` concluída)  
+**Foco atual:** MVP *Building in Public* focado no **Santa Cruz FC (Série B 2027)** com **100% de transparência de dados** (zero métricas inventadas).  
 **Workspace Antigravity:** `scout-coral.code-workspace` (pasta raiz `C:\Users\mathe\.gemini\antigravity\scratch\scout-coral`).
 
 ---
@@ -12,7 +12,7 @@
 | **Backend API** | `backend-java/` | Java 21, Spring Boot 3.4, Spring Data JPA, Spring Security (JWT HS256 + BCrypt), Flyway, OpenAPI/Swagger | Motor de `FitScore`, diagnóstico multi-temporada do elenco, percentis reais da Série B, arquétipo tático, busca rápida no Radar, auth público e API REST RFC 7807. |
 | **Frontend SaaS** | `frontend/` | React 18, TypeScript, Vite, Tailwind CSS 4, Lucide Icons | AppShell em 3 passos, Campinho Protagonista + Simulador `Elenco Atual × XI Projetado`, Radar Unificado (Busca + Lista + Gráfico de Quadrantes), Dossiê Executivo PDF (`@media print`), Shortlist pessoal e Login público. |
 | **ETL & Dados** | `etl-python/` | Python 3.13, `httpx`, `psycopg`, `pytest` | Ingestão real da **API-Football v3**, normalização de posições, extração dos 9 KPIs modernos e geração de migrações/cargas idempotentes. |
-| **Banco de Dados** | `docker-compose.yml` + Flyway `V1`–`V18` | H2 (modo PostgreSQL local) / PostgreSQL 16 (produção) | 11 tabelas normalizadas com proveniência explícita, `users`, Shortlist privada + `video_url` (`V11`/`V18`), recém-contratados + Base Sub-20 (`V16`), Mercado Sul-Americano (`V17`) e DM/Lesões reais (`V18`). |
+| **Banco de Dados** | `docker-compose.yml` + Flyway `V1`–`V20` | H2 (modo PostgreSQL local) / PostgreSQL 16 (produção) | Tabelas normalizadas com proveniência explícita, `users` com `role` RBAC (`V20`), Shortlist privada + `video_url` (`V11`/`V18`), recém-contratados (`V16`/`V19`), Base Sub-20 (`V16`), Mercado Sul-Americano (`V17`) e DM/Lesões reais (`V18`). |
 
 ---
 
@@ -56,20 +56,23 @@
   npm run dev
   ```
 - **Testes automatizados (última bateria 100% verde):**
-  - Backend Java: `mvn test` → **41/41 passaram**
+  - Backend Java: `mvn test` → **51/51 passaram** (incluindo RBAC `403`, Rate Limiting `429`, BCrypt timing equalization e validação de `JWT_SECRET` em `prod`)
   - ETL Python: `.\.venv\Scripts\pytest.exe -v` → **25/25 passaram**
-  - Frontend: `npm run build` (`tsc -b && vite build`) → **0 erros**
+  - Frontend: `npm run build` (`tsc -b && vite build`) → **0 erros** (code-splitting ativo em 6 chunks) + suíte E2E Playwright (`frontend/e2e/smoke.spec.ts`)
+  - CI: `.github/workflows/ci.yml` configurado (Java 21 + Python 3.12 + Node 22)
 
 ---
 
-## 5. Governança da Equipe (7 Agentes em `AGENTS.md` e `.agents/skills/`)
-- **Ênio** (Tech Lead / SDD), **Rildo** (AppSec), **Loraynne** (PM Futebol), **Aldo** (Backend/Dados), **Frederico** (Frontend/UX), **Plinio** (QA Padrão Diretor de Futebol), **Douglas** (FinOps / Eficiência de Tokens).
+## 5. Governança da Equipe (8 Agentes em `AGENTS.md` e `.agents/skills/`)
+- **Ênio** (Tech Lead / SDD), **Rildo** (AppSec), **Loraynne** (PM Futebol), **Aldo** (Backend/Dados), **Frederico** (Frontend), **Clara** (UX/UI), **Plinio** (QA Padrão Diretor de Futebol), **Douglas** (FinOps / Eficiência de Tokens).
 
 ---
 
-## 6. Pendências Antes de Publicar na Internet (Checklist Pré-Deploy Rildo)
-1. **ROTACIONAR `API_FOOTBALL_KEY`** no painel da API-Sports (a chave atual passou pelo histórico de chat).
-2. **RBAC em `club_needs` (`VULN-01`):** restringir `POST/PUT/DELETE /api/v1/clubs/*/needs/**` a `ROLE_ADMIN`.
-3. **Rate Limiting em `/api/v1/auth/*` (`VULN-02`)** + equalização de timing BCrypt (`VULN-03`).
-4. **Ambiente de Produção:** criar `application-prod.yml` (Swagger desabilitado, `JWT_SECRET` forte ≥ 32 bytes, CORS no domínio público), `Dockerfile` e banco **PostgreSQL 16 gerenciado** (Neon/Supabase) + frontend na Vercel/Cloudflare Pages.
-5. **Próximas evoluções opcionais de produto:** Comparador **Jogador A × Jogador B** lado a lado + integração gratuita do **CBF BID** (contratos oficiais) e/ou **Transfermarkt** (valor de mercado/pé dominante).
+## 6. Checklist para a Sprint 18 (Go-Live em Produção)
+- [x] **RBAC em `club_needs` (`VULN-01`):** `POST/PUT/DELETE` restritos a `ROLE_ADMIN` + UI somente leitura para visitantes (`V20`, Sprint 17).
+- [x] **Rate Limiting em `/api/v1/auth/*` (`VULN-02`):** `AuthRateLimitFilter` retornando `429` RFC 7807 (Sprint 17).
+- [x] **Anti-enumeração no login (`VULN-03`):** equalização BCrypt em `AuthService.login` (Sprint 17).
+- [x] **Perfil `prod` + `Dockerfile` + CI + 404 + SEO + LGPD/Analytics + Code-Splitting + Playwright E2E** (Sprint 17).
+- [ ] **ROTACIONAR `API_FOOTBALL_KEY`** no painel da API-Sports (fazer na Sprint 18 e salvar apenas no `.env` local / Secrets da nuvem).
+- [ ] **Deploy em Nuvem:** PostgreSQL 16 (Neon/Supabase) + Backend Docker (Render/Railway) + Frontend (Vercel) + domínio/HTTPS.
+- [ ] **Auditoria PageSpeed Insights** (`pagespeed.web.dev`) no link público (Desktop + Mobile).

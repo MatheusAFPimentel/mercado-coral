@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, scoutApi } from "./api/client";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import type {
@@ -17,11 +17,87 @@ import {
   type CompareOrigin,
 } from "./components/AppShell";
 import { AuthModal } from "./components/AuthModal";
+import { NotFoundPage } from "./components/NotFoundPage";
+import { PrivacyPolicyModal } from "./components/PrivacyPolicyModal";
+import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { SquadAnalysisPage } from "./pages/SquadAnalysisPage";
-import { ScoutingRadarPage } from "./pages/ScoutingRadarPage";
-import { PlayerComparePage } from "./pages/PlayerComparePage";
-import { HeadToHeadComparePage } from "./pages/HeadToHeadComparePage";
-import { ShortlistPage, type ShortlistPrivatePatch } from "./pages/ShortlistPage";
+import type { ShortlistPrivatePatch } from "./pages/ShortlistPage";
+import {
+  getCookieConsent,
+  initAnalyticsIfConsented,
+  setCookieConsent,
+  trackPageView,
+  type CookieConsentStatus,
+} from "./utils/analytics";
+
+const ScoutingRadarPage = lazy(() =>
+  import("./pages/ScoutingRadarPage").then((m) => ({ default: m.ScoutingRadarPage }))
+);
+const PlayerComparePage = lazy(() =>
+  import("./pages/PlayerComparePage").then((m) => ({ default: m.PlayerComparePage }))
+);
+const HeadToHeadComparePage = lazy(() =>
+  import("./pages/HeadToHeadComparePage").then((m) => ({ default: m.HeadToHeadComparePage }))
+);
+const ShortlistPage = lazy(() =>
+  import("./pages/ShortlistPage").then((m) => ({ default: m.ShortlistPage }))
+);
+
+function PageLoadingSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      className="space-y-4 animate-pulse"
+    >
+      <div className="h-8 w-56 rounded-xl bg-slate-200/80" />
+      <div className="h-4 w-80 max-w-full rounded-lg bg-slate-200/60" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="h-36 rounded-2xl bg-white ring-1 ring-black/[0.05]" />
+        <div className="h-36 rounded-2xl bg-white ring-1 ring-black/[0.05]" />
+        <div className="hidden h-36 rounded-2xl bg-white ring-1 ring-black/[0.05] lg:block" />
+      </div>
+      <span className="sr-only">Carregando seção...</span>
+    </div>
+  );
+}
+
+const VALID_TAB_PARAMS = new Set([
+  "squad",
+  "radar",
+  "shortlist",
+  "compare",
+  "h2h",
+  "head-to-head",
+]);
+
+function detectNotFoundRoute(): { isNotFound: boolean; invalidPath: string } {
+  try {
+    const pathname = window.location.pathname || "/";
+    if (pathname !== "/" && pathname !== "/index.html") {
+      return {
+        isNotFound: true,
+        invalidPath: `${pathname}${window.location.search}`,
+      };
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("tab")) {
+      const rawTab = params.get("tab")?.trim().toLowerCase() ?? "";
+      if (!rawTab || !VALID_TAB_PARAMS.has(rawTab)) {
+        return {
+          isNotFound: true,
+          invalidPath: `/?tab=${params.get("tab") ?? ""}`,
+        };
+      }
+    }
+
+    return { isNotFound: false, invalidPath: "" };
+  } catch {
+    return { isNotFound: false, invalidPath: "" };
+  }
+}
 
 function toAppError(err: unknown): AppErrorState {
   if (err instanceof ApiError) {
@@ -125,6 +201,15 @@ function AppContent() {
   }
   const initialUrl = initialUrlStateRef.current;
 
+  const [notFoundState, setNotFoundState] = useState<{
+    isNotFound: boolean;
+    invalidPath: string;
+  }>(() => detectNotFoundRoute());
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [cookieConsent, setCookieConsentState] = useState<CookieConsentStatus | null>(() =>
+    getCookieConsent()
+  );
+
   const [focusClub, setFocusClub] = useState<ClubSummary | null>(null);
   const [analysis, setAnalysis] = useState<SquadAnalysisResponse | null>(null);
   const [shortlist, setShortlist] = useState<ShortlistItem[]>([]);
@@ -213,8 +298,57 @@ function AppContent() {
     };
   }, []);
 
+  // Initialize GA4 only if previously consented
+  useEffect(() => {
+    initAnalyticsIfConsented();
+  }, []);
+
+  // Track page view on tab change (no-op if not consented or GA ID not set)
+  useEffect(() => {
+    if (!notFoundState.isNotFound) {
+      trackPageView(activeTab);
+    }
+  }, [activeTab, notFoundState.isNotFound]);
+
+  // Keep 404 state in sync with browser back/forward navigation
+  useEffect(() => {
+    function handlePopState() {
+      const next = detectNotFoundRoute();
+      setNotFoundState(next);
+      if (!next.isNotFound) {
+        const parsed = readInitialUrlState();
+        setActiveTab(parsed.tab);
+      }
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const handleConsentChange = useCallback(
+    (status: CookieConsentStatus) => {
+      setCookieConsent(status);
+      setCookieConsentState(status);
+      if (status === "accepted") {
+        initAnalyticsIfConsented();
+        trackPageView(activeTab);
+      }
+    },
+    [activeTab]
+  );
+
+  const handleGoHomeFromNotFound = useCallback(() => {
+    try {
+      window.history.pushState(null, "", "/");
+    } catch {
+      // Ignore history API failures in restricted contexts
+    }
+    setNotFoundState({ isNotFound: false, invalidPath: "" });
+    setActiveTab("squad");
+  }, []);
+
   // Sync active tab and comparison identifiers with URL query string, preserving Radar params
   useEffect(() => {
+    if (notFoundState.isNotFound) return;
     try {
       const params = new URLSearchParams(window.location.search);
       const tabParam = activeTab === "head-to-head" ? "h2h" : activeTab;
@@ -256,7 +390,7 @@ function AppContent() {
     } catch {
       // Ignore history API failures in restricted contexts
     }
-  }, [activeTab, comparePlayerId, comparePosition, headToHeadIds]);
+  }, [activeTab, comparePlayerId, comparePosition, headToHeadIds, notFoundState.isNotFound]);
 
   // Boot: load focus club (Santa Cruz FC)
   useEffect(() => {
@@ -427,6 +561,29 @@ function AppContent() {
     }
   }, [clubId, isAuthenticated, loadSquadAnalysis, loadShortlist]);
 
+  if (notFoundState.isNotFound) {
+    return (
+      <>
+        <NotFoundPage
+          invalidPath={notFoundState.invalidPath}
+          onGoHome={handleGoHomeFromNotFound}
+        />
+        <PrivacyPolicyModal
+          open={privacyModalOpen}
+          consentStatus={cookieConsent}
+          onConsentChange={handleConsentChange}
+          onClose={() => setPrivacyModalOpen(false)}
+        />
+        <CookieConsentBanner
+          visible={cookieConsent === null}
+          onAccept={() => handleConsentChange("accepted")}
+          onReject={() => handleConsentChange("rejected")}
+          onOpenPrivacy={() => setPrivacyModalOpen(true)}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <AppShell
@@ -438,6 +595,7 @@ function AppContent() {
         user={user}
         onOpenAuth={() => openAuthModal({ mode: "login" })}
         onLogout={handleLogout}
+        onOpenPrivacy={() => setPrivacyModalOpen(true)}
         error={error}
         toast={toast}
       >
@@ -460,93 +618,107 @@ function AppContent() {
           ) : null
         )}
 
-        {activeTab === "radar" && clubId !== null && (
-          <ScoutingRadarPage
-            clubId={clubId}
-            clubBudgetTier={analysis?.club.budgetTier ?? focusClub?.budgetTier ?? 2}
-            initialPosition={radarPosition}
-            profile={scoutingProfile}
-            onProfileChange={setScoutingProfile}
-            configuredNeeds={analysis?.configuredNeeds ?? []}
-            onComparePlayer={(pid, pos) => {
-              setComparePlayerId(pid);
-              setComparePosition(pos ?? "");
-              setCompareOrigin("radar");
-              setActiveTab("compare");
-            }}
-            onCompareHeadToHead={(aId, bId, pos) => handleOpenHeadToHead(aId, bId, "radar", pos)}
-            onShortlistChanged={refreshClubData}
-            onNotify={showToast}
-          />
-        )}
+        <Suspense fallback={<PageLoadingSkeleton />}>
+          {activeTab === "radar" && clubId !== null && (
+            <ScoutingRadarPage
+              clubId={clubId}
+              clubBudgetTier={analysis?.club.budgetTier ?? focusClub?.budgetTier ?? 2}
+              initialPosition={radarPosition}
+              profile={scoutingProfile}
+              onProfileChange={setScoutingProfile}
+              configuredNeeds={analysis?.configuredNeeds ?? []}
+              onComparePlayer={(pid, pos) => {
+                setComparePlayerId(pid);
+                setComparePosition(pos ?? "");
+                setCompareOrigin("radar");
+                setActiveTab("compare");
+              }}
+              onCompareHeadToHead={(aId, bId, pos) => handleOpenHeadToHead(aId, bId, "radar", pos)}
+              onShortlistChanged={refreshClubData}
+              onNotify={showToast}
+            />
+          )}
 
-        {activeTab === "compare" && clubId !== null && comparePlayerId !== null && (
-          <PlayerComparePage
-            clubId={clubId}
-            playerId={comparePlayerId}
-            position={comparePosition}
-            profile={scoutingProfile}
-            onProfileChange={setScoutingProfile}
-            configuredNeeds={analysis?.configuredNeeds ?? []}
-            backLabel={
-              compareOrigin === "shortlist"
-                ? "Voltar para a Shortlist"
-                : compareOrigin === "squad"
-                  ? "Voltar para o Raio-X do Elenco"
-                  : "Voltar para o Radar de Mercado"
-            }
-            onBack={() => setActiveTab(compareOrigin)}
-            onShortlistChanged={refreshClubData}
-            onNotify={showToast}
-          />
-        )}
+          {activeTab === "compare" && clubId !== null && comparePlayerId !== null && (
+            <PlayerComparePage
+              clubId={clubId}
+              playerId={comparePlayerId}
+              position={comparePosition}
+              profile={scoutingProfile}
+              onProfileChange={setScoutingProfile}
+              configuredNeeds={analysis?.configuredNeeds ?? []}
+              backLabel={
+                compareOrigin === "shortlist"
+                  ? "Voltar para a Shortlist"
+                  : compareOrigin === "squad"
+                    ? "Voltar para o Raio-X do Elenco"
+                    : "Voltar para o Radar de Mercado"
+              }
+              onBack={() => setActiveTab(compareOrigin)}
+              onShortlistChanged={refreshClubData}
+              onNotify={showToast}
+            />
+          )}
 
-        {activeTab === "head-to-head" && clubId !== null && headToHeadIds !== null && (
-          <HeadToHeadComparePage
-            clubId={clubId}
-            playerAId={headToHeadIds[0]}
-            playerBId={headToHeadIds[1]}
-            position={comparePosition}
-            profile={scoutingProfile}
-            onProfileChange={setScoutingProfile}
-            backLabel={
-              compareOrigin === "shortlist"
-                ? "Voltar para a Shortlist"
-                : compareOrigin === "squad"
-                  ? "Voltar para o Raio-X do Elenco"
-                  : "Voltar para o Radar de Mercado"
-            }
-            onBack={() => setActiveTab(compareOrigin)}
-            onOpenSingleCompare={(pid) => {
-              setComparePlayerId(pid);
-              setActiveTab("compare");
-            }}
-          />
-        )}
+          {activeTab === "head-to-head" && clubId !== null && headToHeadIds !== null && (
+            <HeadToHeadComparePage
+              clubId={clubId}
+              playerAId={headToHeadIds[0]}
+              playerBId={headToHeadIds[1]}
+              position={comparePosition}
+              profile={scoutingProfile}
+              onProfileChange={setScoutingProfile}
+              backLabel={
+                compareOrigin === "shortlist"
+                  ? "Voltar para a Shortlist"
+                  : compareOrigin === "squad"
+                    ? "Voltar para o Raio-X do Elenco"
+                    : "Voltar para o Radar de Mercado"
+              }
+              onBack={() => setActiveTab(compareOrigin)}
+              onOpenSingleCompare={(pid) => {
+                setComparePlayerId(pid);
+                setActiveTab("compare");
+              }}
+            />
+          )}
 
-        {activeTab === "shortlist" && (
-          <ShortlistPage
-            key={clubId ?? "santa-cruz"}
-            clubName={clubName}
-            items={shortlist}
-            updatingId={updatingShortlistId}
-            onStatusChange={handleInlineStatusChange}
-            onUpdatePrivateFields={handleUpdateShortlistPrivateFields}
-            onRemove={handleRemoveShortlistItem}
-            onComparePlayer={(pid) => {
-              setComparePlayerId(pid);
-              setComparePosition("");
-              setCompareOrigin("shortlist");
-              setActiveTab("compare");
-            }}
-            onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "shortlist", "")}
-            onGoToRadar={() => setActiveTab("radar")}
-            onNotify={showToast}
-          />
-        )}
+          {activeTab === "shortlist" && (
+            <ShortlistPage
+              key={clubId ?? "santa-cruz"}
+              clubName={clubName}
+              items={shortlist}
+              updatingId={updatingShortlistId}
+              onStatusChange={handleInlineStatusChange}
+              onUpdatePrivateFields={handleUpdateShortlistPrivateFields}
+              onRemove={handleRemoveShortlistItem}
+              onComparePlayer={(pid) => {
+                setComparePlayerId(pid);
+                setComparePosition("");
+                setCompareOrigin("shortlist");
+                setActiveTab("compare");
+              }}
+              onCompareHeadToHead={(aId, bId) => handleOpenHeadToHead(aId, bId, "shortlist", "")}
+              onGoToRadar={() => setActiveTab("radar")}
+              onNotify={showToast}
+            />
+          )}
+        </Suspense>
       </AppShell>
 
       <AuthModal onSuccess={showToast} />
+      <PrivacyPolicyModal
+        open={privacyModalOpen}
+        consentStatus={cookieConsent}
+        onConsentChange={handleConsentChange}
+        onClose={() => setPrivacyModalOpen(false)}
+      />
+      <CookieConsentBanner
+        visible={cookieConsent === null}
+        onAccept={() => handleConsentChange("accepted")}
+        onReject={() => handleConsentChange("rejected")}
+        onOpenPrivacy={() => setPrivacyModalOpen(true)}
+      />
     </>
   );
 }

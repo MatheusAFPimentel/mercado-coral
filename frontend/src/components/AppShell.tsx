@@ -29,6 +29,7 @@ interface Props {
   user: AuthUser | null;
   onOpenAuth: () => void;
   onLogout: () => void;
+  onOpenPrivacy: () => void;
   error: AppErrorState | null;
   toast: string | null;
   children: React.ReactNode;
@@ -91,6 +92,7 @@ export function AppShell({
   user,
   onOpenAuth,
   onLogout,
+  onOpenPrivacy,
   error,
   toast,
   children,
@@ -258,6 +260,15 @@ export function AppShell({
             <p className="mt-3 text-center text-[10px] leading-snug text-slate-400">
               Building in Public · Dados reais, zero métricas inventadas.
             </p>
+            <div className="mt-1.5 text-center">
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                className="text-[11px] font-medium text-slate-400 underline-offset-2 transition hover:text-white hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded"
+              >
+                Privacidade (LGPD)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -392,7 +403,14 @@ export function AppShell({
 
           {/* Mobile-only discreet footer note */}
           <footer className="no-print mt-8 border-t border-slate-200/80 pt-3 text-center text-[11px] text-slate-500 lg:hidden">
-            Building in Public · Dados reais (API-Football), nenhuma métrica inventada.
+            <p>Building in Public · Dados reais (API-Football), nenhuma métrica inventada.</p>
+            <button
+              type="button"
+              onClick={onOpenPrivacy}
+              className="mt-1 font-medium text-slate-600 underline underline-offset-2 hover:text-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] rounded"
+            >
+              Privacidade (LGPD)
+            </button>
           </footer>
         </main>
       </div>

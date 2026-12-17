@@ -69,7 +69,8 @@ export function SquadAnalysisPage({
   onNeedsChanged,
   onNotify,
 }: Props) {
-  const { isAuthenticated, openAuthModal } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const highGaps = analysis.positionGaps.filter((g) => g.gapSeverity === "HIGH").length;
   const configuredPositions = new Set(analysis.configuredNeeds.map((n) => n.position));
   const suggestedHighGaps = analysis.positionGaps.filter(
@@ -120,12 +121,7 @@ export function SquadAnalysisPage({
   });
 
   function openCreateForm() {
-    if (!isAuthenticated) {
-      openAuthModal({
-        message: "Entre ou crie uma conta gratuita para cadastrar metas de contratação.",
-      });
-      return;
-    }
+    if (!isAdmin) return;
     setEditingNeedId(null);
     setForm({
       ...DEFAULT_FORM,
@@ -136,12 +132,7 @@ export function SquadAnalysisPage({
   }
 
   function openEditForm(need: ClubNeed) {
-    if (!isAuthenticated) {
-      openAuthModal({
-        message: "Entre ou crie uma conta gratuita para editar metas de contratação.",
-      });
-      return;
-    }
+    if (!isAdmin) return;
     setEditingNeedId(need.id);
     setForm({
       position: need.position,
@@ -157,12 +148,7 @@ export function SquadAnalysisPage({
 
   async function handleSubmitNeed(e: React.FormEvent) {
     e.preventDefault();
-    if (!isAuthenticated) {
-      openAuthModal({
-        message: "Entre ou crie uma conta gratuita para salvar metas de contratação.",
-      });
-      return;
-    }
+    if (!isAdmin) return;
     setSubmitting(true);
     setFormError(null);
     try {
@@ -188,12 +174,7 @@ export function SquadAnalysisPage({
   }
 
   async function handleAdoptGapAsNeed(gap: PositionGap) {
-    if (!isAuthenticated) {
-      openAuthModal({
-        message: "Entre ou crie uma conta gratuita para adotar metas de contratação.",
-      });
-      return;
-    }
+    if (!isAdmin) return;
     setAdoptingPosition(gap.position);
     setFormError(null);
     try {
@@ -216,12 +197,7 @@ export function SquadAnalysisPage({
   }
 
   async function handleDeleteNeed(needId: number) {
-    if (!isAuthenticated) {
-      openAuthModal({
-        message: "Entre ou crie uma conta gratuita para excluir metas de contratação.",
-      });
-      return;
-    }
+    if (!isAdmin) return;
     setDeletingId(needId);
     try {
       await scoutApi.deleteClubNeed(analysis.club.id, needId);
@@ -885,14 +861,16 @@ export function SquadAnalysisPage({
                   ficam as Metas priorizadas pela diretoria para guiar o Radar.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={openCreateForm}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Nova Meta
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={openCreateForm}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Nova Meta
+                </button>
+              )}
             </div>
 
             {formError && (
@@ -904,7 +882,7 @@ export function SquadAnalysisPage({
               </div>
             )}
 
-            {formOpen && (
+            {isAdmin && formOpen && (
               <form
                 onSubmit={handleSubmitNeed}
                 className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4"
@@ -1043,8 +1021,17 @@ export function SquadAnalysisPage({
 
             {analysis.configuredNeeds.length === 0 ? (
               <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-600">
-                Nenhuma meta cadastrada para {analysis.club.name}. Clique em{" "}
-                <strong>+ Nova Meta</strong> ou explore o Radar diretamente.
+                {isAdmin ? (
+                  <>
+                    Nenhuma meta cadastrada para {analysis.club.name}. Clique em{" "}
+                    <strong>+ Nova Meta</strong> ou explore o Radar diretamente.
+                  </>
+                ) : (
+                  <>
+                    Nenhuma meta cadastrada para {analysis.club.name} no momento. Explore o Radar de
+                    Mercado para buscar reforços por posição.
+                  </>
+                )}
               </div>
             ) : (
               <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -1064,47 +1051,49 @@ export function SquadAnalysisPage({
                           </span>
                           <PriorityBadge priority={need.priority} />
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={`Editar meta de ${POSITION_LABELS[need.position]}`}
-                            onClick={() => openEditForm(need)}
-                            className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                            title="Editar meta"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          {confirmDeleteId === need.id ? (
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={deletingId === need.id}
-                                onClick={() => handleDeleteNeed(need.id)}
-                                className="rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                              >
-                                Confirmar
-                              </button>
-                              <button
-                                type="button"
-                                disabled={deletingId === need.id}
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                              >
-                                Cancelar
-                              </button>
-                            </div>
-                          ) : (
+                        {isAdmin && (
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              aria-label={`Excluir meta de ${POSITION_LABELS[need.position]}`}
-                              onClick={() => setConfirmDeleteId(need.id)}
-                              className="rounded-lg p-1.5 text-slate-600 transition hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                              title="Excluir meta"
+                              aria-label={`Editar meta de ${POSITION_LABELS[need.position]}`}
+                              onClick={() => openEditForm(need)}
+                              className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                              title="Editar meta"
                             >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                          )}
-                        </div>
+                            {confirmDeleteId === need.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={deletingId === need.id}
+                                  onClick={() => handleDeleteNeed(need.id)}
+                                  className="rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                >
+                                  Confirmar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingId === need.id}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={`Excluir meta de ${POSITION_LABELS[need.position]}`}
+                                onClick={() => setConfirmDeleteId(need.id)}
+                                className="rounded-lg p-1.5 text-slate-600 transition hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                title="Excluir meta"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-600 tabular-nums">
@@ -1171,19 +1160,23 @@ export function SquadAnalysisPage({
                         </div>
 
                         <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={adoptingPosition !== null}
-                            onClick={() => handleAdoptGapAsNeed(gap)}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                          >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isAdopting ? "Adotando..." : "Adotar como Meta"}
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              disabled={adoptingPosition !== null}
+                              onClick={() => handleAdoptGapAsNeed(gap)}
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isAdopting ? "Adotando..." : "Adotar como Meta"}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onExplorePosition(gap.position)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-slate-900 hover:bg-slate-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-slate-900 hover:bg-slate-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                              isAdmin ? "" : "flex-1"
+                            }`}
                           >
                             Ver no Radar
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

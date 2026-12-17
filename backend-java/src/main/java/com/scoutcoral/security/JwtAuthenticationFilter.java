@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -37,10 +38,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length()).trim();
             jwtService.parseToken(token).ifPresentOrElse(
                     user -> {
+                        String authority = toAuthority(user.role());
                         var auth = new UsernamePasswordAuthenticationToken(
                                 user,
                                 null,
-                                List.of(new SimpleGrantedAuthority("ROLE_USER"))
+                                List.of(new SimpleGrantedAuthority(authority))
                         );
                         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(auth);
@@ -49,5 +51,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             );
         }
         filterChain.doFilter(request, response);
+    }
+
+    static String toAuthority(String rawRole) {
+        if (rawRole == null || rawRole.isBlank()) {
+            return "ROLE_USER";
+        }
+        String upper = rawRole.trim().toUpperCase(Locale.ROOT);
+        return upper.startsWith("ROLE_") ? upper : "ROLE_" + upper;
     }
 }

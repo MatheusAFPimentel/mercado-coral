@@ -38,3 +38,9 @@ app:
       secret: ${JWT_SECRET:dev-only-insecure-secret-change-in-production-32bytes-min}
       expiration-hours: 24
       require-strong-secret: false
+    rate-limit:
+      enabled: true
+      auth-max-requests: 10
+      window-seconds: 60
+      trust-forwarded-for: false
+      max-tracked-ips: 10000

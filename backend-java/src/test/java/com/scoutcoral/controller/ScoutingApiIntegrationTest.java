@@ -3,14 +3,17 @@ package com.scoutcoral.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scoutcoral.domain.Player;
+import com.scoutcoral.domain.User;
 import com.scoutcoral.repository.PlayerRepository;
 import com.scoutcoral.repository.PlayerSeasonSummaryRepository;
+import com.scoutcoral.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -23,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestPropertySource(properties = "app.security.rate-limit.enabled=false")
 class ScoutingApiIntegrationTest {
 
     @Autowired
@@ -36,6 +40,9 @@ class ScoutingApiIntegrationTest {
 
     @Autowired
     private PlayerRepository playerRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     private String registerAndGetToken(String name, String emailPrefix, String password) throws Exception {
         String email = emailPrefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@scoutcoral.dev";
@@ -51,6 +58,37 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString()).get("token").asText();
+    }
+
+    private String registerAdminAndGetToken(String name, String emailPrefix, String password) throws Exception {
+        String email = emailPrefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@scoutcoral.dev";
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "%s",
+                                  "email": "%s",
+                                  "password": "%s"
+                                }
+                                """.formatted(name, email, password)))
+                .andExpect(status().isCreated());
+
+        User user = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        user.setRole("ADMIN");
+        userRepository.save(user);
+
+        MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "password": "%s"
+                                }
+                                """.formatted(email, password)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("ADMIN"))
+                .andReturn();
+        return objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("token").asText();
     }
 
     private long getFocusClubId() throws Exception {
@@ -69,7 +107,7 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
-                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
                 .andExpect(jsonPath("$.externalId").value("club-sta"))
                 .andExpect(jsonPath("$.name").value("Santa Cruz FC"))
                 .andExpect(jsonPath("$.shortName").value("STA"))
@@ -232,14 +270,15 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Dados inválidos"));
 
-        // 2. Register succeeds with 201 and never exposes passwordHash
+        // 2. Register succeeds with 201, always assigns USER role (anti-mass-assignment), and never exposes passwordHash
         MvcResult regResult = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "name": "Torcedor Coral",
                                   "email": "%s",
-                                  "password": "SenhaForte123"
+                                  "password": "SenhaForte123",
+                                  "role": "ADMIN"
                                 }
                                 """.formatted(uniqueEmail)))
                 .andExpect(status().isCreated())
@@ -247,6 +286,7 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.expiresInSeconds").value(86400))
                 .andExpect(jsonPath("$.user.name").value("Torcedor Coral"))
                 .andExpect(jsonPath("$.user.email").value(uniqueEmail))
+                .andExpect(jsonPath("$.user.role").value("USER"))
                 .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
                 .andReturn();
 
@@ -275,7 +315,8 @@ class ScoutingApiIntegrationTest {
                                 }
                                 """.formatted(uniqueEmail)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.user.role").value("USER"));
 
         // 5. Login wrong password -> 401 generic (anti-enumeration)
         mockMvc.perform(post("/api/v1/auth/login")
@@ -310,6 +351,7 @@ class ScoutingApiIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(uniqueEmail))
+                .andExpect(jsonPath("$.role").value("USER"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
         // 8. Protected endpoints without token -> 401
@@ -333,6 +375,7 @@ class ScoutingApiIntegrationTest {
     void shouldIsolateShortlistStrictlyBetweenUserAAndUserBAndEnforceAntiIdor() throws Exception {
         String tokenA = registerAndGetToken("Analista A", "user-a", "SenhaSeguraA1");
         String tokenB = registerAndGetToken("Analista B", "user-b", "SenhaSeguraB1");
+        String adminToken = registerAdminAndGetToken("Admin Needs", "admin-needs", "SenhaAdmin123");
 
         long santaClubId = getFocusClubId();
         JsonNode squad = objectMapper.readTree(
@@ -358,9 +401,9 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value("Não é possível adicionar um atleta do próprio elenco na shortlist de mercado."));
 
-        // Create a need for club 2 (Náutico) so Santa Cruz player is a valid market candidate for club 2
+        // Create a need for club 2 (Náutico) using ADMIN so Santa Cruz player is a valid market candidate for club 2
         MvcResult createdNeed = mockMvc.perform(post("/api/v1/clubs/2/needs")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -433,9 +476,83 @@ class ScoutingApiIntegrationTest {
                         .param("clubId", "2"))
                 .andExpect(status().isNoContent());
 
-        // Cleanup club 2 need
+        // Cleanup club 2 need (requires ADMIN)
         mockMvc.perform(delete("/api/v1/clubs/2/needs/{needId}", club2NeedId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void shouldEnforceAdminRbacOnClubNeedsAndRejectRoleUserWith403() throws Exception {
+        String userToken = registerAndGetToken("Torcedor Comum", "rbac-user", "SenhaUser123");
+        String adminToken = registerAdminAndGetToken("Diretor Admin", "rbac-admin", "SenhaAdmin123");
+
+        String needPayload = """
+                {
+                  "position": "VOL",
+                  "priority": "HIGH",
+                  "minMinutesPct": 50.0,
+                  "maxAge": 30,
+                  "maxSalaryTier": 2,
+                  "notes": "Teste RBAC"
+                }
+                """;
+
+        // ROLE_USER is strictly forbidden (403) on POST/PUT/DELETE club_needs
+        mockMvc.perform(post("/api/v1/clubs/2/needs")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(needPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+
+        mockMvc.perform(put("/api/v1/clubs/2/needs/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(needPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(delete("/api/v1/clubs/2/needs/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        // ROLE_ADMIN can read /me with role=ADMIN and create, update, and delete club_needs
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        MvcResult created = mockMvc.perform(post("/api/v1/clubs/2/needs")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(needPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.position").value("VOL"))
+                .andReturn();
+        long needId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(put("/api/v1/clubs/2/needs/{needId}", needId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "position": "MEI",
+                                  "priority": "MEDIUM",
+                                  "minMinutesPct": 45.0,
+                                  "maxAge": 29,
+                                  "maxSalaryTier": 2,
+                                  "notes": "Atualizada por ADMIN"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.position").value("MEI"))
+                .andExpect(jsonPath("$.priority").value("MEDIUM"));
+
+        mockMvc.perform(delete("/api/v1/clubs/2/needs/{needId}", needId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
     }
 

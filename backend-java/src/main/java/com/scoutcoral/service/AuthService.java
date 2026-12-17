@@ -23,6 +23,8 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final String INVALID_CREDENTIALS_MSG = "E-mail ou senha inválidos.";
+    private static final String DEFAULT_ROLE = "USER";
+    static final String DUMMY_BCRYPT_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -49,10 +51,11 @@ public class AuthService {
         user.setName(request.name().trim());
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(DEFAULT_ROLE);
         user.setCreatedAt(LocalDateTime.now());
 
         User saved = userRepository.save(user);
-        log.info("user_registered userId={}", saved.getId());
+        log.info("user_registered userId={} role={}", saved.getId(), saved.getRole());
 
         String token = jwtService.generateToken(saved);
         return new AuthResponse(
@@ -65,8 +68,13 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthResponse login(AuthLoginRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS_MSG));
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+
+        if (user == null) {
+            // Equalize BCrypt execution time to prevent user-enumeration timing attacks (VULN-03)
+            passwordEncoder.matches(request.password(), DUMMY_BCRYPT_HASH);
+            throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
+        }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
@@ -91,7 +99,15 @@ public class AuthService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
+    private static String normalizeRole(String role) {
+        if (role == null || role.isBlank()) {
+            return DEFAULT_ROLE;
+        }
+        String upper = role.trim().toUpperCase(Locale.ROOT);
+        return upper.startsWith("ROLE_") ? upper.substring("ROLE_".length()) : upper;
+    }
+
     private static UserProfileDto toProfile(User user) {
-        return new UserProfileDto(user.getId(), user.getName(), user.getEmail());
+        return new UserProfileDto(user.getId(), user.getName(), user.getEmail(), normalizeRole(user.getRole()));
     }
 }
