@@ -11,7 +11,8 @@ export type MarketScope =
   | "SERIE_B"
   | "SERIE_A_LOAN"
   | "SERIE_C_STANDOUT"
-  | "REGIONAL_2026";
+  | "REGIONAL_2026"
+  | "SOUTH_AMERICA";
 export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type MarketRealism = "REALISTIC" | "STRETCH" | "UNREALISTIC";
 export type RadarSortBy =
@@ -316,6 +317,7 @@ export interface ScoutingRecommendationResponse {
     ironStarters?: number;
     serieCStandouts?: number;
     regional2026?: number;
+    southAmerica?: number;
     [key: string]: number | undefined;
   };
   totalMatched: number;

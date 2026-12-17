@@ -80,6 +80,7 @@ const MARKET_SCOPES: Array<{ id: MarketScope; label: string }> = [
   { id: "SERIE_A_LOAN", label: "Oportunidades Série A (2026)" },
   { id: "SERIE_C_STANDOUT", label: "Destaques Série C" },
   { id: "REGIONAL_2026", label: "Estaduais / Nordestão (2026)" },
+  { id: "SOUTH_AMERICA", label: "Mercado Sul-Americano" },
 ];
 
 const VALID_MARKET_SCOPES = new Set<MarketScope>([
@@ -88,6 +89,7 @@ const VALID_MARKET_SCOPES = new Set<MarketScope>([
   "SERIE_A_LOAN",
   "SERIE_C_STANDOUT",
   "REGIONAL_2026",
+  "SOUTH_AMERICA",
 ]);
 const VALID_POSITIONS = new Set<Position>(["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"]);
 const VALID_SORT_BY = new Set<RadarSortBy>([
@@ -572,7 +574,8 @@ export function ScoutingRadarPage({
       | "serieALoan"
       | "ironStarters"
       | "serieCStandouts"
-      | "regional2026";
+      | "regional2026"
+      | "southAmerica";
     label: string;
     active: boolean;
     onClick: () => void;
@@ -636,6 +639,15 @@ export function ScoutingRadarPage({
       hideWhenEmpty: true,
       onClick: () => {
         setMarketScope((prev) => (prev === "REGIONAL_2026" ? "ALL" : "REGIONAL_2026"));
+      },
+    },
+    {
+      key: "southAmerica",
+      label: "Mercado Sul-Americano",
+      active: marketScope === "SOUTH_AMERICA",
+      hideWhenEmpty: true,
+      onClick: () => {
+        setMarketScope((prev) => (prev === "SOUTH_AMERICA" ? "ALL" : "SOUTH_AMERICA"));
       },
     },
   ];

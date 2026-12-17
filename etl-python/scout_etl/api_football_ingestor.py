@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 import re
 from typing import Any
 import unicodedata
@@ -88,6 +89,168 @@ SANTA_CRUZ_2027_ROSTER_TARGETS: tuple[SantaCruzRosterTarget, ...] = (
     SantaCruzRosterTarget("sta-2027-anselmo-ramon", "Anselmo Ramon", "ATA", ("goias",)),
     SantaCruzRosterTarget("sta-2027-andre-bava", "André Bava", "ATA"),
 )
+
+
+_COUNTRY_STATE_MAP: dict[str, str] = {
+    "brazil": "BR",
+    "brasil": "BR",
+    "argentina": "AR",
+    "uruguay": "UY",
+    "uruguai": "UY",
+    "paraguay": "PY",
+    "paraguai": "PY",
+    "chile": "CL",
+    "colombia": "CO",
+    "ecuador": "EC",
+    "peru": "PE",
+    "bolivia": "BO",
+    "venezuela": "VE",
+}
+
+_IGNORED_TRANSFER_TYPES: frozenset[str] = frozenset({
+    "return from loan",
+    "end of career",
+    "retired",
+    "retirement",
+})
+
+
+@dataclass(frozen=True)
+class TransferRecord:
+    """Normalized recent player transfer extracted from API-Football v3 /transfers."""
+
+    player_external_id: str
+    transfer_date: str
+    transfer_club: str
+    transfer_note: str
+
+
+def clean_display_name(raw: str | None, fallback: str = "") -> str:
+    """Collapse repeated whitespace and trim display names cleanly."""
+    if not raw:
+        return fallback
+    cleaned = re.sub(r"\s+", " ", str(raw)).strip()
+    return cleaned or fallback
+
+
+def _country_to_state_code(country: str | None) -> str:
+    if not country:
+        return "BR"
+    norm = _normalize_text(country)
+    if norm in _COUNTRY_STATE_MAP:
+        return _COUNTRY_STATE_MAP[norm]
+    letters = re.sub(r"[^A-Za-z]", "", country).upper()
+    return (letters[:2] or "BR")
+
+
+def _select_balanced_summaries(
+    summaries: list[PlayerSeasonSummary],
+    max_players: int,
+) -> list[PlayerSeasonSummary]:
+    """
+    Select up to max_players athletes with broad club distribution, prioritizing
+    players with higher minutes played and official ratings in each club.
+    """
+    if max_players <= 0 or len(summaries) <= max_players:
+        return summaries
+
+    by_club: dict[str, list[PlayerSeasonSummary]] = {}
+    for summary in summaries:
+        by_club.setdefault(summary.club_external_id, []).append(summary)
+
+    for club_list in by_club.values():
+        club_list.sort(
+            key=lambda s: (
+                s.total_minutes,
+                s.avg_rating if s.avg_rating is not None else 0.0,
+                s.goals + s.assists,
+                s.player_external_id,
+            ),
+            reverse=True,
+        )
+
+    ordered_clubs = sorted(by_club.keys())
+    selected: list[PlayerSeasonSummary] = []
+    seen_players: set[str] = set()
+    round_idx = 0
+    while len(selected) < max_players:
+        added_this_round = False
+        for club_id in ordered_clubs:
+            club_list = by_club[club_id]
+            if round_idx < len(club_list):
+                candidate = club_list[round_idx]
+                if candidate.player_external_id not in seen_players:
+                    selected.append(candidate)
+                    seen_players.add(candidate.player_external_id)
+                    added_this_round = True
+                    if len(selected) >= max_players:
+                        break
+        if not added_this_round:
+            break
+        round_idx += 1
+
+    return selected
+
+
+def extract_recent_transfers(
+    entries: list[dict[str, Any]],
+    cutoff_date: date,
+) -> list[TransferRecord]:
+    """
+    Extract the most recent real transfer (>= cutoff_date) per player from
+    API-Football /transfers entries, ignoring 'Return from loan' and 'End of career'.
+    """
+    latest_by_player: dict[str, tuple[date, TransferRecord]] = {}
+    for entry in entries:
+        player_raw = entry.get("player") or {}
+        player_id = player_raw.get("id")
+        if not player_id:
+            continue
+        player_ext_id = f"apifb-player-{int(player_id)}"
+        for transfer in entry.get("transfers") or []:
+            raw_date = str(transfer.get("date") or "").strip()
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", raw_date):
+                continue
+            try:
+                parsed_date = date.fromisoformat(raw_date)
+            except ValueError:
+                continue
+            if parsed_date < cutoff_date:
+                continue
+
+            raw_type = clean_display_name(transfer.get("type"))
+            if raw_type.lower() in _IGNORED_TRANSFER_TYPES:
+                continue
+
+            teams = transfer.get("teams") or {}
+            team_in = (teams.get("in") or {}).get("name")
+            club_name = clean_display_name(team_in)
+            if not club_name:
+                continue
+
+            note = (
+                f"API-Football v3 /transfers ({raw_type})"
+                if raw_type and raw_type.upper() != "N/A"
+                else "API-Football v3 /transfers"
+            )
+            record = TransferRecord(
+                player_external_id=player_ext_id,
+                transfer_date=raw_date,
+                transfer_club=club_name,
+                transfer_note=note,
+            )
+            existing = latest_by_player.get(player_ext_id)
+            if existing is None or parsed_date > existing[0]:
+                latest_by_player[player_ext_id] = (parsed_date, record)
+
+    return [
+        pair[1]
+        for pair in sorted(
+            latest_by_player.values(),
+            key=lambda item: (item[0], item[1].player_external_id),
+            reverse=True,
+        )
+    ]
 
 
 def _normalize_text(value: str | None) -> str:
@@ -207,6 +370,9 @@ def normalize_api_football_payloads(
     min_minutes: int = 0,
     exclude_club_names: tuple[str, ...] = (),
     exclude_player_ids: set[int] | frozenset[int] = frozenset(),
+    tier_level: int | None = None,
+    is_current: bool = True,
+    max_players: int | None = None,
 ) -> DemoDataset:
     """
     Transform raw API-Football v3 /players payloads into normalized ScoutCoral records.
@@ -214,6 +380,7 @@ def normalize_api_football_payloads(
     """
     comp_ext_id = f"apifb-league-{league_id}"
     season_ext_id = f"apifb-season-{league_id}-{season_year}"
+    resolved_tier = tier_level if tier_level is not None else _LEAGUE_TIER_MAP.get(league_id, 3)
     source_note = f"Estatísticas oficiais da temporada {season_year} (API-Football v3)"
     excluded_tokens = tuple(t.strip().lower() for t in exclude_club_names if t.strip())
 
@@ -269,7 +436,7 @@ def normalize_api_football_payloads(
         team_id = team_raw.get("id")
         if team_id is None:
             continue
-        team_name = str(team_raw.get("name") or f"Club {team_id}").strip()
+        team_name = clean_display_name(team_raw.get("name"), fallback=f"Club {team_id}")
         if excluded_tokens and any(tok in team_name.lower() for tok in excluded_tokens):
             continue
 
@@ -277,12 +444,13 @@ def normalize_api_football_payloads(
         if total_minutes < min_minutes:
             continue
 
+        comp_country = clean_display_name(league_raw.get("country"), fallback="Brasil")
         if comp_ext_id not in competitions_by_id:
             competitions_by_id[comp_ext_id] = Competition(
                 external_id=comp_ext_id,
-                name=str(league_raw.get("name") or f"League {league_id}"),
-                country=str(league_raw.get("country") or "Brasil"),
-                tier_level=_LEAGUE_TIER_MAP.get(league_id, 3),
+                name=clean_display_name(league_raw.get("name"), fallback=f"League {league_id}"),
+                country=comp_country,
+                tier_level=resolved_tier,
             )
 
         club_ext_id = f"apifb-club-{team_id}"
@@ -291,8 +459,8 @@ def normalize_api_football_payloads(
                 external_id=club_ext_id,
                 name=team_name,
                 short_name=_build_short_name(team_name),
-                state="BR",
-                budget_tier=2,
+                state=_country_to_state_code(comp_country),
+                budget_tier=2 if resolved_tier <= 2 else 1,
                 crest_url=team_raw.get("logo"),
             )
 
@@ -304,9 +472,9 @@ def normalize_api_football_payloads(
         position_code = normalize_position(games_raw.get("position"))
         players_by_id[player_ext_id] = Player(
             external_id=player_ext_id,
-            name=str(player_raw.get("name") or f"Player {player_raw['id']}").strip(),
+            name=clean_display_name(player_raw.get("name"), fallback=f"Player {player_raw['id']}"),
             birth_date=birth_date,
-            nationality=str(player_raw.get("nationality") or "Brasil"),
+            nationality=clean_display_name(player_raw.get("nationality"), fallback=comp_country),
             primary_position=position_code,
             secondary_position=None,
             preferred_foot=None,
@@ -382,7 +550,7 @@ def normalize_api_football_payloads(
             external_id=comp_ext_id,
             name=f"League {league_id}",
             country="Brasil",
-            tier_level=_LEAGUE_TIER_MAP.get(league_id, 3),
+            tier_level=resolved_tier,
         )
 
     seasons = [
@@ -390,17 +558,34 @@ def normalize_api_football_payloads(
             external_id=season_ext_id,
             competition_external_id=comp_ext_id,
             season_year=season_year,
-            is_current=True,
+            is_current=is_current,
         )
     ]
+
+    final_summaries = list(summaries_by_key.values())
+    if max_players is not None and max_players > 0 and len(final_summaries) > max_players:
+        final_summaries = _select_balanced_summaries(final_summaries, max_players)
+        selected_keys = {
+            (s.player_external_id, s.club_external_id, s.season_external_id)
+            for s in final_summaries
+        }
+        final_stints = [stints_by_key[k] for k in selected_keys if k in stints_by_key]
+        selected_player_ids = {s.player_external_id for s in final_summaries}
+        selected_club_ids = {s.club_external_id for s in final_summaries}
+        final_players = [p for pid, p in players_by_id.items() if pid in selected_player_ids]
+        final_clubs = [c for cid, c in clubs_by_id.items() if cid in selected_club_ids]
+    else:
+        final_stints = list(stints_by_key.values())
+        final_players = list(players_by_id.values())
+        final_clubs = list(clubs_by_id.values())
 
     return DemoDataset(
         competitions=list(competitions_by_id.values()),
         seasons=seasons,
-        clubs=list(clubs_by_id.values()),
-        players=list(players_by_id.values()),
-        stints=list(stints_by_key.values()),
-        summaries=list(summaries_by_key.values()),
+        clubs=final_clubs,
+        players=final_players,
+        stints=final_stints,
+        summaries=final_summaries,
         club_needs=[],
     )
 
@@ -590,6 +775,10 @@ def ingest_from_api_football(
     min_minutes: int = 0,
     exclude_club_names: tuple[str, ...] = (),
     exclude_player_ids: set[int] | frozenset[int] = frozenset(),
+    tier_level: int | None = None,
+    is_current: bool = True,
+    max_players_per_league: int | None = None,
+    league_seasons: dict[int, int] | None = None,
 ) -> DemoDataset:
     """
     Fetch paginated player data from API-Football v3 across the configured leagues,
@@ -603,6 +792,11 @@ def ingest_from_api_football(
     summaries: dict[tuple[str, str, str], PlayerSeasonSummary] = {}
 
     for league_id in league_ids:
+        effective_season = (
+            league_seasons.get(league_id, season_year)
+            if league_seasons is not None
+            else season_year
+        )
         target_pages = (
             league_max_pages.get(league_id, max_pages)
             if league_max_pages is not None
@@ -613,7 +807,7 @@ def ingest_from_api_football(
         for page in range(1, safe_max_pages + 1):
             payload = client.fetch_players_by_league(
                 league_id=league_id,
-                season=season_year,
+                season=effective_season,
                 page=page,
                 team_id=team_id,
             )
@@ -626,10 +820,13 @@ def ingest_from_api_football(
         league_dataset = normalize_api_football_payloads(
             payloads,
             league_id,
-            season_year,
+            effective_season,
             min_minutes=min_minutes,
             exclude_club_names=exclude_club_names,
             exclude_player_ids=exclude_player_ids,
+            tier_level=tier_level,
+            is_current=is_current,
+            max_players=max_players_per_league,
         )
         for c in league_dataset.competitions:
             competitions[c.external_id] = c

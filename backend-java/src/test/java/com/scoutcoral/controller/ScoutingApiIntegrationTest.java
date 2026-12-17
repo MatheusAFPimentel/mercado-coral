@@ -1325,8 +1325,9 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.totalMatched", greaterThan(40)))
                 .andExpect(jsonPath("$.hasMore").value(true))
-                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-16"))
+                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-17"))
                 .andExpect(jsonPath("$.intentCounts.regional2026", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.southAmerica", greaterThan(0)))
                 .andExpect(jsonPath("$.recommendations", hasSize(20)))
                 .andReturn();
 
@@ -1337,7 +1338,7 @@ class ScoutingApiIntegrationTest {
                         .param("page", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(1))
-                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-16"))
+                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-17"))
                 .andExpect(jsonPath("$.recommendations", hasSize(20)))
                 .andReturn();
 
@@ -1461,5 +1462,35 @@ class ScoutingApiIntegrationTest {
                         .param("maxAge", "45"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.recommendations[?(@.name == 'Zé Ricardo')].recentlyTransferred", contains(true)));
+    }
+
+    @Test
+    void shouldSupportSouthAmericaMarketScopeAndExposeRealSouthAmericanAthletes() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        MvcResult saRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SOUTH_AMERICA")
+                        .param("maxAge", "36")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-17"))
+                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(150)))
+                .andExpect(jsonPath("$.totalMatched", greaterThan(100)))
+                .andExpect(jsonPath("$.intentCounts.southAmerica", greaterThan(150)))
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode recommendations = objectMapper.readTree(saRes.getResponse().getContentAsString()).get("recommendations");
+        for (JsonNode rec : recommendations) {
+            assertThat(rec.get("competitionTier").asInt()).isEqualTo(3);
+            assertThat(rec.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
+            assertThat(rec.get("dataSource").asText()).isEqualTo("API-Football v3");
+            assertThat(rec.get("marketRealism").asText()).isEqualTo("REALISTIC");
+            assertThat(rec.get("salaryTierEstimate").isNull()).isTrue();
+            assertThat(rec.get("contractUntil").isNull()).isTrue();
+            assertThat(rec.get("opportunityTag").asText()).matches("^(Argentina B|Uruguai|Paraguai) (2025|2026)$");
+        }
     }
 }

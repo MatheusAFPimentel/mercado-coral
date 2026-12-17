@@ -42,9 +42,29 @@ class ApiFootballClient:
             return payload
         raise ApiFootballError(f"API-Football failed after retries on {path}")
 
+    def list_leagues(
+        self,
+        country: str | None = None,
+        search: str | None = None,
+        season: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Fetch competitions and their season coverage flags from /leagues."""
+        params: dict[str, Any] = {}
+        if country:
+            params["country"] = country
+        if search:
+            params["search"] = search
+        if season is not None:
+            params["season"] = season
+        return self._get("/leagues", params=params).get("response", [])
+
     def list_brazil_leagues(self) -> list[dict[str, Any]]:
         """Fetch Brazilian competitions and their season coverage flags."""
-        return self._get("/leagues", params={"country": "Brazil"}).get("response", [])
+        return self.list_leagues(country="Brazil")
+
+    def fetch_transfers_by_team(self, team_id: int) -> list[dict[str, Any]]:
+        """Fetch player transfers involving the specified team from /transfers."""
+        return self._get("/transfers", params={"team": team_id}).get("response", [])
 
     def fetch_standings(self, league_id: int, season: int) -> list[dict[str, Any]]:
         return self._get(

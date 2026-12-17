@@ -43,6 +43,7 @@ public final class MarketRealismClassifier {
 
     public static Classification classify(PlayerStint stint, PlayerSeasonSummary summary, Integer age) {
         Integer tierLevel = stint.getSeason().getCompetition().getTierLevel();
+        String country = stint.getSeason().getCompetition().getCountry();
         String clubName = stint.getClub().getName();
 
         int matchesStarted = summary != null && summary.getMatchesStarted() != null ? summary.getMatchesStarted() : 0;
@@ -51,7 +52,22 @@ public final class MarketRealismClassifier {
         int totalMinutes = summary != null && summary.getTotalMinutes() != null ? summary.getTotalMinutes() : 0;
         Double avgRating = summary != null ? PlayerMetricsMapper.toDouble(summary.getAvgRating()) : null;
 
+        if (isForeignMarket(country) && (tierLevel == null || tierLevel >= 2)) {
+            return new Classification(
+                    MarketRealism.REALISTIC,
+                    "Atleta do mercado sul-americano compatível com a folha do Santa Cruz (~R$ 2M/mês)."
+            );
+        }
+
         return classify(tierLevel, clubName, age, matchesStarted, goals, assists, totalMinutes, avgRating);
+    }
+
+    public static boolean isForeignMarket(String country) {
+        if (country == null || country.isBlank()) {
+            return false;
+        }
+        String trimmed = country.trim();
+        return !trimmed.equalsIgnoreCase("Brazil") && !trimmed.equalsIgnoreCase("Brasil");
     }
 
     public static Classification classify(

@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 public class ScoutingRecommendationService {
 
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
-    private static final String LAST_DATA_SYNC_DATE = "2026-12-16";
+    private static final String LAST_DATA_SYNC_DATE = "2026-12-17";
     private static final int RECENT_TRANSFER_WINDOW_DAYS = 90;
     private static final DateTimeFormatter BR_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Pattern COMBINING_DIACRITICS = Pattern.compile("\\p{M}+");
@@ -679,7 +679,8 @@ public class ScoutingRecommendationService {
                 candidateCompTier,
                 seasonYear,
                 age,
-                stint.getSeason().getCompetition().getName()
+                stint.getSeason().getCompetition().getName(),
+                stint.getSeason().getCompetition().getCountry()
         );
         MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
 
@@ -784,16 +785,22 @@ public class ScoutingRecommendationService {
                     .filter(s -> Boolean.TRUE.equals(s.getSeason().getIsCurrent()))
                     .toList();
             case SERIE_A_LOAN -> allMarketStints.stream()
-                    .filter(s -> Integer.valueOf(1).equals(s.getSeason().getCompetition().getTierLevel())
+                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition())
+                            && Integer.valueOf(1).equals(s.getSeason().getCompetition().getTierLevel())
                             && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
                     .toList();
             case SERIE_C_STANDOUT -> allMarketStints.stream()
-                    .filter(s -> Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
+                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition())
+                            && Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
                             && Integer.valueOf(2025).equals(s.getSeason().getSeasonYear()))
                     .toList();
             case REGIONAL_2026 -> allMarketStints.stream()
-                    .filter(s -> Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
+                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition())
+                            && Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
                             && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
+                    .toList();
+            case SOUTH_AMERICA -> allMarketStints.stream()
+                    .filter(s -> isSouthAmericaCompetition(s.getSeason().getCompetition()))
                     .toList();
         };
     }
@@ -810,6 +817,7 @@ public class ScoutingRecommendationService {
         int ironStarters = 0;
         int serieCStandouts = 0;
         int regional2026 = 0;
+        int southAmerica = 0;
 
         for (PlayerStint stint : allMarketStints) {
             Player player = stint.getPlayer();
@@ -823,19 +831,25 @@ public class ScoutingRecommendationService {
             PlayerSeasonSummary summary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
                     player.getId(), stint.getClub().getId(), stint.getSeason().getId()
             ));
-            Integer tier = stint.getSeason().getCompetition().getTierLevel();
+            Competition comp = stint.getSeason().getCompetition();
+            boolean isSouthAmerica = isSouthAmericaCompetition(comp);
+            Integer tier = comp.getTierLevel();
             Integer seasonYear = stint.getSeason().getSeasonYear();
-            if (Integer.valueOf(1).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
-                MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
-                if (realism.realism() == MarketRealism.REALISTIC) {
-                    serieALoan++;
+            if (isSouthAmerica) {
+                southAmerica++;
+            } else {
+                if (Integer.valueOf(1).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
+                    MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
+                    if (realism.realism() == MarketRealism.REALISTIC) {
+                        serieALoan++;
+                    }
                 }
-            }
-            if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2025).equals(seasonYear)) {
-                serieCStandouts++;
-            }
-            if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
-                regional2026++;
+                if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2025).equals(seasonYear)) {
+                    serieCStandouts++;
+                }
+                if (Integer.valueOf(3).equals(tier) && Integer.valueOf(2026).equals(seasonYear)) {
+                    regional2026++;
+                }
             }
             if (summary != null && summary.getMinutesPct() != null && summary.getMinutesPct().doubleValue() >= 75.0) {
                 ironStarters++;
@@ -849,7 +863,15 @@ public class ScoutingRecommendationService {
         counts.put("ironStarters", ironStarters);
         counts.put("serieCStandouts", serieCStandouts);
         counts.put("regional2026", regional2026);
+        counts.put("southAmerica", southAmerica);
         return counts;
+    }
+
+    private boolean isSouthAmericaCompetition(Competition competition) {
+        if (competition == null) {
+            return false;
+        }
+        return MarketRealismClassifier.isForeignMarket(competition.getCountry());
     }
 
     private boolean matchesClubNeed(Player player, Set<Position> clubNeedPositions) {
@@ -865,7 +887,23 @@ public class ScoutingRecommendationService {
             case SERIE_B -> stintRepository.findMarketCandidatesExcludingClub(targetClubId);
             case SERIE_A_LOAN -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId);
             case SERIE_C_STANDOUT -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId);
-            case REGIONAL_2026 -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId);
+            case REGIONAL_2026 -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId).stream()
+                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition()))
+                    .toList();
+            case SOUTH_AMERICA -> {
+                Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
+                    if (isSouthAmericaCompetition(s.getSeason().getCompetition())) {
+                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                    }
+                }
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId)) {
+                    if (isSouthAmericaCompetition(s.getSeason().getCompetition())) {
+                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                    }
+                }
+                yield new ArrayList<>(byPlayerId.values());
+            }
             case ALL -> {
                 // Deduplica por playerId priorizando tier mais alto (1 > 2 > 3) e temporada mais recente (2026 > 2025)
                 Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
@@ -890,8 +928,13 @@ public class ScoutingRecommendationService {
             int candidateCompTier,
             Integer seasonYear,
             Integer age,
-            String competitionName
+            String competitionName,
+            String competitionCountry
     ) {
+        if (MarketRealismClassifier.isForeignMarket(competitionCountry)) {
+            String marketLabel = resolveSouthAmericaMarketLabel(competitionCountry, competitionName);
+            return seasonYear != null ? marketLabel + " " + seasonYear : marketLabel;
+        }
         if (candidateCompTier == 1) {
             return (age != null && age <= 24) ? "Empréstimo Sub-24" : "Pouco espaço · Série A";
         }
@@ -906,6 +949,30 @@ public class ScoutingRecommendationService {
             return seasonYear != null ? "Destaque Série C " + seasonYear : "Destaque Série C";
         }
         return null;
+    }
+
+    private String resolveSouthAmericaMarketLabel(String country, String competitionName) {
+        String normCountry = country != null ? country.trim().toLowerCase(Locale.ROOT) : "";
+        String normComp = competitionName != null ? competitionName.trim().toLowerCase(Locale.ROOT) : "";
+        if (normCountry.contains("argentina")) {
+            if (normComp.contains("nacional") || normComp.contains("primera b")) {
+                return "Argentina B";
+            }
+            return "Argentina";
+        }
+        if (normCountry.contains("uruguay") || normCountry.contains("uruguai")) {
+            return "Uruguai";
+        }
+        if (normCountry.contains("paraguay") || normCountry.contains("paraguai")) {
+            return "Paraguai";
+        }
+        if (normCountry.contains("colombia")) {
+            return "Colômbia";
+        }
+        if (normCountry.contains("ecuador") || normCountry.contains("equador")) {
+            return "Equador";
+        }
+        return country != null && !country.isBlank() ? country.trim() : "Sul-América";
     }
 
     private String resolveRegionalCompetitionShortName(String competitionName) {

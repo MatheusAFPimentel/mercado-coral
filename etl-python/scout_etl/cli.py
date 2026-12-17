@@ -1,0 +1,347 @@
+from __future__ import annotations
+
+import argparse
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Sequence
+
+from scout_etl.api_football_client import ApiFootballClient
+from scout_etl.api_football_ingestor import (
+    TransferRecord,
+    extract_recent_transfers,
+    ingest_from_api_football,
+)
+from scout_etl.config import Settings
+from scout_etl.db_loader import (
+    export_seed_sql,
+    export_transfers_sql,
+    upsert_postgres,
+    upsert_transfers_postgres,
+)
+from scout_etl.demo_dataset import DemoDataset
+
+
+def parse_id_list(values: Sequence[str] | None) -> list[int]:
+    """Parse repeatable or comma-separated integer IDs."""
+    if not values:
+        return []
+    result: list[int] = []
+    seen: set[int] = set()
+    for raw in values:
+        for token in raw.split(","):
+            cleaned = token.strip()
+            if not cleaned:
+                continue
+            parsed = int(cleaned)
+            if parsed not in seen:
+                seen.add(parsed)
+                result.append(parsed)
+    return result
+
+
+def parse_league_specs(
+    values: Sequence[str] | None,
+    default_season: int,
+) -> tuple[list[int], dict[int, int]]:
+    """Parse league specs supporting both '129' and '129:2025' formats."""
+    if not values:
+        return [], {}
+    league_ids: list[int] = []
+    league_seasons: dict[int, int] = {}
+    for raw in values:
+        for token in raw.split(","):
+            cleaned = token.strip()
+            if not cleaned:
+                continue
+            if ":" in cleaned:
+                lid_str, season_str = cleaned.split(":", 1)
+                lid = int(lid_str.strip())
+                season = int(season_str.strip())
+            else:
+                lid = int(cleaned)
+                season = default_season
+            if lid not in league_seasons:
+                league_ids.append(lid)
+            league_seasons[lid] = season
+    return league_ids, league_seasons
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="scout-etl",
+        description="ScoutCoral unified 1-command ETL CLI (API-Football v3 -> PostgreSQL / SQL seed).",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # Subcommand: sync-market
+    market = subparsers.add_parser(
+        "sync-market",
+        help="Sync real player stats from API-Football v3 leagues into PostgreSQL or an idempotent SQL migration.",
+    )
+    market.add_argument(
+        "--league-id",
+        action="append",
+        required=True,
+        help="API-Football league ID (repeatable or comma-separated, e.g. --league-id 129 --league-id 268).",
+    )
+    market.add_argument("--season", type=int, default=2026, help="Season year (default: 2026).")
+    market.add_argument(
+        "--min-minutes",
+        type=int,
+        default=270,
+        help="Minimum season minutes played to keep an athlete (default: 270).",
+    )
+    market.add_argument(
+        "--tier",
+        type=int,
+        default=3,
+        help="Competition tier_level (1-5, default: 3).",
+    )
+    market.add_argument(
+        "--max-players",
+        type=int,
+        default=None,
+        help="Optional cap of players per league (balanced across clubs by minutes & rating).",
+    )
+    market.add_argument(
+        "--max-pages",
+        type=int,
+        default=15,
+        help="Maximum /players pages fetched per league (default: 15).",
+    )
+    market.add_argument(
+        "--current",
+        action="store_true",
+        default=False,
+        help="Mark synced seasons as is_current=TRUE (default: FALSE for market expansions).",
+    )
+    market.add_argument(
+        "--exclude-clubs",
+        type=str,
+        default="Santa Cruz",
+        help="Comma-separated club name substrings to exclude (default: 'Santa Cruz').",
+    )
+    market.add_argument(
+        "--export-sql",
+        type=Path,
+        default=None,
+        help="Export idempotent H2/PostgreSQL SQL file instead of upserting directly into PostgreSQL.",
+    )
+    market.add_argument(
+        "--database-url",
+        type=str,
+        default=None,
+        help="PostgreSQL DSN for direct idempotent upsert (falls back to DATABASE_URL).",
+    )
+
+    # Subcommand: sync-transfers
+    transfers = subparsers.add_parser(
+        "sync-transfers",
+        help="Sync recent player transfers (/transfers?team={id}, >= 90 days) into PostgreSQL or SQL.",
+    )
+    transfers.add_argument(
+        "--team-id",
+        action="append",
+        required=True,
+        help="API-Football team ID (repeatable or comma-separated).",
+    )
+    transfers.add_argument(
+        "--days",
+        type=int,
+        default=90,
+        help="Lookback window in days for recent transfers (default: 90).",
+    )
+    transfers.add_argument(
+        "--reference-date",
+        type=str,
+        default=None,
+        help="Reference date in YYYY-MM-DD (default: today).",
+    )
+    transfers.add_argument(
+        "--export-sql",
+        type=Path,
+        default=None,
+        help="Export idempotent H2/PostgreSQL SQL file instead of upserting directly into PostgreSQL.",
+    )
+    transfers.add_argument(
+        "--database-url",
+        type=str,
+        default=None,
+        help="PostgreSQL DSN for direct idempotent upsert (falls back to DATABASE_URL).",
+    )
+
+    # Subcommand: discover-leagues
+    discover = subparsers.add_parser(
+        "discover-leagues",
+        help="Discover real API-Football v3 league IDs and season coverage by country or search term.",
+    )
+    discover.add_argument("--country", type=str, default=None, help="Country name (e.g. Argentina, Uruguay, Paraguay, Brazil).")
+    discover.add_argument("--search", type=str, default=None, help="Optional league name substring filter.")
+    discover.add_argument("--season", type=int, default=None, help="Optional season year filter.")
+
+    return parser
+
+
+def run_sync_market(
+    client: ApiFootballClient,
+    league_ids: list[int],
+    season_year: int,
+    min_minutes: int,
+    tier_level: int,
+    max_players: int | None,
+    max_pages: int,
+    is_current: bool,
+    exclude_clubs: tuple[str, ...],
+    export_sql: Path | None,
+    database_url: str,
+    league_seasons: dict[int, int] | None = None,
+) -> DemoDataset:
+    dataset = ingest_from_api_football(
+        client=client,
+        league_ids=league_ids,
+        season_year=season_year,
+        max_pages=max_pages,
+        min_minutes=min_minutes,
+        exclude_club_names=exclude_clubs,
+        tier_level=tier_level,
+        is_current=is_current,
+        max_players_per_league=max_players,
+        league_seasons=league_seasons,
+    )
+    if export_sql is not None:
+        export_seed_sql(
+            dataset,
+            export_sql,
+            header_comment=(
+                f"-- Auto-generated by etl-python (scout_etl.cli sync-market | "
+                f"leagues={','.join(str(i) for i in league_ids)} season={season_year} min_minutes={min_minutes})"
+            ),
+        )
+        print(
+            f"[sync-market] Exported {len(dataset.players)} players across "
+            f"{len(dataset.clubs)} clubs and {len(dataset.competitions)} competitions -> {export_sql}"
+        )
+    else:
+        upsert_postgres(database_url, dataset)
+        print(
+            f"[sync-market] Upserted {len(dataset.players)} players, "
+            f"{len(dataset.stints)} stints and {len(dataset.summaries)} summaries into PostgreSQL."
+        )
+    return dataset
+
+
+def run_sync_transfers(
+    client: ApiFootballClient,
+    team_ids: list[int],
+    days: int,
+    reference_date: date,
+    export_sql: Path | None,
+    database_url: str,
+) -> list[TransferRecord]:
+    cutoff = reference_date - timedelta(days=max(1, days))
+    raw_entries: list[dict] = []
+    for team_id in team_ids:
+        raw_entries.extend(client.fetch_transfers_by_team(team_id))
+
+    records = extract_recent_transfers(raw_entries, cutoff_date=cutoff)
+    if export_sql is not None:
+        export_transfers_sql(
+            records,
+            export_sql,
+            header_comment=(
+                f"-- Auto-generated by etl-python (scout_etl.cli sync-transfers | "
+                f"teams={len(team_ids)} cutoff={cutoff.isoformat()})"
+            ),
+        )
+        print(f"[sync-transfers] Exported {len(records)} recent transfers (>= {cutoff.isoformat()}) -> {export_sql}")
+    else:
+        updated = upsert_transfers_postgres(database_url, records)
+        print(
+            f"[sync-transfers] Synced {len(records)} recent transfers (>= {cutoff.isoformat()}); "
+            f"updated {updated} stint rows in PostgreSQL."
+        )
+    return records
+
+
+def run_discover_leagues(
+    client: ApiFootballClient,
+    country: str | None,
+    search: str | None,
+    season: int | None,
+) -> list[dict]:
+    # API-Football does not allow combining 'country' and 'search' in /leagues
+    api_search = None if country else search
+    leagues = client.list_leagues(country=country, search=api_search, season=season)
+    if country and search:
+        needle = search.strip().lower()
+        leagues = [
+            entry
+            for entry in leagues
+            if needle in str((entry.get("league") or {}).get("name") or "").lower()
+        ]
+    for entry in leagues:
+        league = entry.get("league") or {}
+        country_info = entry.get("country") or {}
+        seasons = entry.get("seasons") or []
+        latest = seasons[-1] if seasons else {}
+        cov = (latest.get("coverage") or {})
+        print(
+            f"[{league.get('id')}] {league.get('name')} ({country_info.get('name')}, type={league.get('type')}) | "
+            f"latest={latest.get('year')} | players={cov.get('players')} | current={latest.get('current')}"
+        )
+    return leagues
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    settings = Settings.from_env()
+
+    client = ApiFootballClient(settings.api_football_key, settings.api_football_base_url)
+    try:
+        if args.command == "sync-market":
+            league_ids, league_seasons = parse_league_specs(args.league_id, args.season)
+            if not league_ids:
+                parser.error("At least one valid --league-id is required.")
+            exclude_clubs = tuple(t.strip() for t in args.exclude_clubs.split(",") if t.strip())
+            run_sync_market(
+                client=client,
+                league_ids=league_ids,
+                season_year=args.season,
+                min_minutes=args.min_minutes,
+                tier_level=args.tier,
+                max_players=args.max_players,
+                max_pages=args.max_pages,
+                is_current=args.current,
+                exclude_clubs=exclude_clubs,
+                export_sql=args.export_sql,
+                database_url=args.database_url or settings.database_url,
+                league_seasons=league_seasons,
+            )
+        elif args.command == "sync-transfers":
+            team_ids = parse_id_list(args.team_id)
+            if not team_ids:
+                parser.error("At least one valid --team-id is required.")
+            ref_date = date.fromisoformat(args.reference_date) if args.reference_date else date.today()
+            run_sync_transfers(
+                client=client,
+                team_ids=team_ids,
+                days=args.days,
+                reference_date=ref_date,
+                export_sql=args.export_sql,
+                database_url=args.database_url or settings.database_url,
+            )
+        elif args.command == "discover-leagues":
+            run_discover_leagues(
+                client=client,
+                country=args.country,
+                search=args.search,
+                season=args.season,
+            )
+    finally:
+        client.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
