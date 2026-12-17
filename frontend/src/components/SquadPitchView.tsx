@@ -118,17 +118,125 @@ const RECOMMENDED_DEPTH: Record<Position, number> = {
 
 const POSITION_ORDER: Position[] = ["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"];
 
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+function computePositionalTechnicalScore(player: SquadPlayer): number | null {
+  const parts: number[] = [];
+  // Ignora anomalias de rating < 5.0 (ex.: média suja por jogo sem nota na API)
+  if (player.avgRating !== null && player.avgRating !== undefined && player.avgRating >= 5.0) {
+    parts.push(clamp01((player.avgRating - 6.0) / 1.4));
+  }
+  const defActions =
+    (player.tacklesPer90 ?? 0) + (player.interceptionsPer90 ?? 0);
+  const hasDefActions =
+    player.tacklesPer90 !== null || player.interceptionsPer90 !== null;
+
+  switch (player.primaryPosition) {
+    case "GOL":
+      if (player.savesPer90 !== null && player.savesPer90 !== undefined) {
+        parts.push(clamp01(player.savesPer90 / 3.5));
+      }
+      if (player.passAccuracy !== null && player.passAccuracy !== undefined) {
+        parts.push(clamp01((player.passAccuracy - 50) / 40));
+      }
+      break;
+    case "ZAG":
+      if (player.duelsWonPct !== null && player.duelsWonPct !== undefined) {
+        parts.push(clamp01((player.duelsWonPct - 35) / 35));
+      }
+      if (hasDefActions) parts.push(clamp01(defActions / 3.2));
+      if (player.passAccuracy !== null && player.passAccuracy !== undefined) {
+        parts.push(clamp01((player.passAccuracy - 65) / 25));
+      }
+      break;
+    case "LAT":
+      if (hasDefActions) parts.push(clamp01(defActions / 3.2));
+      if (player.keyPassesPer90 !== null && player.keyPassesPer90 !== undefined) {
+        parts.push(clamp01(player.keyPassesPer90 / 1.4));
+      }
+      if (player.assistsPer90 !== null && player.assistsPer90 !== undefined) {
+        parts.push(clamp01(player.assistsPer90 / 0.25));
+      }
+      break;
+    case "VOL":
+      if (hasDefActions) parts.push(clamp01(defActions / 3.8));
+      if (player.duelsWonPct !== null && player.duelsWonPct !== undefined) {
+        parts.push(clamp01((player.duelsWonPct - 40) / 25));
+      }
+      if (player.passAccuracy !== null && player.passAccuracy !== undefined) {
+        parts.push(clamp01((player.passAccuracy - 70) / 20));
+      }
+      break;
+    case "MEI":
+      if (player.keyPassesPer90 !== null && player.keyPassesPer90 !== undefined) {
+        parts.push(clamp01(player.keyPassesPer90 / 1.8));
+      }
+      if (player.goalsPer90 !== null || player.assistsPer90 !== null) {
+        parts.push(clamp01(((player.goalsPer90 ?? 0) + (player.assistsPer90 ?? 0)) / 0.45));
+      }
+      if (player.passAccuracy !== null && player.passAccuracy !== undefined) {
+        parts.push(clamp01((player.passAccuracy - 70) / 20));
+      }
+      break;
+    case "PON":
+      if (player.goalsPer90 !== null || player.assistsPer90 !== null) {
+        parts.push(clamp01(((player.goalsPer90 ?? 0) + (player.assistsPer90 ?? 0)) / 0.5));
+      }
+      if (player.dribblesPer90 !== null && player.dribblesPer90 !== undefined) {
+        parts.push(clamp01(player.dribblesPer90 / 2.0));
+      }
+      if (player.keyPassesPer90 !== null && player.keyPassesPer90 !== undefined) {
+        parts.push(clamp01(player.keyPassesPer90 / 1.5));
+      }
+      break;
+    case "ATA":
+      if (player.goalsPer90 !== null && player.goalsPer90 !== undefined) {
+        parts.push(clamp01(player.goalsPer90 / 0.45));
+      }
+      if (player.shotsOnTargetPer90 !== null && player.shotsOnTargetPer90 !== undefined) {
+        parts.push(clamp01(player.shotsOnTargetPer90 / 1.3));
+      }
+      if (player.assistsPer90 !== null && player.assistsPer90 !== undefined) {
+        parts.push(clamp01(player.assistsPer90 / 0.2));
+      }
+      break;
+  }
+
+  if (parts.length === 0) return null;
+  return parts.reduce((acc, v) => acc + v, 0) / parts.length;
+}
+
+/**
+ * Índice técnico de titularidade no Campinho (0–100):
+ * 55% Critérios técnicos da função (com trava de amostra curta < 450 min)
+ * + 35% Volume real de minutos acumulados (2026 + 50% de 2025)
+ * + 10% Prontidão profissional (Base Sub-20 sem stats entra como rotação)
+ */
 function getPlayerPriorityScore(player: SquadPlayer): number {
-  const minutes2026 =
-    player.hasOfficialStats && player.minutesPct !== null ? player.minutesPct : -1;
-  const prevMin = player.prevSeasonMinutes ?? 0;
   const totalMin2026 =
     player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
+  const prevMin = player.prevSeasonMinutes ?? 0;
 
-  if (minutes2026 >= 0) {
-    return 1_000_000 + minutes2026 * 1_000 + prevMin * 0.2 + totalMin2026 * 0.1;
-  }
-  return prevMin * 10 + (player.prevSeasonMatches ?? 0);
+  // 1. Volume real de minutos acumulados (evita distorção de 4 jogos = 75%)
+  const combinedMinutes = totalMin2026 + prevMin * 0.5;
+  const volumeScore = clamp01(combinedMinutes / 2600);
+
+  // 2. Qualidade técnica na posição com Bayesian shrinkage em amostras curtas (< 450 min)
+  const rawTech = computePositionalTechnicalScore(player);
+  const sampleConfidence = clamp01(totalMin2026 / 450);
+  const technicalScore =
+    rawTech !== null ? rawTech * sampleConfidence + 0.5 * (1 - sampleConfidence) : 0.35;
+
+  // 3. Prontidão profissional vs. Base Sub-20
+  const readinessScore = player.youthPromoted
+    ? 0.0
+    : player.hasOfficialStats || prevMin >= 900
+      ? 1.0
+      : 0.45;
+
+  return technicalScore * 55 + volumeScore * 35 + readinessScore * 10;
 }
 
 function shortDisplayName(fullName: string): string {
