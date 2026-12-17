@@ -88,4 +88,39 @@ class AuthRateLimitIntegrationTest {
                         }))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void shouldNotBypassRateLimitWhenSpoofingXForwardedForHeaderFromSameRemoteAddr() throws Exception {
+        String loginBody = """
+                {
+                  "email": "spoof@scoutcoral.dev",
+                  "password": "WrongPassword123"
+                }
+                """;
+
+        for (int i = 1; i <= 10; i++) {
+            mockMvc.perform(post("/api/v1/auth/login")
+                            .header("X-Forwarded-For", "10.0.0." + i)
+                            .with(req -> {
+                                req.setRemoteAddr("198.51.100.99");
+                                return req;
+                            })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(loginBody))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        // 11th request from the same remoteAddr with a new spoofed X-Forwarded-For must still be blocked (429)
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.0.250")
+                        .with(req -> {
+                            req.setRemoteAddr("198.51.100.99");
+                            return req;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, matchesPattern("\\d+")));
+    }
 }

@@ -3,6 +3,8 @@ package com.scoutcoral.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -17,6 +19,8 @@ import java.time.Instant;
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(RestAccessDeniedHandler.class);
+
     private final ObjectMapper objectMapper;
 
     public RestAccessDeniedHandler(ObjectMapper objectMapper) {
@@ -29,6 +33,10 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
             HttpServletResponse response,
             AccessDeniedException accessDeniedException
     ) throws IOException {
+        String remoteAddr = request.getRemoteAddr();
+        String clientIp = (remoteAddr == null || remoteAddr.isBlank()) ? "unknown" : remoteAddr;
+        log.warn("event=access_denied method={} path={} ip={}", request.getMethod(), request.getRequestURI(), clientIp);
+
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN,
                 "Acesso negado para este recurso."

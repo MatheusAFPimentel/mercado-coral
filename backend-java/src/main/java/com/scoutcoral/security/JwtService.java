@@ -24,6 +24,7 @@ import java.util.Optional;
 public class JwtService {
 
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
+    static final String ISSUER = "scout-coral-api";
     static final String DEFAULT_DEV_SECRET = "dev-only-insecure-secret-change-in-production-32bytes-min";
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -71,6 +72,7 @@ public class JwtService {
         Instant now = Instant.now();
         Instant expiresAt = now.plusSeconds(expirationSeconds);
         return Jwts.builder()
+                .issuer(ISSUER)
                 .subject(String.valueOf(user.getId()))
                 .claim("email", user.getEmail())
                 .claim("name", user.getName())
@@ -87,6 +89,7 @@ public class JwtService {
         }
         try {
             Claims claims = Jwts.parser()
+                    .requireIssuer(ISSUER)
                     .verifyWith(signingKey)
                     .build()
                     .parseSignedClaims(token)

@@ -42,5 +42,4 @@ app:
       enabled: true
       auth-max-requests: 10
       window-seconds: 60
-      trust-forwarded-for: false
       max-tracked-ips: 10000

@@ -73,10 +73,12 @@ public class AuthService {
         if (user == null) {
             // Equalize BCrypt execution time to prevent user-enumeration timing attacks (VULN-03)
             passwordEncoder.matches(request.password(), DUMMY_BCRYPT_HASH);
+            log.warn("event=login_failed");
             throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            log.warn("event=login_failed");
             throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
         }
 

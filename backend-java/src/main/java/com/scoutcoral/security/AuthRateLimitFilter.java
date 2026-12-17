@@ -5,6 +5,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -23,6 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthRateLimitFilter.class);
+
     private static final Set<String> PROTECTED_PATHS = Set.of(
             "/api/v1/auth/login",
             "/api/v1/auth/register"
@@ -32,7 +36,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final boolean enabled;
     private final int maxRequests;
     private final long windowMillis;
-    private final boolean trustForwardedFor;
     private final int maxTrackedIps;
     private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
@@ -41,14 +44,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             @Value("${app.security.rate-limit.enabled:true}") boolean enabled,
             @Value("${app.security.rate-limit.auth-max-requests:10}") int maxRequests,
             @Value("${app.security.rate-limit.window-seconds:60}") long windowSeconds,
-            @Value("${app.security.rate-limit.trust-forwarded-for:false}") boolean trustForwardedFor,
             @Value("${app.security.rate-limit.max-tracked-ips:10000}") int maxTrackedIps
     ) {
         this.objectMapper = objectMapper;
         this.enabled = enabled;
         this.maxRequests = Math.max(1, maxRequests);
         this.windowMillis = Math.max(1L, windowSeconds) * 1000L;
-        this.trustForwardedFor = trustForwardedFor;
         this.maxTrackedIps = Math.max(100, maxTrackedIps);
     }
 
@@ -60,11 +61,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         if (!HttpMethod.POST.matches(request.getMethod())) {
             return true;
         }
-        String path = request.getServletPath();
-        if (path == null || path.isEmpty()) {
-            path = request.getRequestURI();
-        }
-        return !PROTECTED_PATHS.contains(path);
+        return !PROTECTED_PATHS.contains(resolvePath(request));
     }
 
     @Override
@@ -81,6 +78,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         long retryAfterSeconds = counter.tryConsumeAndGetRetryAfterSeconds(now, maxRequests, windowMillis);
 
         if (retryAfterSeconds > 0) {
+            log.warn("event=rate_limit_exceeded path={} ip={}", resolvePath(request), clientIp);
+
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Muitas tentativas de autenticação. Aguarde alguns instantes antes de tentar novamente."
@@ -111,18 +110,16 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        if (trustForwardedFor) {
-            String forwarded = request.getHeader("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                int commaIdx = forwarded.indexOf(',');
-                String firstIp = (commaIdx >= 0 ? forwarded.substring(0, commaIdx) : forwarded).trim();
-                if (!firstIp.isEmpty()) {
-                    return firstIp;
-                }
-            }
-        }
         String remoteAddr = request.getRemoteAddr();
         return (remoteAddr == null || remoteAddr.isBlank()) ? "unknown" : remoteAddr;
+    }
+
+    private String resolvePath(HttpServletRequest request) {
+        String path = request.getServletPath();
+        if (path == null || path.isEmpty()) {
+            path = request.getRequestURI();
+        }
+        return path == null ? "" : path;
     }
 
     void resetCounters() {
