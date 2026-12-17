@@ -1493,4 +1493,123 @@ class ScoutingApiIntegrationTest {
             assertThat(rec.get("opportunityTag").asText()).matches("^(Argentina B|Uruguai|Paraguai) (2025|2026)$");
         }
     }
+
+    @Test
+    void shouldExposeRealMedicalInjuriesFromV18AndEmitRiskAlertWhenAtLeastTwoRecords() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        MvcResult res = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_A_LOAN")
+                        .param("realisticOnly", "false")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        JsonNode recommendations = objectMapper.readTree(res.getResponse().getContentAsString()).get("recommendations");
+        int withInjuries = 0;
+        int withAtLeastTwo = 0;
+
+        for (JsonNode rec : recommendations) {
+            int count = rec.get("injuryCountRecent").asInt();
+            if (count > 0) {
+                withInjuries++;
+                assertThat(rec.get("lastInjuryDate").asText()).matches("^\\d{4}-\\d{2}-\\d{2}$");
+                assertThat(rec.get("lastInjuryReason").asText()).isNotBlank();
+            }
+            if (count >= 2) {
+                withAtLeastTwo++;
+                assertThat(rec.get("breakdown").get("riskAlerts").toString())
+                        .contains("Histórico recente de DM: " + count + " registros na API-Football");
+            }
+        }
+
+        assertThat(withInjuries).isGreaterThan(0);
+        assertThat(withAtLeastTwo).isGreaterThan(0);
+    }
+
+    @Test
+    void shouldPersistValidHttpsVideoUrlInShortlistAndCompareAndRejectUnsafeUrls() throws Exception {
+        String token = registerAndGetToken("Analista Video", "video-scout", "SenhaVideo123");
+        long santaClubId = getFocusClubId();
+
+        JsonNode squad = objectMapper.readTree(
+                mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()
+        );
+        long santaNeedId = squad.get("configuredNeeds").get(0).get("id").asLong();
+
+        MvcResult recRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("limit", "1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long candidateId = objectMapper.readTree(recRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("playerId").asLong();
+
+        String validUrl = "https://youtube.com/watch?v=scout123";
+
+        // 1. Save valid https:// videoUrl
+        MvcResult savedRes = mockMvc.perform(put("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clubNeedId": %d,
+                                  "playerId": %d,
+                                  "status": "WATCHING",
+                                  "analystNotes": "Compacto analisado",
+                                  "videoUrl": "%s"
+                                }
+                                """.formatted(santaNeedId, candidateId, validUrl)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.videoUrl").value(validUrl))
+                .andReturn();
+        long shortlistId = objectMapper.readTree(savedRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 2. Verify videoUrl appears in shortlist listing
+        mockMvc.perform(get("/api/v1/scouting/shortlists")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].videoUrl").value(validUrl));
+
+        // 3. Verify existingVideoUrl appears in /compare for authenticated user
+        mockMvc.perform(get("/api/v1/players/{playerId}/compare", candidateId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existingVideoUrl").value(validUrl));
+
+        // 4. Reject unsafe URLs (XSS / non-HTTPS) with 400 Bad Request
+        for (String unsafeUrl : java.util.List.of(
+                "javascript:alert(1)",
+                "http://insecure.example",
+                "data:text/html,<script>alert(1)</script>"
+        )) {
+            mockMvc.perform(put("/api/v1/scouting/shortlists")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "clubNeedId": %d,
+                                      "playerId": %d,
+                                      "status": "WATCHING",
+                                      "videoUrl": "%s"
+                                    }
+                                    """.formatted(santaNeedId, candidateId, unsafeUrl)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        // Cleanup
+        mockMvc.perform(delete("/api/v1/scouting/shortlists/{id}", shortlistId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("clubId", String.valueOf(santaClubId)))
+                .andExpect(status().isNoContent());
+    }
 }

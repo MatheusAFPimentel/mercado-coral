@@ -51,6 +51,7 @@ import {
   DeltaPill,
   FitScoreBadge,
   MarketRealismBadge,
+  MedicalRiskBadge,
   MetricLabel,
   RecentlyTransferredBadge,
   ShortlistBadge,
@@ -1271,6 +1272,11 @@ export function ScoutingRadarPage({
                       club={player.lastTransferClub}
                       date={player.lastTransferDate}
                       note={player.lastTransferNote}
+                    />
+                    <MedicalRiskBadge
+                      injuryCountRecent={player.injuryCountRecent}
+                      lastInjuryReason={player.lastInjuryReason}
+                      lastInjuryDate={player.lastInjuryDate}
                     />
                     {player.opportunityTag && (
                       <span

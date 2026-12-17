@@ -29,6 +29,7 @@ import {
   DeltaPill,
   FitScoreBadge,
   MarketRealismBadge,
+  MedicalRiskBadge,
   MetricLabel,
   MinutesBar,
   RecentlyTransferredBadge,
@@ -188,6 +189,11 @@ export function PlayerQuickViewDrawer({
                 club={player.lastTransferClub}
                 date={player.lastTransferDate}
                 note={player.lastTransferNote}
+              />
+              <MedicalRiskBadge
+                injuryCountRecent={player.injuryCountRecent}
+                lastInjuryReason={player.lastInjuryReason}
+                lastInjuryDate={player.lastInjuryDate}
               />
               <ShortlistBadge status={player.shortlistStatus} />
             </div>

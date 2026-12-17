@@ -7,6 +7,7 @@ import {
   GitCompare,
   Lock,
   LogIn,
+  Play,
   Printer,
   Scale,
   Shield,
@@ -15,13 +16,14 @@ import {
 } from "lucide-react";
 import type { ShortlistItem, ShortlistStatus } from "../types/scout";
 import { NEGOTIATION_STAGES, SHORTLIST_STATUS_LABELS } from "../types/scout";
-import { Card, MetricLabel } from "../components/UiPrimitives";
+import { Card, isValidVideoUrl, MetricLabel } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 import { useAuth } from "../context/AuthContext";
 
 export interface ShortlistPrivatePatch {
   consultedSalaryRange?: string | null;
   negotiationStage?: string | null;
+  videoUrl?: string | null;
 }
 
 interface Props {
@@ -72,6 +74,8 @@ export function ShortlistPage({
   const [statusFilter, setStatusFilter] = useState<ShortlistStatus | "ALL">("ALL");
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
   const [salaryDrafts, setSalaryDrafts] = useState<Record<number, string>>({});
+  const [videoDrafts, setVideoDrafts] = useState<Record<number, string>>({});
+  const [videoErrors, setVideoErrors] = useState<Record<number, string>>({});
   const [selectedForH2H, setSelectedForH2H] = useState<number[]>([]);
   // AppSec: unchecked by default so private notes & salary ranges never leak to PDF accidentally
   const [includePrivateInPdf, setIncludePrivateInPdf] = useState<boolean>(false);
@@ -177,6 +181,50 @@ export function ShortlistPage({
       consultedSalaryRange: normalized.length > 0 ? normalized : null,
     });
     setSalaryDrafts((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+  }
+
+  async function handleCommitVideoUrl(item: ShortlistItem) {
+    const draft = videoDrafts[item.id];
+    if (draft === undefined) return;
+    const normalized = draft.trim();
+    const current = (item.videoUrl ?? "").trim();
+
+    if (normalized === current) {
+      setVideoDrafts((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      setVideoErrors((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      return;
+    }
+
+    if (normalized.length > 0 && !isValidVideoUrl(normalized)) {
+      setVideoErrors((prev) => ({
+        ...prev,
+        [item.id]: "Informe um link válido iniciando com https://",
+      }));
+      return;
+    }
+
+    setVideoErrors((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+
+    await onUpdatePrivateFields(item, {
+      videoUrl: normalized.length > 0 ? normalized : null,
+    });
+    setVideoDrafts((prev) => {
       const next = { ...prev };
       delete next[item.id];
       return next;
@@ -364,6 +412,14 @@ export function ShortlistPage({
                     </div>
                   </th>
                   <th scope="col" className="px-3 py-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span>Link de vídeo (YouTube / Wyscout)</span>
+                      <span className="text-[10px] font-medium normal-case text-sky-700">
+                        Informado pelo Usuário
+                      </span>
+                    </div>
+                  </th>
+                  <th scope="col" className="px-3 py-3">
                     Parecer
                   </th>
                   <th scope="col" className="px-3 py-3 text-right">
@@ -381,6 +437,17 @@ export function ShortlistPage({
                   const isSalaryDirty =
                     salaryDrafts[item.id] !== undefined &&
                     salaryDrafts[item.id].trim() !== (item.consultedSalaryRange ?? "").trim();
+                  const draftVideo =
+                    videoDrafts[item.id] !== undefined
+                      ? videoDrafts[item.id]
+                      : (item.videoUrl ?? "");
+                  const isVideoDirty =
+                    videoDrafts[item.id] !== undefined &&
+                    videoDrafts[item.id].trim() !== (item.videoUrl ?? "").trim();
+                  const videoError = videoErrors[item.id];
+                  const validVideoUrl = isValidVideoUrl(item.videoUrl)
+                    ? item.videoUrl.trim()
+                    : null;
                   const currentStage = item.negotiationStage || "Não iniciado";
 
                   return (
@@ -492,6 +559,73 @@ export function ShortlistPage({
                           )}
                         </div>
                       </td>
+                      <td className="px-3 py-3">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="url"
+                              maxLength={500}
+                              disabled={updatingId === item.id}
+                              aria-label={`Link de vídeo (YouTube / Wyscout) de ${item.playerName}`}
+                              aria-invalid={Boolean(videoError)}
+                              placeholder="https://youtube.com/..."
+                              value={draftVideo}
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setVideoDrafts((prev) => ({
+                                  ...prev,
+                                  [item.id]: nextVal,
+                                }));
+                                if (videoError) {
+                                  setVideoErrors((prev) => {
+                                    const next = { ...prev };
+                                    delete next[item.id];
+                                    return next;
+                                  });
+                                }
+                              }}
+                              onBlur={() => handleCommitVideoUrl(item)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                              className={`w-44 rounded-lg border bg-white px-2 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50 ${
+                                videoError ? "border-red-400" : "border-slate-300"
+                              }`}
+                            />
+                            {isVideoDirty && (
+                              <button
+                                type="button"
+                                disabled={updatingId === item.id}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => handleCommitVideoUrl(item)}
+                                aria-label={`Salvar link de vídeo de ${item.playerName}`}
+                                title="Salvar link de vídeo"
+                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white transition hover:bg-emerald-700 cursor-pointer"
+                              >
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                          {videoError && (
+                            <p role="alert" className="text-[11px] font-medium text-red-700">
+                              {videoError}
+                            </p>
+                          )}
+                          {validVideoUrl && (
+                            <a
+                              href={validVideoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800 transition hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                            >
+                              <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              Assistir vídeo ↗
+                            </a>
+                          )}
+                        </div>
+                      </td>
                       <td className="max-w-[200px] px-3 py-3 text-xs text-slate-600">
                         <span className="line-clamp-2" title={item.analystNotes ?? undefined}>
                           {item.analystNotes || "—"}
@@ -584,6 +718,7 @@ export function ShortlistPage({
               <th className="px-2.5 py-2 text-right">FitScore</th>
               <th className="px-2.5 py-2">Status</th>
               <th className="px-2.5 py-2">Estágio</th>
+              <th className="px-2.5 py-2">Vídeo</th>
               {includePrivateInPdf && (
                 <>
                   <th className="px-2.5 py-2">Faixa Salarial (Usuário)</th>
@@ -605,6 +740,20 @@ export function ShortlistPage({
                 </td>
                 <td className="px-2.5 py-2 text-slate-800">
                   {item.negotiationStage || "Não iniciado"}
+                </td>
+                <td className="px-2.5 py-2 text-slate-800">
+                  {isValidVideoUrl(item.videoUrl) ? (
+                    <a
+                      href={item.videoUrl.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-red-700 underline break-all"
+                    >
+                      Assistir vídeo ↗ ({item.videoUrl.trim()})
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">—</span>
+                  )}
                 </td>
                 {includePrivateInPdf && (
                   <>

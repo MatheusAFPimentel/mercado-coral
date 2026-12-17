@@ -6,6 +6,7 @@ from typing import Any
 
 from scout_etl.api_football_ingestor import (
     clean_display_name,
+    extract_medical_injuries,
     extract_recent_transfers,
     normalize_api_football_payloads,
 )
@@ -13,6 +14,7 @@ from scout_etl.cli import (
     build_parser,
     parse_id_list,
     parse_league_specs,
+    run_sync_injuries,
     run_sync_market,
     run_sync_transfers,
 )
@@ -24,9 +26,11 @@ class _FakeApiClient:
         self,
         players_by_league: dict[int, list[dict[str, Any]]] | None = None,
         transfers_by_team: dict[int, list[dict[str, Any]]] | None = None,
+        injuries_by_league_season: dict[tuple[int, int], list[dict[str, Any]]] | None = None,
     ) -> None:
         self.players_by_league = players_by_league or {}
         self.transfers_by_team = transfers_by_team or {}
+        self.injuries_by_league_season = injuries_by_league_season or {}
 
     def fetch_players_by_league(
         self,
@@ -42,6 +46,9 @@ class _FakeApiClient:
 
     def fetch_transfers_by_team(self, team_id: int) -> list[dict[str, Any]]:
         return self.transfers_by_team.get(team_id, [])
+
+    def fetch_injuries(self, league_id: int, season: int) -> list[dict[str, Any]]:
+        return self.injuries_by_league_season.get((league_id, season), [])
 
 
 def _make_player_entry(
@@ -281,3 +288,81 @@ def test_settings_loads_dotenv_file(tmp_path: Path, monkeypatch) -> None:
     settings = Settings.from_env(dotenv_path=env_file)
     assert settings.api_football_key == "dummy-test-key"
     assert settings.database_url == "postgresql://u:p@localhost:5432/db"
+
+
+def test_cli_parser_supports_sync_injuries() -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "sync-injuries",
+            "--league-id",
+            "71,72",
+            "--season",
+            "2026,2025",
+            "--export-sql",
+            "injuries.sql",
+        ]
+    )
+    assert args.command == "sync-injuries"
+    assert parse_id_list(args.league_id) == [71, 72]
+    assert parse_id_list(args.season) == [2026, 2025]
+    assert args.export_sql == Path("injuries.sql")
+
+
+def test_extract_medical_injuries_filters_suspensions_and_aggregates_dates(tmp_path: Path) -> None:
+    long_reason = "Muscle Injury " + ("X" * 200)
+    entries = [
+        {
+            "player": {"id": 4001, "name": "Atleta DM", "reason": "Knee Injury"},
+            "fixture": {"date": "2025-08-10T21:00:00+00:00"},
+        },
+        {
+            "player": {"id": 4001, "name": "Atleta DM", "reason": "Knee Injury"},
+            "fixture": {"date": "2025-08-10T23:00:00+00:00"},  # same date -> deduplicated
+        },
+        {
+            "player": {"id": 4001, "name": "Atleta DM", "reason": long_reason},
+            "fixture": {"date": "2026-04-12T19:00:00+00:00"},
+        },
+        {
+            "player": {"id": 4001, "name": "Atleta DM", "reason": "Yellow Cards"},
+            "fixture": {"date": "2026-05-01T19:00:00+00:00"},  # ignored suspension
+        },
+        {
+            "player": {"id": 4002, "name": "Suspenso", "reason": "Red Card"},
+            "fixture": {"date": "2026-04-20T19:00:00+00:00"},
+        },
+        {
+            "player": {"id": 4003, "name": "Opcao Tecnica", "reason": "Coach's decision"},
+            "fixture": {"date": "2026-04-21T19:00:00+00:00"},
+        },
+        {
+            "player": {"id": 4004, "name": "Suspenso 2", "reason": "Suspended"},
+            "fixture": {"date": "2026-04-22T19:00:00+00:00"},
+        },
+    ]
+
+    records = extract_medical_injuries(entries)
+    assert len(records) == 1
+    rec = records[0]
+    assert rec.player_external_id == "apifb-player-4001"
+    assert rec.injury_count_recent == 2
+    assert rec.last_injury_date == "2026-04-12"
+    assert len(rec.last_injury_reason) == 160
+    assert rec.last_injury_reason.startswith("Muscle Injury ")
+
+    out_sql = tmp_path / "injuries.sql"
+    fake_client = _FakeApiClient(injuries_by_league_season={(71, 2026): entries, (72, 2025): []})
+    run_sync_injuries(
+        client=fake_client,  # type: ignore[arg-type]
+        league_ids=[71, 72],
+        seasons=[2026, 2025],
+        export_sql=out_sql,
+        database_url="",
+    )
+    sql = out_sql.read_text(encoding="utf-8")
+    assert "UPDATE players SET injury_count_recent = 2, last_injury_date = '2026-04-12'" in sql
+    assert "WHERE external_id = 'apifb-player-4001';" in sql
+    assert "apifb-player-4002" not in sql
+    assert "apifb-player-4003" not in sql
+    assert "apifb-player-4004" not in sql

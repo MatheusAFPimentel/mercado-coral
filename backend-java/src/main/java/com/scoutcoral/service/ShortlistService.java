@@ -19,11 +19,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 public class ShortlistService {
 
     private static final Logger log = LoggerFactory.getLogger(ShortlistService.class);
+    private static final Pattern SAFE_HTTPS_VIDEO_URL = Pattern.compile("^https://[^\\s<>\"'\\p{Cntrl}]{4,490}$");
 
     private final ClubRepository clubRepository;
     private final SeasonRepository seasonRepository;
@@ -139,7 +141,8 @@ public class ShortlistService {
                         ss.getAnalystNotes(),
                         ss.getConsultedSalaryRange(),
                         ss.getNegotiationStage(),
-                        ss.getUpdatedAt()
+                        ss.getUpdatedAt(),
+                        ss.getVideoUrl()
                 ))
                 .toList();
     }
@@ -159,6 +162,8 @@ public class ShortlistService {
             throw new BusinessRuleException("Não é possível adicionar um atleta do próprio elenco na shortlist de mercado.");
         }
 
+        String validatedVideoUrl = normalizeAndValidateVideoUrl(request.videoUrl());
+
         double computedFitScore = computeFitScoreForNeed(clubNeed, player);
 
         ScoutingShortlist entry = shortlistRepository
@@ -173,10 +178,11 @@ public class ShortlistService {
         entry.setAnalystNotes(request.analystNotes());
         entry.setConsultedSalaryRange(blankToNull(request.consultedSalaryRange()));
         entry.setNegotiationStage(blankToNull(request.negotiationStage()));
+        entry.setVideoUrl(validatedVideoUrl);
         entry.setUpdatedAt(LocalDateTime.now());
 
         ScoutingShortlist saved = shortlistRepository.save(entry);
-        // Never log consultedSalaryRange or private analystNotes
+        // Never log consultedSalaryRange, private analystNotes, or videoUrl
         log.info("shortlist_upserted userId={} shortlistId={} clubId={} playerId={} status={}",
                 userId, saved.getId(), clubNeed.getClub().getId(), player.getId(), saved.getStatus());
         return new ShortlistItemDto(
@@ -190,8 +196,22 @@ public class ShortlistService {
                 saved.getAnalystNotes(),
                 saved.getConsultedSalaryRange(),
                 saved.getNegotiationStage(),
-                saved.getUpdatedAt()
+                saved.getUpdatedAt(),
+                saved.getVideoUrl()
         );
+    }
+
+    private String normalizeAndValidateVideoUrl(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (!SAFE_HTTPS_VIDEO_URL.matcher(trimmed).matches()) {
+            throw new BusinessRuleException(
+                    "Link de vídeo inválido. Informe uma URL segura iniciada por https:// sem espaços ou caracteres inválidos."
+            );
+        }
+        return trimmed;
     }
 
     private String blankToNull(String value) {

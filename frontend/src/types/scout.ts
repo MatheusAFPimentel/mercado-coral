@@ -170,6 +170,9 @@ export interface SquadPlayer {
   dataSource: string | null;
   sourceNote: string | null;
   youthPromoted?: boolean;
+  injuryCountRecent?: number;
+  lastInjuryDate?: string | null;
+  lastInjuryReason?: string | null;
 }
 
 export interface PositionGap {
@@ -284,6 +287,9 @@ export interface RecommendedPlayer {
   lastTransferDate?: string | null;
   lastTransferClub?: string | null;
   lastTransferNote?: string | null;
+  injuryCountRecent?: number;
+  lastInjuryDate?: string | null;
+  lastInjuryReason?: string | null;
 }
 
 export interface MetricPercentile {
@@ -331,6 +337,7 @@ export interface PlayerComparisonResponse {
   candidate: RecommendedPlayer;
   incumbentPlayersInPosition: SquadPlayer[];
   existingAnalystNotes: string | null;
+  existingVideoUrl?: string | null;
   metricPercentiles?: MetricPercentile[];
   tacticalArchetype?: TacticalArchetype | null;
 }
@@ -354,6 +361,7 @@ export interface ShortlistItem {
   analystNotes: string | null;
   consultedSalaryRange?: string | null;
   negotiationStage?: string | null;
+  videoUrl?: string | null;
   updatedAt: string;
 }
 
@@ -364,7 +372,10 @@ export interface ShortlistUpsertRequest {
   analystNotes?: string;
   consultedSalaryRange?: string | null;
   negotiationStage?: string | null;
+  videoUrl?: string | null;
 }
+
+export type ShortlistUpsertPayload = ShortlistUpsertRequest;
 
 export interface OpportunityPlayer {
   playerId: number;

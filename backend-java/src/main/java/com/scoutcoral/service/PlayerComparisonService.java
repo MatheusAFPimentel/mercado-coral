@@ -101,6 +101,7 @@ public class PlayerComparisonService {
                 .orElse(null);
         ShortlistStatus status = existingShortlist != null ? existingShortlist.getStatus() : null;
         String existingNotes = existingShortlist != null ? existingShortlist.getAnalystNotes() : null;
+        String existingVideoUrl = existingShortlist != null ? existingShortlist.getVideoUrl() : null;
 
         PlayerSeasonSummary candidateSummary = summaryIndex.get(PlayerMetricsMapper.summaryKey(
                 candidateStint.getPlayer().getId(),
@@ -159,7 +160,8 @@ public class PlayerComparisonService {
                 incumbents,
                 existingNotes,
                 metricPercentiles,
-                tacticalArchetype
+                tacticalArchetype,
+                existingVideoUrl
         );
     }
 

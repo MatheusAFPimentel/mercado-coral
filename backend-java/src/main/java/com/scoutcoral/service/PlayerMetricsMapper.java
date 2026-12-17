@@ -164,7 +164,10 @@ public final class PlayerMetricsMapper {
                 resolveConfidence(stint, p),
                 resolveDataSource(stint, p),
                 resolveSourceNote(stint, p),
-                p.isYouthPromoted()
+                p.isYouthPromoted(),
+                p.getInjuryCountRecent(),
+                p.getLastInjuryDate(),
+                p.getLastInjuryReason()
         );
     }
 }

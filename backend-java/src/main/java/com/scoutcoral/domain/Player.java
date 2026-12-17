@@ -55,6 +55,15 @@ public class Player {
     @Column(name = "is_youth_promoted", nullable = false)
     private boolean isYouthPromoted = false;
 
+    @Column(name = "injury_count_recent", nullable = false)
+    private int injuryCountRecent = 0;
+
+    @Column(name = "last_injury_date")
+    private LocalDate lastInjuryDate;
+
+    @Column(name = "last_injury_reason", length = 160)
+    private String lastInjuryReason;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -72,5 +81,8 @@ public class Player {
     public String getDataSource() { return dataSource; }
     public String getSourceNote() { return sourceNote; }
     public boolean isYouthPromoted() { return isYouthPromoted; }
+    public int getInjuryCountRecent() { return injuryCountRecent; }
+    public LocalDate getLastInjuryDate() { return lastInjuryDate; }
+    public String getLastInjuryReason() { return lastInjuryReason; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

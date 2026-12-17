@@ -8,5 +8,6 @@ public record PlayerComparisonResponse(
         List<SquadPlayerDto> incumbentPlayersInPosition,
         String existingAnalystNotes,
         List<MetricPercentileDto> metricPercentiles,
-        TacticalArchetypeDto tacticalArchetype
+        TacticalArchetypeDto tacticalArchetype,
+        String existingVideoUrl
 ) {}

@@ -334,6 +334,7 @@ function AppContent() {
         analystNotes: item.analystNotes ?? undefined,
         consultedSalaryRange: item.consultedSalaryRange ?? null,
         negotiationStage: item.negotiationStage ?? null,
+        videoUrl: item.videoUrl ?? null,
       });
       setShortlist((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
       showToast(
@@ -367,6 +368,8 @@ function AppContent() {
         patch.negotiationStage !== undefined
           ? patch.negotiationStage
           : (item.negotiationStage ?? null);
+      const nextVideoUrl =
+        patch.videoUrl !== undefined ? patch.videoUrl : (item.videoUrl ?? null);
 
       const updated = await scoutApi.upsertShortlist({
         clubNeedId: item.clubNeedId,
@@ -375,9 +378,16 @@ function AppContent() {
         analystNotes: item.analystNotes ?? undefined,
         consultedSalaryRange: nextSalary,
         negotiationStage: nextStage,
+        videoUrl: nextVideoUrl,
       });
       setShortlist((prev) => prev.map((row) => (row.id === item.id ? updated : row)));
-      showToast(`Dados privados de ${item.playerName} salvos.`);
+      showToast(
+        patch.videoUrl !== undefined
+          ? nextVideoUrl
+            ? `Link de vídeo de ${item.playerName} salvo.`
+            : `Link de vídeo de ${item.playerName} removido.`
+          : `Dados privados de ${item.playerName} salvos.`
+      );
     } catch (err) {
       setError(toAppError(err));
     } finally {

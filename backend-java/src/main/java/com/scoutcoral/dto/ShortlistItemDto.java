@@ -15,5 +15,6 @@ public record ShortlistItemDto(
         String analystNotes,
         String consultedSalaryRange,
         String negotiationStage,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String videoUrl
 ) {}

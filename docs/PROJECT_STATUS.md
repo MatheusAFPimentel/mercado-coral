@@ -12,7 +12,7 @@
 | **Backend API** | `backend-java/` | Java 21, Spring Boot 3.4, Spring Data JPA, Spring Security (JWT HS256 + BCrypt), Flyway, OpenAPI/Swagger | Motor de `FitScore`, diagnóstico multi-temporada do elenco, percentis reais da Série B, arquétipo tático, busca rápida no Radar, auth público e API REST RFC 7807. |
 | **Frontend SaaS** | `frontend/` | React 18, TypeScript, Vite, Tailwind CSS 4, Lucide Icons | AppShell em 3 passos, Campinho Protagonista + Simulador `Elenco Atual × XI Projetado`, Radar Unificado (Busca + Lista + Gráfico de Quadrantes), Dossiê Executivo PDF (`@media print`), Shortlist pessoal e Login público. |
 | **ETL & Dados** | `etl-python/` | Python 3.13, `httpx`, `psycopg`, `pytest` | Ingestão real da **API-Football v3**, normalização de posições, extração dos 9 KPIs modernos e geração de migrações/cargas idempotentes. |
-| **Banco de Dados** | `docker-compose.yml` + Flyway `V1`–`V15` | H2 (modo PostgreSQL local) / PostgreSQL 16 (produção) | 11 tabelas normalizadas com proveniência explícita (`data_confidence`, `data_source`, `source_note`), `users`, campos privados na Shortlist (`V11`), higienização UTF-8/espaços (`V12`–`V14`), refresh 2026 da Série C (`V13`) e expansão Série C + Estaduais 2026 (`V15`). |
+| **Banco de Dados** | `docker-compose.yml` + Flyway `V1`–`V18` | H2 (modo PostgreSQL local) / PostgreSQL 16 (produção) | 11 tabelas normalizadas com proveniência explícita, `users`, Shortlist privada + `video_url` (`V11`/`V18`), recém-contratados + Base Sub-20 (`V16`), Mercado Sul-Americano (`V17`) e DM/Lesões reais (`V18`). |
 
 ---
 
@@ -56,8 +56,8 @@
   npm run dev
   ```
 - **Testes automatizados (última bateria 100% verde):**
-  - Backend Java: `mvn test` → **37/37 passaram**
-  - ETL Python: `.\.venv\Scripts\pytest.exe -v` → **15/15 passaram**
+  - Backend Java: `mvn test` → **41/41 passaram**
+  - ETL Python: `.\.venv\Scripts\pytest.exe -v` → **25/25 passaram**
   - Frontend: `npm run build` (`tsc -b && vite build`) → **0 erros**
 
 ---

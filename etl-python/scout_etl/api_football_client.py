@@ -66,6 +66,10 @@ class ApiFootballClient:
         """Fetch player transfers involving the specified team from /transfers."""
         return self._get("/transfers", params={"team": team_id}).get("response", [])
 
+    def fetch_injuries(self, league_id: int, season: int) -> list[dict[str, Any]]:
+        """Fetch player injuries/absences for a league and season from /injuries."""
+        return self._get("/injuries", params={"league": league_id, "season": season}).get("response", [])
+
     def fetch_standings(self, league_id: int, season: int) -> list[dict[str, Any]]:
         return self._get(
             "/standings", params={"league": league_id, "season": season}

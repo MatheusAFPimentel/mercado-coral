@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ClipboardList,
   Info,
+  Play,
   Printer,
   Shield,
   ShieldCheck,
@@ -34,6 +36,9 @@ import {
   DataConfidenceBadge,
   DeltaPill,
   FitScoreBadge,
+  formatIsoDatePtBr,
+  isValidVideoUrl,
+  MedicalRiskBadge,
   MetricLabel,
   MinutesBar,
   PreContractBadge,
@@ -173,6 +178,7 @@ export function PlayerComparePage({
         playerId: comparison.candidate.playerId,
         status,
         analystNotes: notes.trim() || comparison.candidate.breakdown.explanation,
+        videoUrl: comparison.existingVideoUrl ?? undefined,
       });
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
@@ -273,6 +279,11 @@ export function PlayerComparePage({
   const isPositiveHeadline = fitHeadline
     ? fitHeadline.toLowerCase().startsWith("puxou") || candidate.fitScore >= 80
     : candidate.fitScore >= 80;
+  const validVideoUrl = isValidVideoUrl(comparison.existingVideoUrl)
+    ? comparison.existingVideoUrl.trim()
+    : null;
+  const injuryCount = candidate.injuryCountRecent ?? 0;
+  const formattedLastInjuryDate = formatIsoDatePtBr(candidate.lastInjuryDate);
 
   return (
     <div className="space-y-5">
@@ -327,6 +338,17 @@ export function PlayerComparePage({
               ))}
             </select>
           </label>
+          {validVideoUrl && (
+            <a
+              href={validVideoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 transition hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Assistir vídeo ↗
+            </a>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
@@ -360,6 +382,11 @@ export function PlayerComparePage({
                   club={candidate.lastTransferClub}
                   date={candidate.lastTransferDate}
                   note={candidate.lastTransferNote}
+                />
+                <MedicalRiskBadge
+                  injuryCountRecent={candidate.injuryCountRecent}
+                  lastInjuryReason={candidate.lastInjuryReason}
+                  lastInjuryDate={candidate.lastInjuryDate}
                 />
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
                   {candidate.primaryPosition}
@@ -461,6 +488,61 @@ export function PlayerComparePage({
               </div>
             )}
           </div>
+        </div>
+      </Card>
+
+      {/* Compact Medical History Block (DM — API-Football) */}
+      <Card className="print-avoid-break px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <Activity
+              className={`h-4 w-4 shrink-0 ${
+                injuryCount >= 2
+                  ? "text-rose-600"
+                  : injuryCount > 0
+                    ? "text-amber-600"
+                    : "text-slate-500"
+              }`}
+              aria-hidden="true"
+            />
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800">
+              Histórico Médico (DM — API-Football)
+            </h3>
+          </div>
+
+          {injuryCount > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold tabular-nums ${
+                  injuryCount >= 2
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-amber-200 bg-amber-50 text-amber-800"
+                }`}
+              >
+                {injuryCount === 1
+                  ? "1 registro recente"
+                  : `${injuryCount} registros recentes`}
+              </span>
+              {(candidate.lastInjuryReason?.trim() || formattedLastInjuryDate) && (
+                <span className="text-slate-700">
+                  Última ocorrência:{" "}
+                  <strong className="font-semibold text-slate-900">
+                    {candidate.lastInjuryReason?.trim() || "Motivo não informado"}
+                  </strong>
+                  {formattedLastInjuryDate ? (
+                    <span className="tabular-nums text-slate-600">
+                      {" "}
+                      em {formattedLastInjuryDate}
+                    </span>
+                  ) : null}
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+              Sem lesões registradas na API-Football
+            </span>
+          )}
         </div>
       </Card>
 

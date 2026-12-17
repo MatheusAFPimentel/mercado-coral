@@ -108,6 +108,58 @@ function formatMonthYearPtBr(isoDate?: string | null): string | null {
   return `${match[2]}/${match[1]}`;
 }
 
+export function formatIsoDatePtBr(isoDate?: string | null): string | null {
+  if (!isoDate) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return null;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function isValidVideoUrl(url?: string | null): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return /^https:\/\/[^\s<>"']{4,490}$/.test(trimmed);
+}
+
+export function MedicalRiskBadge({
+  injuryCountRecent,
+  lastInjuryReason,
+  lastInjuryDate,
+}: {
+  injuryCountRecent?: number;
+  lastInjuryReason?: string | null;
+  lastInjuryDate?: string | null;
+}) {
+  if (!injuryCountRecent || injuryCountRecent < 2) {
+    return null;
+  }
+
+  const formattedDate = formatIsoDatePtBr(lastInjuryDate);
+  const reasonText = lastInjuryReason?.trim();
+
+  let detail = "";
+  if (reasonText && formattedDate) {
+    detail = `Último: ${reasonText} em ${formattedDate}`;
+  } else if (reasonText) {
+    detail = `Último: ${reasonText}`;
+  } else if (formattedDate) {
+    detail = `Último registro em ${formattedDate}`;
+  }
+
+  const label = `DM: ${injuryCountRecent} registros`;
+  const tooltip = detail ? `${label} — ${detail}` : label;
+
+  return (
+    <span
+      title={tooltip}
+      aria-label={tooltip}
+      className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 whitespace-nowrap cursor-help"
+    >
+      {label}
+    </span>
+  );
+}
+
 export function RecentlyTransferredBadge({
   recentlyTransferred,
   club,

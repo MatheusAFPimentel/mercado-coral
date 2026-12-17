@@ -114,6 +114,23 @@ _IGNORED_TRANSFER_TYPES: frozenset[str] = frozenset({
     "retirement",
 })
 
+_NON_MEDICAL_INJURY_KEYWORDS: tuple[str, ...] = (
+    "red card",
+    "yellow card",
+    "suspended",
+    "suspension",
+    "coach's decision",
+    "coach decision",
+    "disciplinary",
+    "inactive",
+    "not in squad",
+    "ineligible",
+    "international duty",
+    "national selection",
+    "personal reason",
+    "rest",
+)
+
 
 @dataclass(frozen=True)
 class TransferRecord:
@@ -123,6 +140,69 @@ class TransferRecord:
     transfer_date: str
     transfer_club: str
     transfer_note: str
+
+
+@dataclass(frozen=True)
+class InjuryRecord:
+    """Aggregated real medical injury history extracted from API-Football v3 /injuries."""
+
+    player_external_id: str
+    injury_count_recent: int
+    last_injury_date: str
+    last_injury_reason: str
+
+
+def is_real_medical_injury_reason(raw_reason: str | None) -> bool:
+    """Return True only for genuine medical injuries/illnesses, excluding suspensions and coach decisions."""
+    cleaned = clean_display_name(raw_reason)
+    if not cleaned:
+        return False
+    lowered = cleaned.lower()
+    return not any(keyword in lowered for keyword in _NON_MEDICAL_INJURY_KEYWORDS)
+
+
+def extract_medical_injuries(entries: list[dict[str, Any]]) -> list[InjuryRecord]:
+    """
+    Aggregate genuine medical injury records per player from API-Football /injuries responses.
+    Excludes card suspensions and non-medical absences, counts distinct injury dates per player,
+    and keeps the most recent injury date and reason (truncated safely to 160 chars).
+    """
+    by_player: dict[str, dict[date, str]] = {}
+    for entry in entries:
+        player_raw = entry.get("player") or {}
+        player_id = player_raw.get("id")
+        if not player_id:
+            continue
+        reason = clean_display_name(player_raw.get("reason"))
+        if not is_real_medical_injury_reason(reason):
+            continue
+
+        fixture_raw = entry.get("fixture") or {}
+        raw_date = str(fixture_raw.get("date") or "").strip()[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", raw_date):
+            continue
+        try:
+            parsed_date = date.fromisoformat(raw_date)
+        except ValueError:
+            continue
+
+        player_ext_id = f"apifb-player-{int(player_id)}"
+        date_map = by_player.setdefault(player_ext_id, {})
+        date_map[parsed_date] = reason[:160]
+
+    records: list[InjuryRecord] = []
+    for player_ext_id in sorted(by_player.keys()):
+        date_map = by_player[player_ext_id]
+        latest_date = max(date_map.keys())
+        records.append(
+            InjuryRecord(
+                player_external_id=player_ext_id,
+                injury_count_recent=len(date_map),
+                last_injury_date=latest_date.isoformat(),
+                last_injury_reason=date_map[latest_date],
+            )
+        )
+    return records
 
 
 def clean_display_name(raw: str | None, fallback: str = "") -> str:

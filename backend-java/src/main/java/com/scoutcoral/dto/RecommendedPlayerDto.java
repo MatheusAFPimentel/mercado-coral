@@ -63,5 +63,8 @@ public record RecommendedPlayerDto(
         boolean recentlyTransferred,
         LocalDate lastTransferDate,
         String lastTransferClub,
-        String lastTransferNote
+        String lastTransferNote,
+        int injuryCountRecent,
+        LocalDate lastInjuryDate,
+        String lastInjuryReason
 ) {}

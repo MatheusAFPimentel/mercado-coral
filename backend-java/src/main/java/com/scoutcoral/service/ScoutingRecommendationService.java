@@ -690,15 +690,38 @@ public class ScoutingRecommendationService {
         boolean recentlyTransferred = lastTransferDate != null
                 && !lastTransferDate.isBefore(today.minusDays(RECENT_TRANSFER_WINDOW_DAYS));
 
+        int injuryCountRecent = player.getInjuryCountRecent();
+        LocalDate lastInjuryDate = player.getLastInjuryDate();
+        String lastInjuryReason = player.getLastInjuryReason();
+
         ScoreBreakdownDto breakdown = scoreResult.breakdown();
-        if (recentlyTransferred) {
+        boolean hasMedicalAlert = injuryCountRecent >= 2;
+        if (recentlyTransferred || hasMedicalAlert) {
             List<String> updatedRiskAlerts = new ArrayList<>(breakdown.riskAlerts());
-            String clubLabel = (lastTransferClub != null && !lastTransferClub.isBlank())
-                    ? lastTransferClub
-                    : stint.getClub().getName();
-            updatedRiskAlerts.add(
-                    "Recém-contratado por " + clubLabel + " (" + lastTransferDate.format(BR_DATE_FORMAT) + ") — baixa viabilidade no curto prazo"
-            );
+            if (recentlyTransferred) {
+                String clubLabel = (lastTransferClub != null && !lastTransferClub.isBlank())
+                        ? lastTransferClub
+                        : stint.getClub().getName();
+                updatedRiskAlerts.add(
+                        "Recém-contratado por " + clubLabel + " (" + lastTransferDate.format(BR_DATE_FORMAT) + ") — baixa viabilidade no curto prazo"
+                );
+            }
+            if (hasMedicalAlert) {
+                String reasonLabel = (lastInjuryReason != null && !lastInjuryReason.isBlank())
+                        ? lastInjuryReason
+                        : "Lesão";
+                if (lastInjuryDate != null) {
+                    updatedRiskAlerts.add(
+                            "Histórico recente de DM: " + injuryCountRecent
+                                    + " registros na API-Football (último: " + reasonLabel
+                                    + " em " + lastInjuryDate.format(BR_DATE_FORMAT) + ")"
+                    );
+                } else {
+                    updatedRiskAlerts.add(
+                            "Histórico recente de DM: " + injuryCountRecent + " registros na API-Football"
+                    );
+                }
+            }
             breakdown = new ScoreBreakdownDto(
                     breakdown.minutesScore(),
                     breakdown.productionScore(),
@@ -774,7 +797,10 @@ public class ScoutingRecommendationService {
                 recentlyTransferred,
                 lastTransferDate,
                 lastTransferClub,
-                lastTransferNote
+                lastTransferNote,
+                injuryCountRecent,
+                lastInjuryDate,
+                lastInjuryReason
         );
     }
 

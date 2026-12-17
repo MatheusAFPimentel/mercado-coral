@@ -47,5 +47,8 @@ public record SquadPlayerDto(
         DataConfidence dataConfidence,
         String dataSource,
         String sourceNote,
-        boolean youthPromoted
+        boolean youthPromoted,
+        int injuryCountRecent,
+        LocalDate lastInjuryDate,
+        String lastInjuryReason
 ) {}

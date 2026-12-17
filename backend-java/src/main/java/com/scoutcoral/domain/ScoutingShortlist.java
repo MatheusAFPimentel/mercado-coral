@@ -46,6 +46,9 @@ public class ScoutingShortlist {
     @Column(name = "negotiation_stage", length = 40)
     private String negotiationStage;
 
+    @Column(name = "video_url", length = 500)
+    private String videoUrl;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
@@ -68,6 +71,8 @@ public class ScoutingShortlist {
     public void setConsultedSalaryRange(String consultedSalaryRange) { this.consultedSalaryRange = consultedSalaryRange; }
     public String getNegotiationStage() { return negotiationStage; }
     public void setNegotiationStage(String negotiationStage) { this.negotiationStage = negotiationStage; }
+    public String getVideoUrl() { return videoUrl; }
+    public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }
