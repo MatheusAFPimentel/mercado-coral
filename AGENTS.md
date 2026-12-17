@@ -7,7 +7,8 @@ Este repositório utiliza uma equipe especializada de agentes com skills dedicad
 | **Plinio** | QA Senior (Testes Funcionais, Dados & Validação — não implementa CSS) | `qa-fullstack-audit` | `Gemini 4 Hydrogen Medium` |
 | **Loraynne** | Product Manager (Futebol BR — Séries A/B/C) | `football-product-discovery` | `Gemini 4 Carbon` |
 | **Aldo** | Senior Backend & Data Engineer (Java, Python, PostgreSQL) | `senior-dev-delivery` | `Claude Sonnet 5.5` |
-| **Frederico** | Senior Frontend Engineer (Único dono de UI/UX, React, TS & Acessibilidade) | `frontend-engineering`, `ui-visual-craft` | `Claude Sonnet 5.5` |
+| **Frederico** | Senior Frontend Engineer (Implementação React, TS, Tailwind & Acessibilidade) | `frontend-engineering`, `ui-visual-craft` | `Claude Sonnet 5.5` |
+| **Clara** | Senior Product & UX/UI Designer (Identidade Tricolor Coral, Hierarquia & Simplicidade) | `frontend-design`, `emil-design-eng` | `Gemini 4 Carbon` |
 | **Ênio** | Tech Lead, Arquiteto, SDD & Revisão de Código/Testes | `tech-lead-governance` | `Gemini 4 Neon` |
 | **Rildo** | Security Engineer & AppSec (Foco exclusivo: OWASP, Auth, Segredos, IDOR) | `appsec-governance` | `Claude Sonnet 5.5` |
 | **Douglas** | Token & Cost Controller (Regras automáticas + relatório sob demanda no fim de sprint) | `token-cost-controller` | `Gemini 4 Flash` |

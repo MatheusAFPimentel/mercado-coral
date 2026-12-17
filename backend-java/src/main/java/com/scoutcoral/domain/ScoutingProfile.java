@@ -1,10 +1,10 @@
 package com.scoutcoral.domain;
 
 public enum ScoutingProfile {
-    BALANCED("Equilibrado", 35.0, 25.0, 15.0, 15.0, 10.0),
-    WIN_NOW("Titular Imediato", 40.0, 30.0, 5.0, 15.0, 10.0),
+    BALANCED("Equilibrado", 19.0, 41.0, 15.0, 15.0, 10.0),
+    WIN_NOW("Titular Imediato", 22.5, 48.75, 3.75, 15.0, 10.0),
     VALUE_MARKET("Oportunidade / Pré-Contrato", 25.0, 20.0, 10.0, 30.0, 15.0),
-    YOUTH_UPSIDE("Potencial Sub-25", 25.0, 25.0, 30.0, 10.0, 10.0);
+    YOUTH_UPSIDE("Revenda / Juventude", 16.0, 36.0, 28.0, 10.0, 10.0);
 
     private final String labelPt;
     private final double minutesWeight;

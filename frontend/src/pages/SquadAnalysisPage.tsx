@@ -1,7 +1,10 @@
 import { useState } from "react";
 import {
+  Activity,
   ArrowRight,
-  Clock,
+  Calendar,
+  CheckCircle2,
+  HelpCircle,
   Pencil,
   Plus,
   Search,
@@ -31,6 +34,7 @@ import {
   DataConfidenceBadge,
   DataSourceLegend,
   FootBadge,
+  MedicalRiskBadge,
   MetricLabel,
   MinutesBar,
   PriorityBadge,
@@ -51,6 +55,7 @@ interface Props {
 
 type SquadSubTab = "pitch" | "gaps" | "players" | "needs";
 type SquadOriginFilter = "all" | "pro" | "youth";
+type CompetitionLens = "serie_b" | "pernambucano";
 
 const DEFAULT_FORM: ClubNeedPayload = {
   position: "LAT",
@@ -77,6 +82,8 @@ export function SquadAnalysisPage({
   );
 
   const [activeSubTab, setActiveSubTab] = useState<SquadSubTab>("pitch");
+  const [lens, setLens] = useState<CompetitionLens>("serie_b");
+  const [showClassificationHelp, setShowClassificationHelp] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingNeedId, setEditingNeedId] = useState<number | null>(null);
   const [form, setForm] = useState<ClubNeedPayload>(DEFAULT_FORM);
@@ -88,8 +95,27 @@ export function SquadAnalysisPage({
   const [squadSearch, setSquadSearch] = useState<string>("");
   const [originFilter, setOriginFilter] = useState<SquadOriginFilter>("all");
 
-  const youthCount = analysis.players.filter((p) => p.youthPromoted === true).length;
-  const proCount = analysis.players.length - youthCount;
+  const localYouthCount = analysis.players.filter((p) => p.youthPromoted === true).length;
+  const youthCount = analysis.youthCount ?? localYouthCount;
+  const proCount = Math.max(0, analysis.squadSize - youthCount);
+  const localMedicalAlertCount = analysis.players.filter(
+    (p) => (p.injuryCountRecent ?? 0) >= 2
+  ).length;
+  const medicalAlertCount = analysis.medicalAlertCount ?? localMedicalAlertCount;
+  const readyXiCount =
+    analysis.readyXiCount ??
+    Math.min(
+      11,
+      analysis.players.filter(
+        (p) =>
+          !p.youthPromoted &&
+          (p.hasOfficialStats || (p.prevSeasonMinutes ?? 0) >= 900) &&
+          (p.injuryCountRecent ?? 0) < 3
+      ).length
+    );
+  const highGapLabels = analysis.positionGaps
+    .filter((g) => g.gapSeverity === "HIGH")
+    .map((g) => g.position);
   const normalizedSearch = squadSearch.trim().toLowerCase();
   const filteredPlayers = analysis.players.filter((p) => {
     if (originFilter === "youth" && !p.youthPromoted) return false;
@@ -223,85 +249,188 @@ export function SquadAnalysisPage({
 
   return (
     <div className="space-y-5">
-      {/* Page Title */}
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">
-          Raio-X do Elenco — {analysis.club.name}
-        </h1>
-        <p className="mt-0.5 text-sm text-slate-600">
-          Diagnóstico automático por setor, elenco da temporada 2027 e metas prioritárias de contratação.
-        </p>
+      {/* Page Title + Competition Lens Selector */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
+            Raio-X do Elenco — {analysis.club.name}
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-600">
+            Diagnóstico do elenco para a temporada 2027 com régua competitiva real.
+          </p>
+        </div>
+
+        {/* Seletor de Lente: Série B 2027 (Foco Principal) | Pernambucano 2027 (Turno Frevo) */}
+        <div
+          role="group"
+          aria-label="Lente de competição do Raio-X"
+          className="inline-flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto"
+        >
+          <button
+            type="button"
+            aria-pressed={lens === "serie_b"}
+            onClick={() => setLens("serie_b")}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
+              lens === "serie_b"
+                ? "bg-[#0B0D10] text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Série B 2027 <span className="hidden sm:inline font-normal opacity-80">(Foco Principal)</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={lens === "pernambucano"}
+            onClick={() => setLens("pernambucano")}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
+              lens === "pernambucano"
+                ? "bg-[#D91E2A] text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Pernambucano 2027 <span className="hidden sm:inline font-normal opacity-90">(Turno Frevo)</span>
+          </button>
+        </div>
       </div>
 
-      {/* 4 Compact KPIs */}
+      {/* Pernambucano 2027 (Turno Frevo) Contextual Lens Panel */}
+      {lens === "pernambucano" && (
+        <Card className="border-red-200/80 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#D91E2A]">
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-[#0B0D10]">
+                  Lente Estadual — Pernambucano 2027 (Turno Frevo · 02/01 a 13/03)
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Como o elenco atual ({proCount} Pro + {youthCount} Base Sub-20) segura o calendário estadual antes da Série B.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3">
+              <p className="text-xs font-bold text-emerald-900">
+                Jogos contra times do interior — Rotação com a Base Sub-20
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-emerald-900/85">
+                Os <strong>{youthCount} promovidos da Base Sub-20</strong> dão fôlego para rodar peças na maratona de janeiro/fevereiro, poupando titulares e testando minutagem sem comprometer a classificação.
+              </p>
+            </div>
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3">
+              <p className="text-xs font-bold text-amber-950">
+                Clássicos (Sport · Náutico · Retrô) — Régua de Série B
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-amber-950/85">
+                Nos confrontos diretos, o sarrafo já sobe para nível nacional: hoje o time conta com{" "}
+                <strong>{readyXiCount}/11 titulares prontos</strong>
+                {highGapLabels.length > 0
+                  ? ` e carências imediatas em ${highGapLabels.join(", ")}.`
+                  : " e boa cobertura titular."}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* 4 Clean KPIs in Barlow Condensed (.font-display) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {/* KPI 1: XI Pronto */}
         <Card className="p-4">
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Elenco Atual</span>
+            <MetricLabel
+              label="XI Pronto"
+              tooltip="Vagas do XI titular preenchidas por atletas profissionais com ritmo recente e sem alerta severo de DM (< 3 registros)."
+              className="text-[11px] font-semibold uppercase tracking-wider"
+            />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
+            {readyXiCount}
+            <span className="text-xl font-semibold text-slate-400">/11</span>
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            {lens === "pernambucano" ? "Força máxima p/ clássicos" : "Titulares pro p/ Série B"}
+          </p>
+        </Card>
+
+        {/* KPI 2: Carências Críticas (Clickable to open Carências tab) */}
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("gaps")}
+          aria-label={`Ver ${highGaps} carências críticas por setor`}
+          className={`group rounded-2xl border p-4 text-left shadow-xs transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+            highGaps > 0
+              ? "border-red-200 bg-red-50/50 hover:border-[#D91E2A] hover:bg-red-50"
+              : "border-slate-200 bg-white hover:border-slate-300"
+          }`}
+        >
+          <div className="flex items-center justify-between text-[#D91E2A]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">
+              Carências Críticas
+            </span>
+            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#D91E2A]">
+            {highGaps}
+          </p>
+          <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 group-hover:underline">
+            <span>Ver carências por setor</span>
+            <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </p>
+        </button>
+
+        {/* KPI 3: Elenco (Pro · Base) */}
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-slate-600">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Elenco</span>
             <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
           </div>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
             {analysis.squadSize}
           </p>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Prateleira {analysis.club.budgetTier}/5
+          <p className="mt-1 text-xs font-medium tabular-nums text-slate-600">
+            {proCount} Pro · {youthCount} Base
           </p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Idade Média</span>
-            <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
-          </div>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
-            {analysis.averageAge !== null ? (
-              <>
-                {analysis.averageAge.toFixed(1)}{" "}
-                <span className="text-sm font-medium text-slate-600">anos</span>
-              </>
-            ) : (
-              "—"
-            )}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-600">
-            {analysis.averageAge !== null ? "PE + Série B" : "Aguardando API-Football"}
-          </p>
-        </Card>
-
+        {/* KPI 4: Nota Média (ponderada) + Discreet DM Alert */}
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2 text-slate-600">
             <MetricLabel
-              label="Nota Média do Elenco"
-              tooltip="Média das notas oficiais da API-Football dos atletas do elenco com estatísticas importadas"
+              label="Nota Média"
+              tooltip="Média oficial da API-Football ponderada pelos minutos jogados de cada atleta do elenco."
               className="text-[11px] font-semibold uppercase tracking-wider"
             />
             <Star className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
           </div>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
             {analysis.averageRating != null ? formatDecimalPtBr(analysis.averageRating, 2) : "—"}
           </p>
-          <p className="mt-0.5 text-xs tabular-nums text-slate-600">
-            {analysis.officialStatsCount}/{analysis.squadSize} atletas com dados oficiais
-          </p>
-        </Card>
-
-        <Card className="border-red-200 bg-red-50/40 p-4">
-          <div className="flex items-center justify-between text-red-700">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">
-              Carências Críticas
-            </span>
-            <ShieldAlert className="h-4 w-4 text-red-600" aria-hidden="true" />
-          </div>
-          <p className="mt-1.5 text-2xl font-bold tabular-nums text-red-700">{highGaps}</p>
-          <p className="mt-0.5 text-xs text-red-700">Prioridade alta</p>
+          {medicalAlertCount > 0 ? (
+            <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-rose-700">
+              <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>
+                DM: {medicalAlertCount} {medicalAlertCount === 1 ? "atleta" : "atletas"} em atenção
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1 text-xs tabular-nums text-slate-600">
+              {analysis.officialStatsCount}/{analysis.squadSize} com dados oficiais
+            </p>
+          )}
         </Card>
       </div>
 
-      {/* 4 Internal Sub-Tabs */}
+      {/* 4 Clean Underline Sub-Tabs with Coral Indicator */}
       <div
         role="tablist"
         aria-label="Seções do Raio-X do Elenco"
-        className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2"
+        className="flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-200"
       >
         {subTabs.map((tab) => {
           const selected = activeSubTab === tab.id;
@@ -314,10 +443,10 @@ export function SquadAnalysisPage({
               aria-selected={selected}
               aria-controls={`squad-panel-${tab.id}`}
               onClick={() => setActiveSubTab(tab.id)}
-              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+              className={`-mb-px border-b-2 pb-2.5 pt-1 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:text-sm ${
                 selected
-                  ? "border-slate-900 bg-slate-900 text-white shadow-xs"
-                  : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hover:text-slate-900"
+                  ? "border-[#D91E2A] text-[#0B0D10]"
+                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900"
               }`}
             >
               {tab.label}
@@ -334,49 +463,75 @@ export function SquadAnalysisPage({
           aria-labelledby="squad-tab-gaps"
           className="space-y-3"
         >
-          <div
-            role="note"
-            aria-label="Como o Raio-X classifica cada setor"
-            className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3"
-          >
-            <p className="text-xs font-semibold text-slate-800">
-              Como o Raio-X classifica cada setor
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-600">
+              Régua Série B 2027: setores de 2 titulares (ZAG, LAT, PON) exigem 2 confiáveis + reposição; Base Sub-20 conta na rotação.
             </p>
-            <ul className="mt-2 grid gap-2 text-xs leading-relaxed text-slate-600 md:grid-cols-3 md:gap-4">
-              <li className="flex items-start gap-2">
-                <span
-                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600"
-                  aria-hidden="true"
-                />
-                <span>
-                  <strong className="font-semibold text-slate-800">Titular consolidado:</strong>{" "}
-                  &ge; 45% dos minutos em 2026 <strong>ou</strong> histórico forte em 2025 (&ge;
-                  1.500 min) com titularidade em 2026.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span
-                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500"
-                  aria-hidden="true"
-                />
-                <span>
-                  <strong className="font-semibold text-slate-800">Atenção:</strong> titular vindo
-                  de poucos minutos em 2026 (validar ritmo/lesão), setor envelhecido ou atletas
-                  ainda sem stats.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span
-                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600"
-                  aria-hidden="true"
-                />
-                <span>
-                  <strong className="font-semibold text-slate-800">Carência Alta:</strong> nenhum
-                  atleta com minutagem consolidada em 2025–2026 ou falta de reposição.
-                </span>
-              </li>
-            </ul>
+            <button
+              type="button"
+              onClick={() => setShowClassificationHelp((prev) => !prev)}
+              aria-expanded={showClassificationHelp}
+              aria-controls="raiox-classification-popover"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <span>Como o Raio-X classifica</span>
+            </button>
           </div>
+
+          {showClassificationHelp && (
+            <div
+              id="raiox-classification-popover"
+              role="note"
+              aria-label="Como o Raio-X classifica cada setor"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-900">
+                  Critérios do Raio-X (Série B 2027)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowClassificationHelp(false)}
+                  aria-label="Fechar explicação dos critérios"
+                  className="rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <ul className="mt-2 grid gap-2 text-xs leading-relaxed text-slate-600 md:grid-cols-3 md:gap-4">
+                <li className="flex items-start gap-2">
+                  <span
+                    className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="font-semibold text-slate-800">Titular consolidado:</strong>{" "}
+                    atleta profissional com &ge; 45% dos minutos em 2026 <strong>ou</strong> histórico forte em 2025 (&ge; 1.500 min).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span
+                    className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="font-semibold text-slate-800">Atenção:</strong> titular vindo
+                    de poucos minutos em 2026 (validar ritmo/DM) ou cobertura curta sem reserva pronto.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span
+                    className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#D91E2A]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="font-semibold text-slate-800">Carência Alta:</strong> falta titular confiável para a régua da Série B (setores de 2 vagas exigem ao menos 2 titulares prontos).
+                  </span>
+                </li>
+              </ul>
+            </div>
+          )}
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {analysis.positionGaps.map((gap) => {
@@ -601,6 +756,11 @@ export function SquadAnalysisPage({
                                   youthPromoted={player.youthPromoted}
                                   note={player.sourceNote}
                                 />
+                                <MedicalRiskBadge
+                                  injuryCountRecent={player.injuryCountRecent}
+                                  lastInjuryReason={player.lastInjuryReason}
+                                  lastInjuryDate={player.lastInjuryDate}
+                                />
                               </div>
                               <div className="text-[11px] font-normal text-slate-600">
                                 {player.competitionName}
@@ -634,12 +794,16 @@ export function SquadAnalysisPage({
                               className={`text-[11px] whitespace-nowrap ${
                                 player.hasOfficialStats
                                   ? "font-medium text-emerald-700"
-                                  : "text-slate-500"
+                                  : player.youthPromoted
+                                    ? "font-medium text-emerald-700"
+                                    : "text-slate-500"
                               }`}
                             >
                               {player.hasOfficialStats
                                 ? "Stats 2026: API-Football"
-                                : "Sem stats 2026"}
+                                : player.youthPromoted
+                                  ? "Base Sub-20 (rotação)"
+                                  : "Sem stats 2026"}
                             </span>
                           </div>
                         </td>

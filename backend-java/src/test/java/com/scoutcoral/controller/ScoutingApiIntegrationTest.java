@@ -85,6 +85,9 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.averageRating").isNumber())
                 .andExpect(jsonPath("$.averageRating", allOf(greaterThan(0.0), lessThanOrEqualTo(10.0))))
                 .andExpect(jsonPath("$.officialStatsCount").value(17))
+                .andExpect(jsonPath("$.readyXiCount", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(11))))
+                .andExpect(jsonPath("$.youthCount").value(6))
+                .andExpect(jsonPath("$.medicalAlertCount", greaterThanOrEqualTo(0)))
                 .andExpect(jsonPath("$.positionGaps", hasSize(7)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("LOW")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].reliablePlayers", contains(2)))
@@ -1658,5 +1661,116 @@ class ScoutingApiIntegrationTest {
                 assertThat(rec.get("breakdown").get("fitHeadline").asText()).doesNotContain("Série C");
             }
         }
+    }
+
+    @Test
+    void shouldApplyProfessionalFitScoreCalibrationAndRaioX20Metrics() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Validate Raio-X 2.0 fields (readyXiCount, youthCount, medicalAlertCount, weighted averageRating, 2-starter rule)
+        mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.youthCount").value(6))
+                .andExpect(jsonPath("$.medicalAlertCount", greaterThanOrEqualTo(0)))
+                .andExpect(jsonPath("$.readyXiCount").value(4))
+                .andExpect(jsonPath("$.averageRating").value(6.46))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'ZAG')].gapSeverity", contains("HIGH")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'ZAG')].reliablePlayers", contains(1)))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("LOW")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].gapSeverity", contains("MEDIUM")));
+
+        // 2. Validate professional FitScore weights across BALANCED, WIN_NOW, YOUTH_UPSIDE
+        MvcResult balRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("profile", "BALANCED")
+                        .param("marketScope", "SOUTH_AMERICA")
+                        .param("maxAge", "35")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode balRecs = objectMapper.readTree(balRes.getResponse().getContentAsString()).get("recommendations");
+        assertThat(balRecs).isNotEmpty();
+        JsonNode balBd = balRecs.get(0).get("breakdown");
+        assertThat(balBd.get("productionMaxWeight").asDouble()).isEqualTo(54.67);
+        assertThat(balBd.get("minutesMaxWeight").asDouble()).isEqualTo(25.33);
+        assertThat(balBd.get("ageMaxWeight").asDouble()).isEqualTo(20.0);
+
+        MvcResult winRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("profile", "WIN_NOW")
+                        .param("marketScope", "SERIE_B")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode winBd = objectMapper.readTree(winRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("breakdown");
+        assertThat(winBd.get("productionMaxWeight").asDouble()).isEqualTo(65.0);
+        assertThat(winBd.get("minutesMaxWeight").asDouble()).isEqualTo(30.0);
+        assertThat(winBd.get("ageMaxWeight").asDouble()).isEqualTo(5.0);
+
+        MvcResult youthRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("profile", "YOUTH_UPSIDE")
+                        .param("marketScope", "SERIE_B")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode youthBd = objectMapper.readTree(youthRes.getResponse().getContentAsString())
+                .get("recommendations").get(0).get("breakdown");
+        assertThat(youthBd.get("productionMaxWeight").asDouble()).isEqualTo(45.0);
+        assertThat(youthBd.get("minutesMaxWeight").asDouble()).isEqualTo(20.0);
+        assertThat(youthBd.get("ageMaxWeight").asDouble()).isEqualTo(35.0);
+
+        // 3. Real case I. Maggi vs E. Vera: player with better on-pitch production must not lose by 4 pts due to 86% vs 72% minutes
+        MvcResult maggiRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("profile", "BALANCED")
+                        .param("marketScope", "SOUTH_AMERICA")
+                        .param("search", "I. Maggi")
+                        .param("maxAge", "35")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MvcResult veraRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("profile", "BALANCED")
+                        .param("marketScope", "SOUTH_AMERICA")
+                        .param("search", "E. Vera")
+                        .param("maxAge", "35")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode maggi = null;
+        for (JsonNode rec : objectMapper.readTree(maggiRes.getResponse().getContentAsString()).get("recommendations")) {
+            if ("I. Maggi".equals(rec.get("name").asText())) {
+                maggi = rec;
+                break;
+            }
+        }
+        JsonNode vera = null;
+        for (JsonNode rec : objectMapper.readTree(veraRes.getResponse().getContentAsString()).get("recommendations")) {
+            if ("E. Vera".equals(rec.get("name").asText())) {
+                vera = rec;
+                break;
+            }
+        }
+        assertThat(maggi).as("I. Maggi must be present in SOUTH_AMERICA radar").isNotNull();
+        assertThat(vera).as("E. Vera must be present in SOUTH_AMERICA radar").isNotNull();
+
+        double maggiFit = maggi.get("fitScore").asDouble();
+        double veraFit = vera.get("fitScore").asDouble();
+        double maggiProd = maggi.get("breakdown").get("productionScore").asDouble();
+        double veraProd = vera.get("breakdown").get("productionScore").asDouble();
+        double maggiMin = maggi.get("breakdown").get("minutesScore").asDouble();
+        double veraMin = vera.get("breakdown").get("minutesScore").asDouble();
+
+        // Minutes gap between two >70% starters must be small (< 2.0 pts), and E. Vera (higher on-pitch production) outranks I. Maggi
+        assertThat(Math.abs(maggiMin - veraMin)).isLessThan(2.0);
+        assertThat(veraProd).isGreaterThan(maggiProd);
+        assertThat(veraFit).isGreaterThan(maggiFit);
     }
 }

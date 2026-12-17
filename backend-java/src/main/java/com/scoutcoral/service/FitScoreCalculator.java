@@ -526,11 +526,12 @@ public class FitScoreCalculator {
                     ? Math.min(1.0, 0.65 + ((clamped - 20.0) / 40.0) * 0.35)
                     : (clamped / 20.0) * 0.65;
         }
-        // Heavily penalizes low-minute "DVD trap" players below 30%
-        double pts35 = clamped < 30.0
-                ? (clamped / 30.0) * 10.0
-                : 10.0 + ((clamped - 30.0) / 70.0) * 25.0;
-        return clamp(pts35 / 35.0, 0.0, 1.0);
+        // Professional minutes curve (SPEC-018): smooths plateau above 70% so established starters
+        // are decided by on-pitch production while preserving real penalty for shorter samples.
+        if (clamped >= 70.0) {
+            return clamp(0.90 + ((Math.min(100.0, clamped) - 70.0) / 30.0) * 0.10, 0.0, 1.0);
+        }
+        return clamp((clamped / 70.0) * 0.90, 0.0, 1.0);
     }
 
     private double scoreAgeRatio(int age, int maxAge, ScoutingProfile profile) {
@@ -861,8 +862,12 @@ public class FitScoreCalculator {
             limiter = "amostra curta (" + fmtInt(totalMinutesVal) + " min)";
         }
 
-        if (minutesLoss > maxLoss) {
-            maxLoss = minutesLoss;
+        boolean severeLowMinutes = !fromHigherTier
+                && minutesPctVal < 35.0
+                && productionMaxWeight > 0.0
+                && productionScore >= productionMaxWeight * 0.55;
+        if (minutesLoss > maxLoss || severeLowMinutes) {
+            maxLoss = Math.max(maxLoss, minutesLoss);
             limiter = minutesPctVal < 45.0
                     ? "baixa minutagem (" + Math.round(minutesPctVal) + "%)"
                     : "minutagem irregular (" + Math.round(minutesPctVal) + "%)";

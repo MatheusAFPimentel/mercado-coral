@@ -29,6 +29,7 @@ import {
 } from "../types/scout";
 import {
   DataConfidenceBadge,
+  MedicalRiskBadge,
   PriorityBadge,
   YouthPromotedBadge,
 } from "./UiPrimitives";
@@ -146,6 +147,8 @@ function formatPlayerMinutesSummary(player: SquadPlayer): string {
   const parts: string[] = [];
   if (player.hasOfficialStats && player.minutesPct !== null) {
     parts.push(`2026: ${Math.round(player.minutesPct)}% min`);
+  } else if (player.youthPromoted) {
+    parts.push("Base Sub-20 (rotação)");
   } else {
     parts.push("2026: sem stats");
   }
@@ -1170,7 +1173,7 @@ export function SquadPitchView({
                 );
               }
 
-              // Empty slot
+              // Empty slot (always critical gap — Coral border separated from dark fill by ring-2 ring-white)
               if (!starter) {
                 return (
                   <button
@@ -1187,28 +1190,32 @@ export function SquadPitchView({
                         : `Sem ${POSITION_LABELS[slot.position]} disponível — clique para buscar no Radar`
                     }
                     style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                    className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 rounded-xl border border-dashed px-2.5 py-1.5 text-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 ${
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       isSelected
-                        ? "border-red-400 bg-red-950/90 ring-2 ring-red-500/60"
-                        : "border-red-400/70 bg-slate-950/65 hover:border-red-400 hover:bg-red-950/75"
+                        ? "border-white bg-[#D91E2A] ring-2 ring-white shadow-md"
+                        : "border-[#D91E2A] bg-[#0B0D10]/90 ring-2 ring-white hover:bg-[#0B0D10]"
                     }`}
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-red-300">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-red-200">
                       {slot.label}
                     </span>
-                    <span className="text-[10px] font-medium text-white/90 whitespace-nowrap">
-                      {pitchMode === "projected" ? "+ Buscar" : "+ Buscar"}
+                    <span className="text-[10px] font-semibold text-white whitespace-nowrap">
+                      + Buscar
                     </span>
                   </button>
                 );
               }
 
               const hasMin2026 = starter.hasOfficialStats && starter.minutesPct !== null;
+              const isHighGapSlot = gapByPosition.get(slot.position)?.gapSeverity === "HIGH";
+              const hasMedicalAlert = (starter.injuryCountRecent ?? 0) >= 2;
               const badgeText = hasMin2026
                 ? `${Math.round(starter.minutesPct!)}%`
                 : starter.prevSeasonMinutes != null
                   ? `${starter.prevSeasonMinutes.toLocaleString("pt-BR")}'`
-                  : "s/ stats";
+                  : starter.youthPromoted
+                    ? "Sub-20"
+                    : "s/ stats";
 
               return (
                 <div
@@ -1224,23 +1231,33 @@ export function SquadPitchView({
                       title={
                         pitchMode === "projected"
                           ? `${starter.name} (${starter.primaryPosition}) — clique para simular reforço nesta vaga`
-                          : `${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}`
+                          : `${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}${hasMedicalAlert ? ` · DM: ${starter.injuryCountRecent} registros` : ""}`
                       }
-                      className={`flex flex-col items-center rounded-xl border px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-2.5 ${
+                      className={`flex flex-col items-center rounded-xl px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-2.5 ${
                         isSelected
-                          ? "border-red-500 bg-slate-900 ring-2 ring-red-500/50"
-                          : pitchMode === "projected"
-                            ? "border-white/30 bg-slate-950/85 hover:border-red-400 hover:bg-slate-900"
-                            : "border-white/20 bg-slate-950/85 hover:border-white/50 hover:bg-slate-900"
+                          ? "border-2 border-white bg-[#0B0D10] ring-2 ring-[#D91E2A]"
+                          : isHighGapSlot
+                            ? "border-2 border-[#D91E2A] bg-[#0B0D10]/90 ring-2 ring-white hover:bg-[#0B0D10]"
+                            : pitchMode === "projected"
+                              ? "border border-white/35 bg-[#0B0D10]/85 hover:border-white hover:bg-[#0B0D10]"
+                              : "border border-white/25 bg-[#0B0D10]/85 hover:border-white/60 hover:bg-[#0B0D10]"
                       }`}
                     >
                       <div className="flex items-center gap-1">
-                        <span className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
+                        <span className="rounded border border-white/80 bg-[#D91E2A] px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
                           {slot.label}
                         </span>
                         <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
                           {badgeText}
                         </span>
+                        {hasMedicalAlert && (
+                          <span
+                            title={`DM: ${starter.injuryCountRecent} registros recentes`}
+                            className="rounded bg-rose-100 px-1 py-0.5 text-[8px] font-extrabold uppercase leading-none text-rose-800"
+                          >
+                            DM
+                          </span>
+                        )}
                       </div>
                       <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
                         {shortDisplayName(starter.name)}
@@ -1255,7 +1272,7 @@ export function SquadPitchView({
                         </span>
                       )}
                       {pitchMode === "projected" && (
-                        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-300">
+                        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-200">
                           Trocar
                         </span>
                       )}
@@ -1388,6 +1405,11 @@ export function SquadPitchView({
                             youthPromoted={player.youthPromoted}
                             note={player.sourceNote}
                           />
+                          <MedicalRiskBadge
+                            injuryCountRecent={player.injuryCountRecent}
+                            lastInjuryReason={player.lastInjuryReason}
+                            lastInjuryDate={player.lastInjuryDate}
+                          />
                           {player.age !== null && (
                             <span className="tabular-nums text-slate-500">
                               {player.age} anos
@@ -1518,6 +1540,11 @@ export function SquadPitchView({
                                 <YouthPromotedBadge
                                   youthPromoted={player.youthPromoted}
                                   note={player.sourceNote}
+                                />
+                                <MedicalRiskBadge
+                                  injuryCountRecent={player.injuryCountRecent}
+                                  lastInjuryReason={player.lastInjuryReason}
+                                  lastInjuryDate={player.lastInjuryDate}
                                 />
                               </div>
                               <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">

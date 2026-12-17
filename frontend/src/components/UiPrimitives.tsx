@@ -357,7 +357,7 @@ export function FitScoreBadge({
           <HelpCircle className="no-print h-2.5 w-2.5 text-white/80" aria-hidden="true" />
         )}
       </span>
-      <span className="text-lg font-bold leading-none">
+      <span className="font-display text-2xl font-bold leading-none">
         {score.toFixed(1).replace(".", ",")}
       </span>
     </div>

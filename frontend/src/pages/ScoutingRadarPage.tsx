@@ -46,11 +46,8 @@ import {
 } from "../utils/modernKpis";
 import {
   Card,
-  DataConfidenceBadge,
-  DataSourceLegend,
   DeltaPill,
   FitScoreBadge,
-  MarketRealismBadge,
   MedicalRiskBadge,
   MetricLabel,
   RecentlyTransferredBadge,
@@ -725,7 +722,7 @@ export function ScoutingRadarPage({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
               Radar de Mercado
             </h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
@@ -858,8 +855,6 @@ export function ScoutingRadarPage({
         )}
       </div>
 
-      <DataSourceLegend />
-
       {/* Minimalist Main Filter Bar + Progressive Disclosure */}
       <Card className="p-4 sm:p-5">
         {/* Line 1: Essential Controls */}
@@ -972,11 +967,19 @@ export function ScoutingRadarPage({
           </button>
         </div>
 
-        {/* Line 2: Compact 4 Scouting Profiles */}
+        {/* Line 2: Pesos do FitScore (3 Calibrated Profiles with Explicit Weights) */}
         <div className="mt-3.5 border-t border-slate-100 pt-3.5">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Pesos do FitScore
+            </span>
+            <span className="text-[11px] font-medium tabular-nums text-slate-600">
+              {SCOUTING_PROFILE_META[profile].weightsLabel}
+            </span>
+          </div>
           <div
             role="group"
-            aria-label="Perfil de busca"
+            aria-label="Pesos do FitScore"
             className="grid grid-cols-1 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-3"
           >
             {PROFILES.map((p) => {
@@ -989,23 +992,28 @@ export function ScoutingRadarPage({
                   onClick={() => onProfileChange(p)}
                   aria-pressed={active}
                   title={meta.description}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                  className={`flex flex-col items-center rounded-lg px-2.5 py-1.5 text-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                     active
-                      ? "bg-slate-900 text-white shadow-xs"
+                      ? "bg-[#0B0D10] text-white shadow-xs"
                       : "text-slate-700 hover:bg-white/80 hover:text-slate-900"
                   }`}
                 >
-                  {meta.shortLabel}
+                  <span className="text-xs font-semibold leading-tight">{meta.shortLabel}</span>
+                  <span
+                    className={`mt-0.5 text-[10px] font-medium tabular-nums leading-tight ${
+                      active ? "text-slate-300" : "text-slate-500"
+                    }`}
+                  >
+                    {p === "BALANCED"
+                      ? "55% Campo · 25% Min · 20% Idade"
+                      : p === "WIN_NOW"
+                        ? "65% Campo · 30% Min · 5% Idade"
+                        : "45% Campo · 20% Min · 35% Idade"}
+                  </span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-1.5 text-xs text-slate-600">
-            <span className="font-semibold text-slate-800">
-              {SCOUTING_PROFILE_META[profile].label}:
-            </span>{" "}
-            {SCOUTING_PROFILE_META[profile].description}
-          </p>
         </div>
 
         {(position === "VOL" || position === "LAT" || position === "PON") && (
@@ -1157,25 +1165,9 @@ export function ScoutingRadarPage({
             <h2 className="mt-3 text-base font-semibold text-slate-900">
               Nenhum atleta de mercado sincronizado ainda
             </h2>
-            <p className="mx-auto mt-1.5 max-w-xl text-sm text-slate-600">
-              No ScoutCoral <strong>nenhum dado fictício é exibido</strong>. Os candidatos de
-              outros clubes e suas estatísticas oficiais aparecerão aqui assim que o ETL real da{" "}
-              <strong>API-Football</strong> for executado com sua chave{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-slate-800">
-                API_FOOTBALL_KEY
-              </code>
-              .
-            </p>
-            <div className="mx-auto mt-4 max-w-2xl overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 px-4 py-3 text-left text-xs font-mono text-slate-100">
-              <code>
-                python -m scout_etl.main --source api-football --target postgres --league-ids 72
-                --season 2026 --max-pages 5
-              </code>
-            </div>
-            <p className="mt-3 text-xs text-slate-500">
-              Configure <code className="font-mono">API_FOOTBALL_KEY</code> no arquivo{" "}
-              <code className="font-mono">.env</code> e rode o comando acima na pasta{" "}
-              <code className="font-mono">etl-python/</code>.
+            <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-600">
+              No ScoutCoral nenhum dado fictício é exibido. Os atletas de outros clubes e suas
+              estatísticas oficiais aparecerão aqui assim que a base da temporada for sincronizada.
             </p>
           </Card>
         ) : (
@@ -1250,38 +1242,23 @@ export function ScoutingRadarPage({
               <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
                 {/* Main Column: Identity + Scout Callout + 4 Position Decision Tiles */}
                 <div className="min-w-0 lg:col-span-8">
-                  {/* Top Header */}
+                  {/* Top Header (Badge Diet: max 2–3 high-signal badges) */}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold tabular-nums text-slate-400">
                       #{index + 1}
                     </span>
-                    <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                    <h2 className="text-base font-bold tracking-tight text-[#0B0D10] sm:text-lg">
                       <button
                         type="button"
                         onClick={() => setQuickViewPlayerId(player.playerId)}
                         title={`Abrir resumo rápido de ${player.name}`}
-                        className="text-left transition hover:text-red-700 hover:underline underline-offset-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
+                        className="text-left transition hover:text-[#D91E2A] hover:underline underline-offset-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] rounded"
                       >
                         {player.name}
                       </button>
                     </h2>
                     <SquadRoleBadge role={player.squadRoleTag} />
-                    <MarketRealismBadge
-                      realism={player.marketRealism}
-                      reason={player.realismReason}
-                    />
-                    <RecentlyTransferredBadge
-                      recentlyTransferred={player.recentlyTransferred}
-                      club={player.lastTransferClub}
-                      date={player.lastTransferDate}
-                      note={player.lastTransferNote}
-                    />
-                    <MedicalRiskBadge
-                      injuryCountRecent={player.injuryCountRecent}
-                      lastInjuryReason={player.lastInjuryReason}
-                      lastInjuryDate={player.lastInjuryDate}
-                    />
-                    {player.opportunityTag && (
+                    {player.opportunityTag ? (
                       <span
                         className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getOpportunityTagClasses(
                           player.opportunityTag
@@ -1289,13 +1266,23 @@ export function ScoutingRadarPage({
                       >
                         {player.opportunityTag}
                       </span>
+                    ) : (
+                      <ShortlistBadge status={player.shortlistStatus} />
                     )}
-                    <DataConfidenceBadge
-                      confidence={player.dataConfidence}
-                      source={player.dataSource}
-                      note={player.sourceNote}
-                    />
-                    <ShortlistBadge status={player.shortlistStatus} />
+                    {(player.injuryCountRecent ?? 0) >= 2 ? (
+                      <MedicalRiskBadge
+                        injuryCountRecent={player.injuryCountRecent}
+                        lastInjuryReason={player.lastInjuryReason}
+                        lastInjuryDate={player.lastInjuryDate}
+                      />
+                    ) : player.recentlyTransferred ? (
+                      <RecentlyTransferredBadge
+                        recentlyTransferred={player.recentlyTransferred}
+                        club={player.lastTransferClub}
+                        date={player.lastTransferDate}
+                        note={player.lastTransferNote}
+                      />
+                    ) : null}
                   </div>
 
                   {/* Clean Metadata Line */}

@@ -86,27 +86,31 @@ export const SQUAD_ROLE_LABELS: Record<SquadRoleTag, string> = {
 
 export const SCOUTING_PROFILE_META: Record<
   ScoutingProfile,
-  { label: string; shortLabel: string; description: string }
+  { label: string; shortLabel: string; weightsLabel: string; description: string }
 > = {
   BALANCED: {
     label: "Equilibrado",
     shortLabel: "Equilibrado",
-    description: "Equilíbrio entre minutos em campo, entrega, idade e custo",
+    weightsLabel: "55% Em campo · 25% Minutagem · 20% Idade",
+    description: "55% Em campo · 25% Minutagem · 20% Idade — equilíbrio entre desempenho, ritmo e faixa etária",
   },
   WIN_NOW: {
     label: "Titular Imediato",
     shortLabel: "Titular Imediato",
-    description: "Prioriza quem já joga muito e resolve a posição agora",
+    weightsLabel: "65% Em campo · 30% Minutagem · 5% Idade",
+    description: "65% Em campo · 30% Minutagem · 5% Idade — prioriza quem já joga muito e resolve a posição agora",
   },
   VALUE_MARKET: {
     label: "Custo-Benefício",
     shortLabel: "Custo-Benefício",
+    weightsLabel: "50% Em campo · 25% Minutagem · 25% Orçamento",
     description: "Foco em atletas acessíveis, com bom retorno esportivo dentro do orçamento",
   },
   YOUTH_UPSIDE: {
-    label: "Potencial Sub-25",
-    shortLabel: "Sub-25",
-    description: "Valoriza atletas jovens com regularidade e margem de evolução",
+    label: "Revenda / Juventude",
+    shortLabel: "Revenda / Juventude",
+    weightsLabel: "45% Em campo · 20% Minutagem · 35% Idade",
+    description: "45% Em campo · 20% Minutagem · 35% Idade — valoriza jovens com entrega e potencial de revenda",
   },
 };
 
@@ -209,6 +213,9 @@ export interface SquadAnalysisResponse {
   positionGaps: PositionGap[];
   players: SquadPlayer[];
   configuredNeeds: ClubNeed[];
+  readyXiCount?: number;
+  youthCount?: number;
+  medicalAlertCount?: number;
 }
 
 export interface ScoreBreakdown {

@@ -496,6 +496,56 @@ class FitScoreCalculatorTest {
                 .contains("idade acima da faixa ideal (35 anos)");
     }
 
+    @Test
+    void shouldUseProfessionalWeightsAndSmoothMinutesPlateauAbove70Percent() {
+        assertThat(ScoutingProfile.YOUTH_UPSIDE.getLabelPt()).isEqualTo("Revenda / Juventude");
+
+        var baseInput = new FitScoreCalculator.FitScoreInput(
+                Position.ATA, 25, 29, true, 70.0, 1800, 0.45, 0.15, 0.12, 80.0,
+                new ModernKpis(7.05, 1.35, 1.00, 78.0, 0.50, 0.25, 52.0, 1.10, 0.0),
+                AvailabilityStatus.ACTIVE, null, null, 3, 2, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 1.5
+        );
+
+        var balanced = calculator.calculate(baseInput).breakdown();
+        assertThat(balanced.productionMaxWeight()).isCloseTo(54.67, offset(0.01));
+        assertThat(balanced.minutesMaxWeight()).isCloseTo(25.33, offset(0.01));
+        assertThat(balanced.ageMaxWeight()).isCloseTo(20.0, offset(0.01));
+        // 70% minutes -> 0.90 of minutesMaxWeight
+        assertThat(balanced.minutesScore()).isCloseTo(balanced.minutesMaxWeight() * 0.90, offset(0.02));
+
+        var winNow = calculator.calculate(withProfile(baseInput, ScoutingProfile.WIN_NOW)).breakdown();
+        assertThat(winNow.productionMaxWeight()).isEqualTo(65.0);
+        assertThat(winNow.minutesMaxWeight()).isEqualTo(30.0);
+        assertThat(winNow.ageMaxWeight()).isEqualTo(5.0);
+
+        var youth = calculator.calculate(withProfile(baseInput, ScoutingProfile.YOUTH_UPSIDE)).breakdown();
+        assertThat(youth.productionMaxWeight()).isEqualTo(45.0);
+        assertThat(youth.minutesMaxWeight()).isEqualTo(20.0);
+        assertThat(youth.ageMaxWeight()).isEqualTo(35.0);
+
+        // Established starter with better on-pitch production at 72% minutes MUST beat
+        // lower-production starter at 86% minutes (plateau smoothing above 70%)
+        var higherQuality72Min = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.ATA, 26, 29, true, 72.0, 1950, 0.48, 0.18, 0.12, 82.0,
+                new ModernKpis(7.12, 1.45, 1.05, 79.0, 0.55, 0.30, 54.0, 1.15, 0.0),
+                AvailabilityStatus.ACTIVE, null, null, 3, 3, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 2.0
+        ));
+        var higherMinutes86LowerQuality = calculator.calculate(new FitScoreCalculator.FitScoreInput(
+                Position.ATA, 25, 29, true, 86.0, 2350, 0.28, 0.10, 0.15, 78.0,
+                new ModernKpis(6.72, 0.95, 0.70, 74.0, 0.40, 0.20, 46.0, 0.75, 0.0),
+                AvailabilityStatus.ACTIVE, null, null, 3, 3, 2,
+                ScoutingProfile.BALANCED, false, 28.0, true, Foot.RIGHT, 0.0
+        ));
+
+        assertThat(higherQuality72Min.totalScore())
+                .isGreaterThan(higherMinutes86LowerQuality.totalScore());
+        double minutesDiff = higherMinutes86LowerQuality.breakdown().minutesScore()
+                - higherQuality72Min.breakdown().minutesScore();
+        assertThat(minutesDiff).isLessThan(1.5);
+    }
+
     private FitScoreCalculator.FitScoreInput withProfile(
             FitScoreCalculator.FitScoreInput in,
             ScoutingProfile profile

@@ -11,5 +11,8 @@ public record SquadAnalysisResponse(
         int expiringContractsCount,
         List<PositionGapDto> positionGaps,
         List<SquadPlayerDto> players,
-        List<ClubNeedDto> configuredNeeds
+        List<ClubNeedDto> configuredNeeds,
+        int readyXiCount,
+        int youthCount,
+        int medicalAlertCount
 ) {}

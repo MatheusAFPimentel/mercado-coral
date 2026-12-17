@@ -4,10 +4,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Compass,
-  Info,
   LogIn,
   LogOut,
-  Shield,
   User as UserIcon,
   Users,
 } from "lucide-react";
@@ -72,6 +70,22 @@ const STEPS: StepItem[] = [
   },
 ];
 
+function TricolorMonogram({ size = "md" }: { size?: "sm" | "md" }) {
+  const boxClass =
+    size === "sm"
+      ? "h-7 w-7 rounded-lg border-[1.5px] border-white text-sm"
+      : "h-9 w-9 rounded-xl border-2 border-white text-lg";
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`font-display relative flex shrink-0 items-center justify-center bg-[#D91E2A] font-bold tracking-tight text-white shadow-xs select-none ${boxClass}`}
+    >
+      SC
+    </div>
+  );
+}
+
 export function AppShell({
   focusClub,
   activeTab,
@@ -98,176 +112,195 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Desktop Fixed Sidebar */}
+    <div className="min-h-screen bg-[#F7F7F8] text-slate-900">
+      {/* Desktop Fixed Institutional Dark Sidebar (#0B0D10) + Right Tricolor Stripe (Preto | Branco | Vermelho Coral) */}
       <aside
         aria-label="Barra lateral de navegação"
-        className="no-print hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white"
+        className="no-print hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-row lg:bg-[#0B0D10] lg:text-white"
       >
-        {/* Brand */}
-        <div className="border-b border-slate-200 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-xs">
-              <Shield className="h-5 w-5" aria-hidden="true" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Brand */}
+          <div className="border-b border-white/10 px-5 py-4">
+            <div className="flex items-center gap-3">
+              <TricolorMonogram size="md" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-xl font-bold tracking-tight text-white leading-none">
+                    ScoutCoral
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#0B0D10] tabular-nums">
+                    2027
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-xs text-slate-300">
+                  Série B &amp; Pernambucano
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-base font-bold tracking-tight text-slate-900">
-                  ScoutCoral
+          </div>
+
+          {/* Institutional Focus Club Card (Santa Cruz FC) */}
+          <div className="border-b border-white/10 p-4">
+            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Clube em foco
                 </span>
-                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                  2027
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#0B0D10]">
+                  Série B 2027
                 </span>
               </div>
-              <p className="truncate text-xs text-slate-600">
-                Pernambucano &amp; Série B
+              <p className="mt-1.5 text-sm font-bold text-white">
+                {clubName} ({clubState})
               </p>
+              <p className="mt-0.5 text-xs text-slate-300">
+                Recife/{clubState} · Temporada 2027
+              </p>
+              {focusClub && (
+                <p className="mt-1.5 text-[11px] font-medium text-slate-400 tabular-nums">
+                  Prateleira orçamentária {focusClub.budgetTier}/5
+                </p>
+              )}
             </div>
           </div>
-        </div>
 
-        {/* Institutional Focus Club Card (Santa Cruz FC) */}
-        <div className="border-b border-slate-200 p-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Clube em foco
-              </span>
-              <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                Building in Public
-              </span>
-            </div>
-            <p className="mt-1.5 text-sm font-bold text-slate-900">
-              {clubName} ({clubState})
+          {/* 3-Step Guided Journey */}
+          <nav
+            aria-label="Navegação principal"
+            className="flex-1 space-y-1.5 px-3 py-4"
+          >
+            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Jornada de Scouting
             </p>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Recife/{clubState} · Temporada 2027
-            </p>
-            {focusClub && (
-              <p className="mt-1.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                Prateleira orçamentária {focusClub.budgetTier}/5
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* 3-Step Guided Journey */}
-        <nav
-          aria-label="Navegação principal"
-          className="flex-1 space-y-1.5 px-3 py-4"
-        >
-          <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Jornada de Scouting
-          </p>
-          {STEPS.map((item) => {
-            const active = isStepActive(item.id);
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                aria-current={active ? "page" : undefined}
-                className={`group flex w-full items-start gap-3 rounded-xl border-l-4 px-3 py-2.5 text-left transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
-                  active
-                    ? "border-red-600 bg-red-50 text-red-700"
-                    : "border-transparent text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+            {STEPS.map((item) => {
+              const active = isStepActive(item.id);
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                     active
-                      ? "bg-red-600 text-white"
-                      : "bg-slate-200 text-slate-700 group-hover:bg-slate-300"
+                      ? "bg-white text-[#0B0D10] shadow-xs"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  {item.step}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-1.5">
-                    <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
-                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{item.desktopLabel}</span>
-                    </span>
-                    {item.id === "shortlist" && user && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                          active
-                            ? "bg-red-100 text-red-800"
-                            : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {shortlistCount}
-                      </span>
-                    )}
-                  </span>
                   <span
-                    className={`mt-0.5 block text-xs ${
-                      active ? "text-red-700/90" : "text-slate-600"
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                      active
+                        ? "bg-[#D91E2A] text-white"
+                        : "bg-white/15 text-slate-200 group-hover:bg-white/25 group-hover:text-white"
                     }`}
                   >
-                    {item.subtitle}
+                    {item.step}
                   </span>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-1.5">
+                      <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                        <Icon
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            active ? "text-[#D91E2A]" : "text-slate-400 group-hover:text-white"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{item.desktopLabel}</span>
+                      </span>
+                      {item.id === "shortlist" && user && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                            active
+                              ? "bg-red-50 text-[#D91E2A]"
+                              : "bg-white/15 text-white"
+                          }`}
+                        >
+                          {shortlistCount}
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={`mt-0.5 block text-xs ${
+                        active ? "text-slate-600" : "text-slate-400 group-hover:text-slate-300"
+                      }`}
+                    >
+                      {item.subtitle}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
 
-        {/* Sidebar Account Footer */}
-        <div className="border-t border-slate-200 p-4">
-          {user ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white">
-                  <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
+          {/* Sidebar Account Footer + Discreet 1-line Building in Public Note */}
+          <div className="border-t border-white/10 p-4">
+            {user ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#0B0D10]">
+                    <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-white">
+                      {user.name}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-400">{user.email}</p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900">
-                    {user.name}
-                  </p>
-                  <p className="truncate text-[11px] text-slate-500">{user.email}</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  title="Sair da conta"
+                  aria-label="Sair da conta"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-white hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <LogOut className="h-3 w-3" aria-hidden="true" />
+                  Sair
+                </button>
               </div>
+            ) : (
               <button
                 type="button"
-                onClick={onLogout}
-                title="Sair da conta"
-                aria-label="Sair da conta"
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                onClick={onOpenAuth}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#0B0D10] transition hover:bg-slate-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <LogOut className="h-3 w-3" aria-hidden="true" />
-                Sair
+                <LogIn className="h-3.5 w-3.5 text-[#D91E2A]" aria-hidden="true" />
+                Entrar / Criar conta
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-            >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              Entrar / Criar conta
-            </button>
-          )}
-          <p className="mt-2.5 text-center text-[11px] text-slate-500">
-            Base: API-Football · Séries A/B (2026) &amp; C (2025)
-          </p>
+            )}
+            <p className="mt-3 text-center text-[10px] leading-snug text-slate-400">
+              Building in Public · Dados reais, zero métricas inventadas.
+            </p>
+          </div>
+        </div>
+
+        {/* Statutory Tricolor Stripe: #0B0D10 (sidebar) | #FFFFFF (separator) | #D91E2A (Coral) */}
+        <div aria-hidden="true" className="flex h-full shrink-0">
+          <div className="h-full w-[3px] bg-white" />
+          <div className="h-full w-[3px] bg-[#D91E2A]" />
         </div>
       </aside>
 
       {/* Mobile Compact Sticky Header */}
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur lg:hidden">
+        {/* Statutory Top Tricolor Stripe: Preto | Branco | Vermelho Coral */}
+        <div aria-hidden="true" className="grid h-1.5 w-full grid-cols-3">
+          <div className="bg-[#0B0D10]" />
+          <div className="bg-white" />
+          <div className="bg-[#D91E2A]" />
+        </div>
+
         <div className="px-3 py-2">
           {/* Line 1: Brand + Santa Cruz FC + Account Action */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
-                <Shield className="h-4 w-4" aria-hidden="true" />
+              <div className="rounded-lg bg-[#0B0D10] p-[2px]">
+                <TricolorMonogram size="sm" />
               </div>
               <span className="truncate text-sm font-bold tracking-tight text-slate-900">
-                ScoutCoral <span className="font-normal text-slate-400">·</span>{" "}
-                <span className="text-red-700">{clubName}</span>
+                <span className="font-display text-base">ScoutCoral</span>{" "}
+                <span className="font-normal text-slate-400">·</span>{" "}
+                <span className="text-[#D91E2A]">{clubName}</span>
               </span>
             </div>
 
@@ -290,7 +323,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0B0D10] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 Entrar
@@ -317,7 +350,7 @@ export function AppShell({
                   aria-current={active ? "page" : undefined}
                   className={`truncate rounded-lg px-1 py-1.5 text-center text-[11px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:text-xs ${
                     active
-                      ? "bg-white text-red-700 shadow-xs"
+                      ? "bg-white text-[#D91E2A] shadow-xs"
                       : "text-slate-700 hover:text-slate-900"
                   }`}
                 >
@@ -332,26 +365,6 @@ export function AppShell({
       {/* Main Content Wrapper */}
       <div className="app-shell-content lg:pl-64 print:pl-0">
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
-          {/* Discreet Transparency Banner (hidden in print) */}
-          <div
-            role="note"
-            aria-label="Aviso de transparência de dados"
-            className="no-print mb-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-2xs"
-          >
-            <Info
-              className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
-              aria-hidden="true"
-            />
-            <p className="leading-relaxed">
-              <strong className="font-semibold text-slate-900">
-                Building in Public · {clubName}
-              </strong>{" "}
-              — Nenhuma métrica é inventada; dados não públicos aparecem como{" "}
-              <em>&ldquo;Não divulgado&rdquo;</em> ou marcados como{" "}
-              <em>&ldquo;Notícia / Imprensa&rdquo;</em>.
-            </p>
-          </div>
-
           {/* Breadcrumb on Compare / Head-to-Head */}
           {(activeTab === "compare" || activeTab === "head-to-head") && (
             <nav
@@ -361,7 +374,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => onNavigate(compareOrigin)}
-                className="font-semibold text-slate-700 underline-offset-2 transition hover:text-red-700 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
+                className="font-semibold text-slate-700 underline-offset-2 transition hover:text-[#D91E2A] hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
               >
                 {compareOrigin === "shortlist"
                   ? "3. Shortlist"
@@ -389,6 +402,11 @@ export function AppShell({
           )}
 
           {children}
+
+          {/* Mobile-only discreet footer note */}
+          <footer className="no-print mt-8 border-t border-slate-200/80 pt-3 text-center text-[11px] text-slate-500 lg:hidden">
+            Building in Public · Dados reais (API-Football), nenhuma métrica inventada.
+          </footer>
         </main>
       </div>
 
@@ -397,7 +415,7 @@ export function AppShell({
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
+          className="no-print fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-xl bg-[#0B0D10] px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
         >
           <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
           <span>{toast}</span>
