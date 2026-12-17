@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Activity,
   ArrowRight,
-  Calendar,
   CheckCircle2,
   HelpCircle,
   Pencil,
@@ -42,7 +41,6 @@ import {
 } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 import { SquadPitchView } from "../components/SquadPitchView";
-import { ShareButtons } from "../components/ShareButtons";
 
 interface Props {
   analysis: SquadAnalysisResponse;
@@ -53,7 +51,6 @@ interface Props {
 
 type SquadSubTab = "pitch" | "gaps" | "players" | "needs";
 type SquadOriginFilter = "all" | "pro" | "youth";
-type CompetitionLens = "serie_b" | "pernambucano";
 
 const DEFAULT_FORM: ClubNeedPayload = {
   position: "LAT",
@@ -79,7 +76,6 @@ export function SquadAnalysisPage({
   );
 
   const [activeSubTab, setActiveSubTab] = useState<SquadSubTab>("pitch");
-  const [lens, setLens] = useState<CompetitionLens>("serie_b");
   const [showClassificationHelp, setShowClassificationHelp] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingNeedId, setEditingNeedId] = useState<number | null>(null);
@@ -110,9 +106,6 @@ export function SquadAnalysisPage({
           (p.injuryCountRecent ?? 0) < 3
       ).length
     );
-  const highGapLabels = analysis.positionGaps
-    .filter((g) => g.gapSeverity === "HIGH")
-    .map((g) => g.position);
   const normalizedSearch = squadSearch.trim().toLowerCase();
   const filteredPlayers = analysis.players.filter((p) => {
     if (originFilter === "youth" && !p.youthPromoted) return false;
@@ -221,100 +214,15 @@ export function SquadAnalysisPage({
 
   return (
     <div className="space-y-5">
-      {/* Page Title + Competition Lens Selector */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
-            Raio-X do Elenco — {analysis.club.name}
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Diagnóstico real do elenco e 1.875+ alvos monitorados para a Série B 2027 — acesso livre, sem cadastro.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <ShareButtons
-            compact
-            tweetText={`Analisando o elenco do ${analysis.club.name} para a Série B 2027 no ScoutCoral (100% dados reais):`}
-            onCopied={onNotify}
-          />
-          {/* Seletor de Lente: Série B 2027 (Foco Principal) | Pernambucano 2027 (Turno Frevo) */}
-          <div
-            role="group"
-            aria-label="Lente de competição do Raio-X"
-            className="inline-flex w-full gap-1 rounded-xl bg-slate-200/60 p-1 sm:w-auto"
-          >
-          <button
-            type="button"
-            aria-pressed={lens === "serie_b"}
-            onClick={() => setLens("serie_b")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
-              lens === "serie_b"
-                ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-                : "text-slate-600 hover:text-[#0B0D10]"
-            }`}
-          >
-            Série B 2027 <span className="hidden sm:inline font-normal opacity-75">(Foco Principal)</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={lens === "pernambucano"}
-            onClick={() => setLens("pernambucano")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
-              lens === "pernambucano"
-                ? "bg-[#D91E2A] text-white shadow-[0_1px_2px_rgba(217,30,42,0.25)]"
-                : "text-slate-600 hover:text-[#0B0D10]"
-            }`}
-          >
-            Pernambucano 2027 <span className="hidden sm:inline font-normal opacity-90">(Turno Frevo)</span>
-          </button>
-          </div>
-        </div>
+      {/* Page Title */}
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
+          Raio-X do Elenco — {analysis.club.name}
+        </h1>
+        <p className="mt-0.5 text-sm text-slate-600">
+          Diagnóstico real do elenco para a temporada 2027 — acesso livre, sem cadastro.
+        </p>
       </div>
-
-      {/* Pernambucano 2027 (Turno Frevo) Contextual Lens Panel */}
-      {lens === "pernambucano" && (
-        <Card className="border-red-200/80 bg-white p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#D91E2A]">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="text-sm font-bold text-[#0B0D10]">
-                  Lente Estadual — Pernambucano 2027 (Turno Frevo · 02/01 a 13/03)
-                </h2>
-                <p className="text-xs text-slate-600">
-                  Como o elenco atual ({proCount} Pro + {youthCount} Base Sub-20) segura o calendário estadual antes da Série B.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3">
-              <p className="text-xs font-bold text-emerald-900">
-                Jogos contra times do interior — Rotação com a Base Sub-20
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-emerald-900/85">
-                Os <strong>{youthCount} promovidos da Base Sub-20</strong> dão fôlego para rodar peças na maratona de janeiro/fevereiro, poupando titulares e testando minutagem sem comprometer a classificação.
-              </p>
-            </div>
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3">
-              <p className="text-xs font-bold text-amber-950">
-                Clássicos (Sport · Náutico · Retrô) — Régua de Série B
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-amber-950/85">
-                Nos confrontos diretos, o sarrafo já sobe para nível nacional: hoje o time conta com{" "}
-                <strong>{readyXiCount}/11 titulares prontos</strong>
-                {highGapLabels.length > 0
-                  ? ` e carências imediatas em ${highGapLabels.join(", ")}.`
-                  : " e boa cobertura titular."}
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
 
       {/* 4 Clean KPIs in Barlow Condensed (.font-display) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -333,7 +241,7 @@ export function SquadAnalysisPage({
             <span className="text-xl font-semibold text-slate-400">/11</span>
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            {lens === "pernambucano" ? "Força máxima p/ clássicos" : "Titulares pro p/ Série B"}
+            Titulares prontos para a temporada
           </p>
         </Card>
 

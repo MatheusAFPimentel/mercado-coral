@@ -30,7 +30,6 @@ import {
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
 import { RadarPolygonChart } from "../components/RadarPolygonChart";
-import { ShareButtons } from "../components/ShareButtons";
 import {
   AvailabilityBadge,
   Card,
@@ -351,10 +350,6 @@ export function PlayerComparePage({
               Assistir vídeo ↗
             </a>
           )}
-          <ShareButtons
-            tweetText={`Dossiê de ${candidate.name} (${evaluatedPosition}) avaliado para o ${targetClub.name} no ScoutCoral:`}
-            onCopied={onNotify}
-          />
           <button
             type="button"
             onClick={() => window.print()}
