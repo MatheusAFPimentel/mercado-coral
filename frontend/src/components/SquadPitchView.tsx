@@ -306,58 +306,104 @@ function getStarterTechHighlight(player: SquadPlayer): string | null {
 
 function getStarterChipBadge(
   player: SquadPlayer
-): { text: string; toneClass: string } | null {
-  if (player.avgRating != null && player.avgRating >= 5.0) {
-    const ratingStr = player.avgRating.toFixed(1).replace(".", ",");
-    const toneClass =
-      player.avgRating >= 7.0
-        ? "bg-emerald-500 text-white"
-        : player.avgRating >= 6.5
-          ? "bg-amber-400 text-slate-950"
-          : "bg-slate-600 text-white";
-    return { text: `★ ${ratingStr}`, toneClass };
-  }
-
-  const prevMatches = player.prevSeasonMatches ?? 0;
-  const totalMin2026 =
-    player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
-
-  if (prevMatches >= 15 || totalMin2026 >= 450) {
-    if (prevMatches >= 15) {
-      const shortYear = String(player.prevSeasonYear ?? 2025).slice(-2);
-      return {
-        text: `${prevMatches}J '${shortYear}`,
-        toneClass: "bg-white/15 text-emerald-200",
-      };
-    }
-    return {
-      text: `${totalMin2026.toLocaleString("pt-BR")}'`,
-      toneClass: "bg-white/15 text-emerald-200",
-    };
-  }
-
-  if (player.youthPromoted) {
+): { text: string; toneClass: string } {
+  if (player.youthPromoted && !player.hasOfficialStats) {
     return {
       text: "Base",
       toneClass: "bg-emerald-500/25 text-emerald-200 ring-1 ring-inset ring-emerald-400/35",
     };
   }
 
-  if ((player.prevSeasonMinutes ?? 0) > 0) {
-    return {
-      text: `${player.prevSeasonMinutes!.toLocaleString("pt-BR")}'`,
-      toneClass: "bg-white/15 text-slate-200",
-    };
-  }
+  const score = Math.round(getPlayerPriorityScore(player));
+  const toneClass =
+    score >= 70
+      ? "bg-emerald-500 text-white"
+      : score >= 55
+        ? "bg-amber-400 text-slate-950"
+        : "bg-slate-600 text-white";
 
+  return { text: String(score), toneClass };
+}
+
+interface StarterEvidence {
+  score: number;
+  onPitchLine: string;
+  volumeLine: string;
+  versusLine: string;
+}
+
+function buildStarterEvidence(
+  player: SquadPlayer,
+  topReserve: SquadPlayer | null
+): StarterEvidence {
+  const score = Math.round(getPlayerPriorityScore(player));
+  const hasValidRating = player.avgRating != null && player.avgRating >= 5.0;
+  const totalMin2026 =
+    player.hasOfficialStats && player.totalMinutes !== null ? player.totalMinutes : 0;
+  const prevMin = player.prevSeasonMinutes ?? 0;
+  const prevMatches = player.prevSeasonMatches ?? 0;
+  const tech = getStarterTechHighlight(player);
+
+  // 1. Pilar Na Bola (55%)
+  const pitchParts: string[] = [];
+  if (hasValidRating) {
+    pitchParts.push(`Nota ${player.avgRating!.toFixed(2).replace(".", ",")}`);
+  }
+  if (tech) pitchParts.push(tech);
+  if (player.passAccuracy != null && player.primaryPosition !== "ATA") {
+    pitchParts.push(`${Math.round(player.passAccuracy)}% passe`);
+  }
+  const onPitchLine =
+    pitchParts.length > 0
+      ? pitchParts.join(" · ")
+      : player.youthPromoted
+        ? "Promovido da Base Sub-20 (ainda sem minutagem profissional)"
+        : "Sem KPIs detalhados em 2026 — avaliado pelo histórico recente";
+
+  // 2. Pilar Ritmo & Lastro (35%)
+  const volParts: string[] = [];
   if (totalMin2026 > 0) {
-    return {
-      text: `${totalMin2026.toLocaleString("pt-BR")}'`,
-      toneClass: "bg-white/15 text-slate-200",
-    };
+    const pctText =
+      player.minutesPct != null ? ` (${Math.round(player.minutesPct)}%)` : "";
+    volParts.push(`${totalMin2026.toLocaleString("pt-BR")}' em 2026${pctText}`);
+  }
+  if (prevMin > 0) {
+    const year = player.prevSeasonYear ?? 2025;
+    const matchText = prevMatches > 0 ? ` em ${prevMatches}J` : "";
+    volParts.push(`${prevMin.toLocaleString("pt-BR")}' em ${year}${matchText}`);
+  }
+  const volumeLine =
+    volParts.length > 0 ? volParts.join(" + ") : "Sem minutagem oficial registrada";
+
+  // 3. Comparação direta contra o reserva imediato
+  let versusLine: string;
+  if (!topReserve) {
+    versusLine = "Único nome da posição no elenco atual — setor sem reposição.";
+  } else {
+    const reserveScore = Math.round(getPlayerPriorityScore(topReserve));
+    const playerAccum = totalMin2026 + prevMin;
+    const reserveAccum =
+      (topReserve.hasOfficialStats && topReserve.totalMinutes !== null
+        ? topReserve.totalMinutes
+        : 0) + (topReserve.prevSeasonMinutes ?? 0);
+
+    if (topReserve.youthPromoted && !topReserve.hasOfficialStats) {
+      versusLine = `Titular sobre ${topReserve.name} (Base Sub-20 em transição — índice ${score} vs ${reserveScore}).`;
+    } else if (playerAccum > reserveAccum + 400) {
+      versusLine = `À frente de ${topReserve.name} (índice ${score} vs ${reserveScore}): mais lastro acumulado (${playerAccum.toLocaleString("pt-BR")}' vs ${reserveAccum.toLocaleString("pt-BR")}').`;
+    } else if (
+      hasValidRating &&
+      topReserve.avgRating != null &&
+      topReserve.avgRating >= 5.0 &&
+      player.avgRating! > topReserve.avgRating
+    ) {
+      versusLine = `À frente de ${topReserve.name} (índice ${score} vs ${reserveScore}): nota superior (${player.avgRating!.toFixed(2).replace(".", ",")} vs ${topReserve.avgRating.toFixed(2).replace(".", ",")}).`;
+    } else {
+      versusLine = `Vence a disputa interna contra ${topReserve.name} (índice ${score} vs ${reserveScore}) na soma técnica + ritmo.`;
+    }
   }
 
-  return null;
+  return { score, onPitchLine, volumeLine, versusLine };
 }
 
 function buildStarterJustification(player: SquadPlayer): string {
@@ -968,12 +1014,34 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                             {formatPlayerMinutesSummary(player)}
                           </span>
                         </div>
-                        {isStarter && (
-                          <p className="mt-1.5 rounded-lg bg-emerald-50/80 px-2.5 py-1 text-[11px] text-emerald-900 ring-1 ring-inset ring-emerald-600/15">
-                            <strong className="font-semibold">Por que é titular:</strong>{" "}
-                            {buildStarterJustification(player)}
-                          </p>
-                        )}
+                        {isStarter && (() => {
+                          const topReserve =
+                            focusedPlayers.find((p) => !starterIds.has(p.playerId)) ?? null;
+                          const ev = buildStarterEvidence(player, topReserve);
+                          return (
+                            <div className="mt-2 rounded-xl bg-white p-2.5 text-[11px] text-slate-700 ring-1 ring-black/[0.06] space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-[#0B0D10]">
+                                  Por que é titular
+                                </span>
+                                <span className="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                                  Índice {ev.score}/100
+                                </span>
+                              </div>
+                              <p>
+                                <strong className="text-slate-900">Na bola (55%):</strong>{" "}
+                                {ev.onPitchLine}
+                              </p>
+                              <p>
+                                <strong className="text-slate-900">Ritmo &amp; lastro (35%):</strong>{" "}
+                                {ev.volumeLine}
+                              </p>
+                              <p className="text-emerald-800 font-medium">
+                                {ev.versusLine}
+                              </p>
+                            </div>
+                          );
+                        })()}
                       </li>
                     );
                   })}
