@@ -1075,19 +1075,41 @@ public class ScoutingRecommendationService {
         RadarSortBy effective = sortBy != null ? sortBy : RadarSortBy.FIT_SCORE;
         Comparator<RecommendedPlayerDto> byFit = Comparator.comparingDouble(RecommendedPlayerDto::fitScore).reversed()
                 .thenComparing(RecommendedPlayerDto::minutesPct, Comparator.nullsLast(Comparator.reverseOrder()));
+        Comparator<RecommendedPlayerDto> byMarketPriorityThenFit = Comparator
+                .comparingInt(ScoutingRecommendationService::resolveMarketPriorityRank)
+                .thenComparing(byFit);
         return switch (effective) {
-            case FIT_SCORE -> byFit;
+            case FIT_SCORE -> byMarketPriorityThenFit;
             case AVG_RATING -> Comparator.comparing(RecommendedPlayerDto::avgRating, Comparator.nullsLast(Comparator.reverseOrder()))
-                    .thenComparing(byFit);
+                    .thenComparing(byMarketPriorityThenFit);
             case MINUTES -> Comparator.comparing(RecommendedPlayerDto::totalMinutes, Comparator.nullsLast(Comparator.reverseOrder()))
-                    .thenComparing(byFit);
+                    .thenComparing(byMarketPriorityThenFit);
             case GOAL_CONTRIBUTIONS -> Comparator.comparingInt((RecommendedPlayerDto dto) ->
                             (dto.goals() != null ? dto.goals() : 0) + (dto.assists() != null ? dto.assists() : 0))
                     .reversed()
-                    .thenComparing(byFit);
+                    .thenComparing(byMarketPriorityThenFit);
             case YOUNGEST -> Comparator.comparing(RecommendedPlayerDto::age, Comparator.nullsLast(Comparator.naturalOrder()))
-                    .thenComparing(byFit);
+                    .thenComparing(byMarketPriorityThenFit);
         };
+    }
+
+    /**
+     * Prioridade de exibição no Radar de Mercado (padrão Santa Cruz na Série B):
+     * 1 = Série B, 2 = Série A, 3 = Série C, 4 = Ligas alternativas (Estaduais e Sul-Americano).
+     */
+    static int resolveMarketPriorityRank(RecommendedPlayerDto dto) {
+        Integer tier = dto.competitionTier();
+        if (Integer.valueOf(2).equals(tier)) {
+            return 1; // 1º: Brasileirão Série B
+        }
+        if (Integer.valueOf(1).equals(tier)) {
+            return 2; // 2º: Brasileirão Série A
+        }
+        String comp = dto.competitionName() != null ? dto.competitionName().toLowerCase(Locale.ROOT) : "";
+        if (Integer.valueOf(3).equals(tier) && (comp.contains("série c") || comp.contains("serie c"))) {
+            return 3; // 3º: Brasileirão Série C
+        }
+        return 4; // 4º: Estaduais e Mercado Sul-Americano
     }
 
     private boolean matchesPosition(
