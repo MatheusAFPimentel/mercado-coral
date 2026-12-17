@@ -59,5 +59,9 @@ public record RecommendedPlayerDto(
         Integer seasonYear,
         String opportunityTag,
         MarketRealism marketRealism,
-        String realismReason
+        String realismReason,
+        boolean recentlyTransferred,
+        LocalDate lastTransferDate,
+        String lastTransferClub,
+        String lastTransferNote
 ) {}

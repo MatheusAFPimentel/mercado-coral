@@ -52,6 +52,9 @@ public class Player {
     @Column(name = "source_note", length = 300)
     private String sourceNote;
 
+    @Column(name = "is_youth_promoted", nullable = false)
+    private boolean isYouthPromoted = false;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -68,5 +71,6 @@ public class Player {
     public DataConfidence getDataConfidence() { return dataConfidence; }
     public String getDataSource() { return dataSource; }
     public String getSourceNote() { return sourceNote; }
+    public boolean isYouthPromoted() { return isYouthPromoted; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

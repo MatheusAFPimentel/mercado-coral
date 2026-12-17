@@ -46,5 +46,6 @@ public record SquadPlayerDto(
         Integer prevSeasonMinutes,
         DataConfidence dataConfidence,
         String dataSource,
-        String sourceNote
+        String sourceNote,
+        boolean youthPromoted
 ) {}

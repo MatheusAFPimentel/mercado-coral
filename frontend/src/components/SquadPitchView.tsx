@@ -30,6 +30,7 @@ import {
 import {
   DataConfidenceBadge,
   PriorityBadge,
+  YouthPromotedBadge,
 } from "./UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 
@@ -1244,6 +1245,15 @@ export function SquadPitchView({
                       <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
                         {shortDisplayName(starter.name)}
                       </span>
+                      {starter.youthPromoted && (
+                        <span className="mt-0.5">
+                          <YouthPromotedBadge
+                            youthPromoted={starter.youthPromoted}
+                            note={starter.sourceNote}
+                            dark
+                          />
+                        </span>
+                      )}
                       {pitchMode === "projected" && (
                         <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-red-300">
                           Trocar
@@ -1374,6 +1384,10 @@ export function SquadPitchView({
                             {isStarter ? "Titular" : "Reserva"}
                           </span>
                           <span className="font-semibold text-slate-900">{player.name}</span>
+                          <YouthPromotedBadge
+                            youthPromoted={player.youthPromoted}
+                            note={player.sourceNote}
+                          />
                           {player.age !== null && (
                             <span className="tabular-nums text-slate-500">
                               {player.age} anos
@@ -1501,6 +1515,10 @@ export function SquadPitchView({
                                 >
                                   {player.name}
                                 </span>
+                                <YouthPromotedBadge
+                                  youthPromoted={player.youthPromoted}
+                                  note={player.sourceNote}
+                                />
                               </div>
                               <p className="mt-0.5 text-[11px] tabular-nums text-slate-600">
                                 {player.age !== null ? `${player.age}a · ` : ""}

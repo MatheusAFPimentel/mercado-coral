@@ -101,6 +101,82 @@ export function MarketRealismBadge({
   );
 }
 
+function formatMonthYearPtBr(isoDate?: string | null): string | null {
+  if (!isoDate) return null;
+  const match = /^(\d{4})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return null;
+  return `${match[2]}/${match[1]}`;
+}
+
+export function RecentlyTransferredBadge({
+  recentlyTransferred,
+  club,
+  date,
+  note,
+}: {
+  recentlyTransferred?: boolean;
+  club?: string | null;
+  date?: string | null;
+  note?: string | null;
+}) {
+  if (!recentlyTransferred) {
+    return null;
+  }
+
+  const formattedDate = formatMonthYearPtBr(date);
+  const clubText = club?.trim();
+
+  let label = "Recém-contratado";
+  if (clubText && formattedDate) {
+    label = `Recém-contratado · ${clubText} (${formattedDate})`;
+  } else if (clubText) {
+    label = `Recém-contratado · ${clubText}`;
+  } else if (formattedDate) {
+    label = `Recém-contratado (${formattedDate})`;
+  }
+
+  const tooltip = note?.trim() || label;
+
+  return (
+    <span
+      title={tooltip}
+      aria-label={note?.trim() ? `${label}: ${tooltip}` : label}
+      className="inline-flex items-center rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-900 whitespace-nowrap cursor-help"
+    >
+      {label}
+    </span>
+  );
+}
+
+export function YouthPromotedBadge({
+  youthPromoted,
+  note,
+  dark = false,
+}: {
+  youthPromoted?: boolean;
+  note?: string | null;
+  dark?: boolean;
+}) {
+  if (!youthPromoted) {
+    return null;
+  }
+
+  const tooltip = note?.trim() || "Promovido da Base Sub-20 ao elenco profissional";
+
+  return (
+    <span
+      title={tooltip}
+      className={
+        dark
+          ? "inline-flex items-center rounded border border-emerald-400/40 bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold leading-none text-emerald-200 whitespace-nowrap"
+          : "inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 whitespace-nowrap"
+      }
+    >
+      Base Sub-20
+    </span>
+  );
+}
+
 export function PreContractBadge({
   monthsRemaining,
   availabilityStatus,

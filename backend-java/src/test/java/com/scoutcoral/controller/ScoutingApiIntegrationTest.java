@@ -80,7 +80,7 @@ class ScoutingApiIntegrationTest {
         MvcResult squadRes = mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.club.shortName").value("STA"))
-                .andExpect(jsonPath("$.squadSize").value(18))
+                .andExpect(jsonPath("$.squadSize").value(24))
                 .andExpect(jsonPath("$.averageAge").isNumber())
                 .andExpect(jsonPath("$.averageRating").isNumber())
                 .andExpect(jsonPath("$.averageRating", allOf(greaterThan(0.0), lessThanOrEqualTo(10.0))))
@@ -97,17 +97,33 @@ class ScoutingApiIntegrationTest {
 
         JsonNode root = objectMapper.readTree(squadRes.getResponse().getContentAsString());
         JsonNode players = root.get("players");
-        assertThat(players).hasSize(18);
+        assertThat(players).hasSize(24);
 
         int officialRosterCount = 0;
         int newsRumorRosterCount = 0;
         int withOfficialStats = 0;
         int withoutStats = 0;
+        int youthPromotedCount = 0;
         for (JsonNode p : players) {
             // Never invent private contract or salary data
             assertThat(p.get("salaryTierEstimate").isNull()).isTrue();
             assertThat(p.get("contractUntil").isNull()).isTrue();
-            // All 18 Santa Cruz players have official birthDate from API-Football v3 (V6 + V10)
+
+            boolean isYouth = p.get("youthPromoted").asBoolean();
+            if (isYouth) {
+                youthPromotedCount++;
+                // Promoted U-20 players have no invented birth_date or professional stats
+                assertThat(p.get("age").isNull()).isTrue();
+                assertThat(p.get("hasOfficialStats").asBoolean()).isFalse();
+                assertThat(p.get("minutesPct").isNull()).isTrue();
+                assertThat(p.get("dataConfidence").asText()).isEqualTo("NEWS_RUMOR");
+                assertThat(p.get("dataSource").asText()).contains("BID Dez/2026");
+                withoutStats++;
+                newsRumorRosterCount++;
+                continue;
+            }
+
+            // All 18 senior Santa Cruz players have official birthDate from API-Football v3 (V6 + V10)
             assertThat(p.get("age").isNull()).isFalse();
 
             if (p.get("hasOfficialStats").asBoolean()) {
@@ -142,9 +158,10 @@ class ScoutingApiIntegrationTest {
             }
         }
         assertThat(officialRosterCount).isEqualTo(1);
-        assertThat(newsRumorRosterCount).isEqualTo(17);
+        assertThat(newsRumorRosterCount).isEqualTo(23);
         assertThat(withOfficialStats).isEqualTo(17);
-        assertThat(withoutStats).isEqualTo(1);
+        assertThat(withoutStats).isEqualTo(7);
+        assertThat(youthPromotedCount).isEqualTo(6);
 
         // V12 UTF-8 hygiene & V13 double-space cleanup: zero mojibake ('Ã') and zero double spaces in players table
         var allPlayers = playerRepository.findAll();
@@ -1381,5 +1398,68 @@ class ScoutingApiIntegrationTest {
             assertThat(rec.get("contractUntil").isNull()).isTrue();
             assertThat(rec.get("opportunityTag").asText()).endsWith(" 2026");
         }
+    }
+
+    @Test
+    void shouldFilterRecentlyTransferredPlayersAndExposeTransferMetadataAndRiskAlert() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Default browsing (without search or hideRecentlyTransferred) hides recently transferred players
+        MvcResult browseRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        for (JsonNode rec : objectMapper.readTree(browseRes.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("recentlyTransferred").asBoolean()).isFalse();
+        }
+
+        // 2. Explicit hideRecentlyTransferred=true hides Zé Ricardo (confirmed Chapecoense signing on 2026-12-14)
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("search", "Zé Ricardo")
+                        .param("hideRecentlyTransferred", "true")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations[?(@.name == 'Zé Ricardo')]", empty()));
+
+        // 3. Explicit hideRecentlyTransferred=false exposes Zé Ricardo with recentlyTransferred=true, club, date, and riskAlert
+        MvcResult shownRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("search", "Zé Ricardo")
+                        .param("hideRecentlyTransferred", "false")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations[?(@.name == 'Zé Ricardo')].recentlyTransferred", contains(true)))
+                .andExpect(jsonPath("$.recommendations[?(@.name == 'Zé Ricardo')].lastTransferClub", contains("Chapecoense")))
+                .andExpect(jsonPath("$.recommendations[?(@.name == 'Zé Ricardo')].lastTransferDate", contains("2026-12-14")))
+                .andReturn();
+
+        JsonNode zeRicardo = null;
+        for (JsonNode rec : objectMapper.readTree(shownRes.getResponse().getContentAsString()).get("recommendations")) {
+            if ("Zé Ricardo".equals(rec.get("name").asText())) {
+                zeRicardo = rec;
+                break;
+            }
+        }
+        assertThat(zeRicardo).isNotNull();
+        assertThat(zeRicardo.get("lastTransferNote").asText()).contains("Imprensa Dez/2026");
+        assertThat(zeRicardo.get("breakdown").get("riskAlerts").toString())
+                .contains("Recém-contratado por Chapecoense");
+
+        // 4. Searching by name without passing hideRecentlyTransferred defaults to showing the player transparently
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("search", "Zé Ricardo")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations[?(@.name == 'Zé Ricardo')].recentlyTransferred", contains(true)));
     }
 }

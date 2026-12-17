@@ -163,7 +163,8 @@ public final class PlayerMetricsMapper {
                 hasOfficialStats ? summary.getPrevSeasonMinutes() : null,
                 resolveConfidence(stint, p),
                 resolveDataSource(stint, p),
-                resolveSourceNote(stint, p)
+                resolveSourceNote(stint, p),
+                p.isYouthPromoted()
         );
     }
 }

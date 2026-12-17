@@ -35,6 +35,7 @@ import {
   MinutesBar,
   PriorityBadge,
   SalaryTierPips,
+  YouthPromotedBadge,
 } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 import { SquadPitchView } from "../components/SquadPitchView";
@@ -49,6 +50,7 @@ interface Props {
 }
 
 type SquadSubTab = "pitch" | "gaps" | "players" | "needs";
+type SquadOriginFilter = "all" | "pro" | "youth";
 
 const DEFAULT_FORM: ClubNeedPayload = {
   position: "LAT",
@@ -84,11 +86,17 @@ export function SquadAnalysisPage({
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [squadSearch, setSquadSearch] = useState<string>("");
+  const [originFilter, setOriginFilter] = useState<SquadOriginFilter>("all");
 
+  const youthCount = analysis.players.filter((p) => p.youthPromoted === true).length;
+  const proCount = analysis.players.length - youthCount;
   const normalizedSearch = squadSearch.trim().toLowerCase();
-  const filteredPlayers = normalizedSearch
-    ? analysis.players.filter((p) => p.name.toLowerCase().includes(normalizedSearch))
-    : analysis.players;
+  const filteredPlayers = analysis.players.filter((p) => {
+    if (originFilter === "youth" && !p.youthPromoted) return false;
+    if (originFilter === "pro" && p.youthPromoted) return false;
+    if (normalizedSearch && !p.name.toLowerCase().includes(normalizedSearch)) return false;
+    return true;
+  });
 
   function openCreateForm() {
     if (!isAuthenticated) {
@@ -459,13 +467,51 @@ export function SquadAnalysisPage({
                   Elenco Atual — {analysis.club.name}
                 </h2>
                 <p className="text-xs text-slate-600">
-                  {normalizedSearch
+                  {normalizedSearch || originFilter !== "all"
                     ? `Exibindo ${filteredPlayers.length} de ${analysis.players.length} atletas.`
                     : "Ordenado por setor e % de minutos disputados na temporada."}
                 </p>
               </div>
               {analysis.squadSize > 0 && (
-                <div className="relative w-full sm:w-64">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div
+                    role="group"
+                    aria-label="Filtrar elenco por origem"
+                    className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+                  >
+                    {(
+                      [
+                        { id: "all", label: "Todos", count: analysis.players.length },
+                        { id: "pro", label: "Profissional", count: proCount },
+                        { id: "youth", label: "Base Sub-20", count: youthCount },
+                      ] as const
+                    ).map((opt) => {
+                      const active = originFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setOriginFilter(opt.id)}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                            active
+                              ? "bg-slate-900 text-white shadow-xs"
+                              : "text-slate-700 hover:text-slate-900"
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          <span
+                            className={`tabular-nums text-[11px] ${
+                              active ? "text-slate-200" : "text-slate-500"
+                            }`}
+                          >
+                            ({opt.count})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="relative w-full sm:w-64">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
                     aria-hidden="true"
@@ -489,6 +535,7 @@ export function SquadAnalysisPage({
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   )}
+                  </div>
                 </div>
               )}
             </div>
@@ -505,7 +552,9 @@ export function SquadAnalysisPage({
               </div>
             ) : filteredPlayers.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-600">
-                Nenhum atleta encontrado com &ldquo;{squadSearch}&rdquo;.
+                {normalizedSearch
+                  ? <>Nenhum atleta encontrado com &ldquo;{squadSearch}&rdquo;.</>
+                  : "Nenhum atleta encontrado para o filtro selecionado."}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -546,7 +595,13 @@ export function SquadAnalysisPage({
                               {player.shirtNumber ?? "–"}
                             </span>
                             <div>
-                              <div>{player.name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{player.name}</span>
+                                <YouthPromotedBadge
+                                  youthPromoted={player.youthPromoted}
+                                  note={player.sourceNote}
+                                />
+                              </div>
                               <div className="text-[11px] font-normal text-slate-600">
                                 {player.competitionName}
                               </div>

@@ -31,6 +31,7 @@ import {
   MarketRealismBadge,
   MetricLabel,
   MinutesBar,
+  RecentlyTransferredBadge,
   ShortlistBadge,
   SquadRoleBadge,
 } from "./UiPrimitives";
@@ -181,6 +182,12 @@ export function PlayerQuickViewDrawer({
               <MarketRealismBadge
                 realism={player.marketRealism}
                 reason={player.realismReason}
+              />
+              <RecentlyTransferredBadge
+                recentlyTransferred={player.recentlyTransferred}
+                club={player.lastTransferClub}
+                date={player.lastTransferDate}
+                note={player.lastTransferNote}
               />
               <ShortlistBadge status={player.shortlistStatus} />
             </div>

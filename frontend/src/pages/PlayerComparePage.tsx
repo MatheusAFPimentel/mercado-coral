@@ -37,6 +37,7 @@ import {
   MetricLabel,
   MinutesBar,
   PreContractBadge,
+  RecentlyTransferredBadge,
   SalaryTierPips,
   ScoreBarRow,
   SquadRoleBadge,
@@ -353,6 +354,12 @@ export function PlayerComparePage({
                   confidence={candidate.dataConfidence}
                   source={candidate.dataSource}
                   note={candidate.sourceNote}
+                />
+                <RecentlyTransferredBadge
+                  recentlyTransferred={candidate.recentlyTransferred}
+                  club={candidate.lastTransferClub}
+                  date={candidate.lastTransferDate}
+                  note={candidate.lastTransferNote}
                 />
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
                   {candidate.primaryPosition}

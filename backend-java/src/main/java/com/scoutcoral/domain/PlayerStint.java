@@ -46,6 +46,15 @@ public class PlayerStint {
     @Column(name = "source_note", length = 300)
     private String sourceNote;
 
+    @Column(name = "last_transfer_date")
+    private LocalDate lastTransferDate;
+
+    @Column(name = "last_transfer_club", length = 120)
+    private String lastTransferClub;
+
+    @Column(name = "last_transfer_note", length = 255)
+    private String lastTransferNote;
+
     public Long getId() { return id; }
     public Player getPlayer() { return player; }
     public Club getClub() { return club; }
@@ -57,4 +66,7 @@ public class PlayerStint {
     public DataConfidence getDataConfidence() { return dataConfidence; }
     public String getDataSource() { return dataSource; }
     public String getSourceNote() { return sourceNote; }
+    public LocalDate getLastTransferDate() { return lastTransferDate; }
+    public String getLastTransferClub() { return lastTransferClub; }
+    public String getLastTransferNote() { return lastTransferNote; }
 }

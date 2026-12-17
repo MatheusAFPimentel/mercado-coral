@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
@@ -51,6 +52,7 @@ import {
   FitScoreBadge,
   MarketRealismBadge,
   MetricLabel,
+  RecentlyTransferredBadge,
   ShortlistBadge,
   SquadRoleBadge,
 } from "../components/UiPrimitives";
@@ -146,6 +148,10 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
     const rawRealistic = params.get("realistic")?.trim().toLowerCase();
     const realisticOnly = rawRealistic === "false" || rawRealistic === "0" ? false : true;
 
+    const rawHideRecent = params.get("hideRecent")?.trim().toLowerCase();
+    const hideRecentlyTransferred =
+      rawHideRecent === "0" || rawHideRecent === "false" ? false : true;
+
     const rawQuery = params.get("q") ?? "";
     const search = rawQuery.trim().slice(0, 80);
 
@@ -161,6 +167,7 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
       minRating,
       sortBy,
       realisticOnly,
+      hideRecentlyTransferred,
       search,
       urlProfile,
       hasUrlAge,
@@ -175,6 +182,7 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
       minRating: 0,
       sortBy: "FIT_SCORE" as RadarSortBy,
       realisticOnly: true,
+      hideRecentlyTransferred: true,
       search: "",
       urlProfile: null as ScoutingProfile | null,
       hasUrlAge: false,
@@ -266,6 +274,9 @@ export function ScoutingRadarPage({
   const [minRating, setMinRating] = useState<number>(initialUrl.minRating);
   const [sortBy, setSortBy] = useState<RadarSortBy>(initialUrl.sortBy);
   const [realisticOnly, setRealisticOnly] = useState<boolean>(initialUrl.realisticOnly);
+  const [hideRecentlyTransferred, setHideRecentlyTransferred] = useState<boolean>(
+    initialUrl.hideRecentlyTransferred
+  );
   const [onlyClubNeeds, setOnlyClubNeeds] = useState<boolean>(false);
   const [searchInput, setSearchInput] = useState<string>(initialUrl.search);
   const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrl.search);
@@ -355,6 +366,9 @@ export function ScoutingRadarPage({
       if (!realisticOnly) params.set("realistic", "false");
       else params.delete("realistic");
 
+      if (!hideRecentlyTransferred) params.set("hideRecent", "0");
+      else params.delete("hideRecent");
+
       const nextQuery = params.toString();
       const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
       const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -374,6 +388,7 @@ export function ScoutingRadarPage({
     sortBy,
     debouncedSearch,
     realisticOnly,
+    hideRecentlyTransferred,
   ]);
 
   useEffect(() => {
@@ -398,6 +413,7 @@ export function ScoutingRadarPage({
     marketScope,
     debouncedSearch,
     realisticOnly,
+    hideRecentlyTransferred,
   ]);
   const prevFilterKeyRef = useRef<string>(filterKey);
 
@@ -433,6 +449,7 @@ export function ScoutingRadarPage({
           marketScope,
           search: debouncedSearch || undefined,
           realisticOnly,
+          hideRecentlyTransferred,
           limit: 20,
           page,
         },
@@ -487,6 +504,7 @@ export function ScoutingRadarPage({
     marketScope,
     debouncedSearch,
     realisticOnly,
+    hideRecentlyTransferred,
   ]);
 
   const activeAdvancedFiltersCount =
@@ -503,6 +521,7 @@ export function ScoutingRadarPage({
     setMinRating(0);
     setSortBy("FIT_SCORE");
     setRealisticOnly(true);
+    setHideRecentlyTransferred(true);
     setOnlyClubNeeds(false);
     setSearchInput("");
     setDebouncedSearch("");
@@ -875,6 +894,25 @@ export function ScoutingRadarPage({
 
           <button
             type="button"
+            onClick={() => setHideRecentlyTransferred((v) => !v)}
+            aria-pressed={hideRecentlyTransferred}
+            title="Oculta atletas que assinaram com outro clube nos últimos 90 dias. Desligue para visualizar todos com alerta de contratação recente."
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+              hideRecentlyTransferred
+                ? "border-red-600 bg-red-50 text-red-800"
+                : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900"
+            }`}
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {hideRecentlyTransferred
+                ? "Ocultando recém-contratados"
+                : "Ocultar recém-contratados"}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowAdvancedFilters((v) => !v)}
             aria-expanded={showAdvancedFilters}
             aria-controls="radar-advanced-filters"
@@ -1215,6 +1253,12 @@ export function ScoutingRadarPage({
                     <MarketRealismBadge
                       realism={player.marketRealism}
                       reason={player.realismReason}
+                    />
+                    <RecentlyTransferredBadge
+                      recentlyTransferred={player.recentlyTransferred}
+                      club={player.lastTransferClub}
+                      date={player.lastTransferDate}
+                      note={player.lastTransferNote}
                     />
                     {player.opportunityTag && (
                       <span

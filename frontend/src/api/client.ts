@@ -192,6 +192,7 @@ export const scoutApi = {
       marketScope?: MarketScope;
       search?: string;
       realisticOnly?: boolean;
+      hideRecentlyTransferred?: boolean;
       minRating?: number;
       sortBy?: RadarSortBy;
       limit?: number;
@@ -217,6 +218,8 @@ export const scoutApi = {
       query.set("search", params.search.trim());
     if (params.realisticOnly !== undefined)
       query.set("realisticOnly", String(params.realisticOnly));
+    if (params.hideRecentlyTransferred !== undefined)
+      query.set("hideRecentlyTransferred", String(params.hideRecentlyTransferred));
     if (params.minRating !== undefined && params.minRating > 0)
       query.set("minRating", String(params.minRating));
     if (params.sortBy && params.sortBy !== "FIT_SCORE")

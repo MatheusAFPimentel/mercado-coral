@@ -3,6 +3,7 @@ package com.scoutcoral.service;
 import com.scoutcoral.domain.*;
 import com.scoutcoral.dto.PositionGapDto;
 import com.scoutcoral.dto.RecommendedPlayerDto;
+import com.scoutcoral.dto.ScoreBreakdownDto;
 import com.scoutcoral.dto.ScoutingRecommendationResponse;
 import com.scoutcoral.exception.BusinessRuleException;
 import com.scoutcoral.exception.ResourceNotFoundException;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -21,6 +23,8 @@ public class ScoutingRecommendationService {
 
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
     private static final String LAST_DATA_SYNC_DATE = "2026-12-16";
+    private static final int RECENT_TRANSFER_WINDOW_DAYS = 90;
+    private static final DateTimeFormatter BR_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Pattern COMBINING_DIACRITICS = Pattern.compile("\\p{M}+");
 
     public record SectorContext(
@@ -306,6 +310,53 @@ public class ScoutingRecommendationService {
             int page,
             Long currentUserId
     ) {
+        return recommendPlayers(
+                targetClubId,
+                position,
+                maxSalaryTier,
+                maxAge,
+                minMinutesPct,
+                availabilityFilter,
+                preferredFoot,
+                profile,
+                preContractOnly,
+                competitionName,
+                marketScope,
+                onlyClubNeeds,
+                search,
+                realisticOnly,
+                null,
+                minRating,
+                sortBy,
+                limit,
+                page,
+                currentUserId
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ScoutingRecommendationResponse recommendPlayers(
+            Long targetClubId,
+            Position position,
+            Integer maxSalaryTier,
+            Integer maxAge,
+            Double minMinutesPct,
+            AvailabilityStatus availabilityFilter,
+            Foot preferredFoot,
+            ScoutingProfile profile,
+            Boolean preContractOnly,
+            String competitionName,
+            MarketScope marketScope,
+            Boolean onlyClubNeeds,
+            String search,
+            Boolean realisticOnly,
+            Boolean hideRecentlyTransferred,
+            Double minRating,
+            RadarSortBy sortBy,
+            int limit,
+            int page,
+            Long currentUserId
+    ) {
         Club targetClub = clubRepository.findById(targetClubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + targetClubId));
 
@@ -325,6 +376,10 @@ public class ScoutingRecommendationService {
         // Default true when browsing; when searching by name/club and realisticOnly is omitted, show all with realism badge
         boolean effectiveRealisticOnly = realisticOnly != null
                 ? realisticOnly
+                : (normalizedSearch == null);
+        // Default true when browsing; when searching by name/club and hideRecentlyTransferred is omitted, show all with badge
+        boolean effectiveHideRecentlyTransferred = hideRecentlyTransferred != null
+                ? hideRecentlyTransferred
                 : (normalizedSearch == null);
 
         if (effectiveMaxSalary < 1 || effectiveMaxSalary > 5) {
@@ -411,6 +466,7 @@ public class ScoutingRecommendationService {
                     }
                     return !effectiveRealisticOnly || dto.marketRealism() == MarketRealism.REALISTIC;
                 })
+                .filter(dto -> !effectiveHideRecentlyTransferred || !dto.recentlyTransferred())
                 .filter(dto -> dto.age() == null || dto.age() <= effectiveMaxAge)
                 .filter(dto -> effectiveMinMinutes <= 0.0 || (dto.minutesPct() != null && dto.minutesPct() >= effectiveMinMinutes))
                 .filter(dto -> minRating == null || minRating <= 0.0 || (dto.avgRating() != null && dto.avgRating() >= minRating))
@@ -627,6 +683,42 @@ public class ScoutingRecommendationService {
         );
         MarketRealismClassifier.Classification realism = MarketRealismClassifier.classify(stint, summary, age);
 
+        LocalDate lastTransferDate = stint.getLastTransferDate();
+        String lastTransferClub = stint.getLastTransferClub();
+        String lastTransferNote = stint.getLastTransferNote();
+        boolean recentlyTransferred = lastTransferDate != null
+                && !lastTransferDate.isBefore(today.minusDays(RECENT_TRANSFER_WINDOW_DAYS));
+
+        ScoreBreakdownDto breakdown = scoreResult.breakdown();
+        if (recentlyTransferred) {
+            List<String> updatedRiskAlerts = new ArrayList<>(breakdown.riskAlerts());
+            String clubLabel = (lastTransferClub != null && !lastTransferClub.isBlank())
+                    ? lastTransferClub
+                    : stint.getClub().getName();
+            updatedRiskAlerts.add(
+                    "Recém-contratado por " + clubLabel + " (" + lastTransferDate.format(BR_DATE_FORMAT) + ") — baixa viabilidade no curto prazo"
+            );
+            breakdown = new ScoreBreakdownDto(
+                    breakdown.minutesScore(),
+                    breakdown.productionScore(),
+                    breakdown.ageScore(),
+                    breakdown.availabilityScore(),
+                    breakdown.budgetFitScore(),
+                    breakdown.squadFitAdjustment(),
+                    breakdown.minutesMaxWeight(),
+                    breakdown.productionMaxWeight(),
+                    breakdown.ageMaxWeight(),
+                    breakdown.availabilityMaxWeight(),
+                    breakdown.budgetMaxWeight(),
+                    breakdown.profile(),
+                    breakdown.strengths(),
+                    List.copyOf(updatedRiskAlerts),
+                    breakdown.missingDataNotes(),
+                    breakdown.explanation(),
+                    breakdown.fitHeadline()
+            );
+        }
+
         return new RecommendedPlayerDto(
                 player.getId(),
                 player.getName(),
@@ -667,7 +759,7 @@ public class ScoutingRecommendationService {
                 PlayerMetricsMapper.resolveDataSource(stint, player),
                 PlayerMetricsMapper.resolveSourceNote(stint, player),
                 scoreResult.totalScore(),
-                scoreResult.breakdown(),
+                breakdown,
                 squadRoleTag,
                 ctx.benchmarkPlayerName(),
                 deltaMinutesPct,
@@ -677,7 +769,11 @@ public class ScoutingRecommendationService {
                 seasonYear,
                 opportunityTag,
                 realism.realism(),
-                realism.reason()
+                realism.reason(),
+                recentlyTransferred,
+                lastTransferDate,
+                lastTransferClub,
+                lastTransferNote
         );
     }
 

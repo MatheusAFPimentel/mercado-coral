@@ -168,6 +168,7 @@ export interface SquadPlayer {
   dataConfidence: DataConfidence;
   dataSource: string | null;
   sourceNote: string | null;
+  youthPromoted?: boolean;
 }
 
 export interface PositionGap {
@@ -278,6 +279,10 @@ export interface RecommendedPlayer {
   shortlistStatus: ShortlistStatus | null;
   marketRealism?: MarketRealism;
   realismReason?: string | null;
+  recentlyTransferred?: boolean;
+  lastTransferDate?: string | null;
+  lastTransferClub?: string | null;
+  lastTransferNote?: string | null;
 }
 
 export interface MetricPercentile {
