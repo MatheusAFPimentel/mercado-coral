@@ -436,7 +436,7 @@ public class ScoutingRecommendationService {
         int targetClubTier = resolveTargetClubTier(targetClub, clubSquadStints);
         Map<Position, SectorContext> sectorCache = new EnumMap<>(Position.class);
 
-        List<RecommendedPlayerDto> matched = positionMatches.stream()
+        List<RecommendedPlayerDto> preTransferMatched = positionMatches.stream()
                 .map(stint -> {
                     Position evalPos = position != null ? position : stint.getPlayer().getPrimaryPosition();
                     SectorContext sector = sectorCache.computeIfAbsent(
@@ -466,11 +466,20 @@ public class ScoutingRecommendationService {
                     }
                     return !effectiveRealisticOnly || dto.marketRealism() == MarketRealism.REALISTIC;
                 })
-                .filter(dto -> !effectiveHideRecentlyTransferred || !dto.recentlyTransferred())
                 .filter(dto -> dto.age() == null || dto.age() <= effectiveMaxAge)
                 .filter(dto -> effectiveMinMinutes <= 0.0 || (dto.minutesPct() != null && dto.minutesPct() >= effectiveMinMinutes))
                 .filter(dto -> minRating == null || minRating <= 0.0 || (dto.avgRating() != null && dto.avgRating() >= minRating))
                 .filter(dto -> dto.salaryTierEstimate() == null || dto.salaryTierEstimate() <= effectiveMaxSalary)
+                .toList();
+
+        int recentlyTransferredInFilter = (int) preTransferMatched.stream()
+                .filter(RecommendedPlayerDto::recentlyTransferred)
+                .count();
+        Map<String, Integer> enrichedIntentCounts = new LinkedHashMap<>(intentCounts);
+        enrichedIntentCounts.put("recentlyTransferred", recentlyTransferredInFilter);
+
+        List<RecommendedPlayerDto> matched = preTransferMatched.stream()
+                .filter(dto -> !effectiveHideRecentlyTransferred || !dto.recentlyTransferred())
                 .sorted(buildComparator(sortBy))
                 .toList();
 
@@ -490,7 +499,7 @@ public class ScoutingRecommendationService {
                 effectiveMinMinutes,
                 positionMatches.size(),
                 ranked,
-                intentCounts,
+                enrichedIntentCounts,
                 totalMatched,
                 effectivePage,
                 hasMore,

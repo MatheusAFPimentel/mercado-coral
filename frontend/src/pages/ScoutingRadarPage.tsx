@@ -921,6 +921,9 @@ export function ScoutingRadarPage({
               {hideRecentlyTransferred
                 ? "Ocultando recém-contratados"
                 : "Ocultar recém-contratados"}
+              {typeof data?.intentCounts?.recentlyTransferred === "number"
+                ? ` (${data.intentCounts.recentlyTransferred})`
+                : ""}
             </span>
           </button>
 

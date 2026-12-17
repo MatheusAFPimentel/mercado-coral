@@ -318,6 +318,7 @@ export interface ScoutingRecommendationResponse {
   recommendations: RecommendedPlayer[];
   intentCounts?: {
     clubNeeds?: number;
+    recentlyTransferred?: number;
     u23Gems?: number;
     serieALoan?: number;
     ironStarters?: number;
