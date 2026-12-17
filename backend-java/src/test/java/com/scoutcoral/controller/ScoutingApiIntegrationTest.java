@@ -1612,4 +1612,51 @@ class ScoutingApiIntegrationTest {
                         .param("clubId", String.valueOf(santaClubId)))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void shouldBlockEliteClubPlayersInStateLeaguesAndEnforceStrictStarterBadge() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. Elite Série A club stars playing in Paulistão/Carioca (tier 3) MUST be blocked when realisticOnly=true
+        for (String eliteName : java.util.List.of(
+                "Pedro", "Samuel Lino", "Gabriel Barbosa", "Canobbio", "Vitor Roque", "Rollheiser"
+        )) {
+            MvcResult res = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                            .param("clubId", String.valueOf(santaClubId))
+                            .param("search", eliteName)
+                            .param("realisticOnly", "true")
+                            .param("maxAge", "40")
+                            .param("minMinutesPct", "0")
+                            .param("limit", "20"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            JsonNode recs = objectMapper.readTree(res.getResponse().getContentAsString()).get("recommendations");
+            for (JsonNode rec : recs) {
+                String club = rec.path("currentClubName").asText().toLowerCase();
+                assertThat(club).doesNotContain("flamengo", "santos", "fluminense", "palmeiras");
+            }
+        }
+
+        // 2. Strict STARTER badge: no player with fitScore < 76.0 can be labeled STARTER
+        MvcResult ataRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("position", "ATA")
+                        .param("realisticOnly", "true")
+                        .param("maxAge", "35")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+        for (JsonNode rec : objectMapper.readTree(ataRes.getResponse().getContentAsString()).get("recommendations")) {
+            if ("STARTER".equals(rec.get("squadRoleTag").asText())) {
+                assertThat(rec.get("fitScore").asDouble()).isGreaterThanOrEqualTo(76.0);
+                assertThat(rec.get("minutesPct").asDouble()).isGreaterThanOrEqualTo(55.0);
+            }
+            String comp = rec.get("competitionName").asText().toLowerCase();
+            if (comp.contains("paulist") || comp.contains("carioca")) {
+                assertThat(rec.get("breakdown").get("fitHeadline").asText()).doesNotContain("Série C");
+            }
+        }
+    }
 }

@@ -626,8 +626,6 @@ public class ScoutingRecommendationService {
                 ? FitScoreCalculator.round2(age - ctx.sectorAvgAge())
                 : null;
 
-        SquadRoleTag squadRoleTag = classifySquadRole(ctx.reliableCount(), deltaProductionScore, minutesPct);
-
         FitScoreCalculator.FitScoreResult scoreResult = fitScoreCalculator.calculate(
                 new FitScoreCalculator.FitScoreInput(
                         targetPosition,
@@ -664,6 +662,14 @@ public class ScoutingRecommendationService {
                                 ? 2026
                                 : stint.getSeason().getSeasonYear()
                 )
+        );
+
+        SquadRoleTag squadRoleTag = classifySquadRole(
+                ctx.reliableCount(),
+                deltaProductionScore,
+                minutesPct,
+                scoreResult.totalScore(),
+                modernKpis.avgRating()
         );
 
         Integer contractMonthsRemaining = PlayerMetricsMapper.computeContractMonthsRemaining(stint.getContractUntil());
@@ -1033,14 +1039,24 @@ public class ScoutingRecommendationService {
         return "Regional";
     }
 
-    private SquadRoleTag classifySquadRole(int reliableCount, Double deltaProduction, Double minutesPct) {
+    private SquadRoleTag classifySquadRole(
+            int reliableCount,
+            Double deltaProduction,
+            Double minutesPct,
+            double fitScore,
+            Double avgRating
+    ) {
         if (minutesPct == null) {
-            return reliableCount == 0 ? SquadRoleTag.CONTENDER : SquadRoleTag.DEPTH;
+            return SquadRoleTag.DEPTH;
         }
-        if (reliableCount == 0 || (deltaProduction != null && deltaProduction >= 2.0 && minutesPct >= 55.0)) {
+        boolean solidRating = avgRating == null || avgRating >= 6.80;
+        boolean clearsIncumbentBar = reliableCount == 0
+                || (deltaProduction != null && deltaProduction >= 2.0);
+        if (minutesPct >= 55.0 && fitScore >= 76.0 && solidRating && clearsIncumbentBar) {
             return SquadRoleTag.STARTER;
         }
-        if (minutesPct >= 45.0 && (deltaProduction == null || deltaProduction >= -2.0)) {
+        if ((minutesPct >= 40.0 && fitScore >= 65.0)
+                || (reliableCount == 0 && minutesPct >= 30.0 && fitScore >= 62.0)) {
             return SquadRoleTag.CONTENDER;
         }
         return SquadRoleTag.DEPTH;

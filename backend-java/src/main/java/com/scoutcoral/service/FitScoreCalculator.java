@@ -856,7 +856,7 @@ public class FitScoreCalculator {
         int minReliableSample = fromHigherTier ? MIN_HIGHER_TIER_SAMPLE_MINUTES : MIN_RELIABLE_SAMPLE_MINUTES;
 
         if (fromLowerTier && totalMinutesVal >= minReliableSample) {
-            limiter = in.candidateCompTier() == 3 ? "adaptação da Série C" : "adaptação de divisão inferior";
+            limiter = resolveLowerTierLimiter(in);
         } else if (totalMinutesVal < minReliableSample) {
             limiter = "amostra curta (" + fmtInt(totalMinutesVal) + " min)";
         }
@@ -888,12 +888,33 @@ public class FitScoreCalculator {
         return "Segurou a nota: " + limiter;
     }
 
+    private String resolveLowerTierLimiter(FitScoreInput in) {
+        String raw = in.competitionName() != null ? in.competitionName().toLowerCase(Locale.ROOT) : "";
+        if (raw.contains("paulista") || raw.contains("paulistão") || raw.contains("carioca") || raw.contains("nordeste")) {
+            return "nível estadual (validar em Série B)";
+        }
+        if (raw.contains("série c") || raw.contains("serie c")) {
+            return "adaptação da Série C";
+        }
+        if (raw.contains("nacional") || raw.contains("primera") || raw.contains("división") || raw.contains("division")) {
+            return "adaptação de liga/país";
+        }
+        return in.candidateCompTier() == 3 ? "adaptação competitiva" : "adaptação de divisão inferior";
+    }
+
     private String resolveCompetitionLabel(FitScoreInput in) {
         String raw = in.competitionName();
         String base;
         if (raw != null && !raw.isBlank()) {
             String trimmed = raw.trim();
-            if (trimmed.contains("Série A") || trimmed.contains("Serie A")) {
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            if (lower.contains("paulist")) {
+                base = "Paulistão A1";
+            } else if (lower.contains("carioca")) {
+                base = "Carioca";
+            } else if (lower.contains("nordeste")) {
+                base = "Copa do Nordeste";
+            } else if (trimmed.contains("Série A") || trimmed.contains("Serie A")) {
                 base = "Série A";
             } else if (trimmed.contains("Série B") || trimmed.contains("Serie B")) {
                 base = "Série B";

@@ -34,7 +34,9 @@ public final class MarketRealismClassifier {
             "gremio",
             "bahia",
             "vasco",
-            "bragantino"
+            "bragantino",
+            "athletico",
+            "fortaleza"
     );
 
     public record Classification(MarketRealism realism, String reason) {}
@@ -80,11 +82,15 @@ public final class MarketRealismClassifier {
             int totalMinutes,
             Double avgRating
     ) {
-        if (tierLevel == null || tierLevel != 1) {
+        boolean eliteClub = isSerieAEliteClub(clubName);
+
+        // Clubes de elite da Série A (G12 + SAFs de folha alta) passam SEMPRE pela régua rigorosa,
+        // mesmo quando o recorte estatístico vem de Estadual (Paulistão, Carioca, etc., tier 3).
+        if (!eliteClub && (tierLevel == null || tierLevel != 1)) {
             if (tierLevel != null && tierLevel >= 3) {
                 return new Classification(
                         MarketRealism.REALISTIC,
-                        "Atleta de divisão inferior compatível com a realidade do Santa Cruz."
+                        "Atleta de divisão/liga compatível com a realidade do Santa Cruz."
                 );
             }
             return new Classification(
@@ -93,37 +99,36 @@ public final class MarketRealismClassifier {
             );
         }
 
-        boolean eliteClub = isSerieAEliteClub(clubName);
         int goalContributions = goals + assists;
 
         // 1. UNREALISTIC (fora da realidade de uma folha ~R$ 2M/mês na Série B)
         if (matchesStarted >= 8 || totalMinutes >= 650) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Perfil elite Série A — titular ou rotação frequente na 1ª divisão (" + matchesStarted + " titularidades, " + totalMinutes + " min)."
+                    "Perfil elite Série A — titular ou rotação frequente em clube da 1ª divisão (" + matchesStarted + " titularidades, " + totalMinutes + " min)."
             );
         }
         if (goalContributions >= 4) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Perfil elite Série A — protagonista ofensivo na 1ª divisão (" + goals + "G/" + assists + "A)."
+                    "Perfil elite Série A — protagonista ofensivo em clube da 1ª divisão (" + goals + "G/" + assists + "A)."
             );
         }
-        if (avgRating != null && avgRating >= 7.00 && totalMinutes >= 450) {
+        if (avgRating != null && avgRating >= 7.00 && totalMinutes >= 300) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
                     String.format(
                             PT_BR,
-                            "Perfil elite Série A — alto rendimento consolidado na 1ª divisão (nota %.2f em %d min).",
+                            "Perfil elite Série A — alto rendimento em clube da 1ª divisão (nota %.2f em %d min).",
                             avgRating,
                             totalMinutes
                     )
             );
         }
-        if (eliteClub && age != null && age >= 23 && (matchesStarted >= 4 || totalMinutes >= 350)) {
+        if (eliteClub && age != null && age >= 23 && (matchesStarted >= 3 || totalMinutes >= 250)) {
             return new Classification(
                     MarketRealism.UNREALISTIC,
-                    "Perfil elite Série A — ativo consolidado em clube de ponta da 1ª divisão (" + clubName + ", " + age + " anos, " + totalMinutes + " min)."
+                    "Perfil elite Série A — ativo consolidado em clube de ponta (" + clubName + ", " + age + " anos, " + totalMinutes + " min)."
             );
         }
 
