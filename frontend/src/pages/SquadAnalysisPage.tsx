@@ -23,7 +23,6 @@ import type {
   Position,
   PositionGap,
   Priority,
-  ShortlistItem,
   SquadAnalysisResponse,
 } from "../types/scout";
 import { POSITION_LABELS } from "../types/scout";
@@ -46,9 +45,7 @@ import { SquadPitchView } from "../components/SquadPitchView";
 
 interface Props {
   analysis: SquadAnalysisResponse;
-  shortlist: ShortlistItem[];
   onExplorePosition: (position: Position) => void;
-  onComparePlayer: (playerId: number) => void;
   onNeedsChanged: () => void;
   onNotify: (message: string) => void;
 }
@@ -68,9 +65,7 @@ const DEFAULT_FORM: ClubNeedPayload = {
 
 export function SquadAnalysisPage({
   analysis,
-  shortlist,
   onExplorePosition,
-  onComparePlayer,
   onNeedsChanged,
   onNotify,
 }: Props) {
@@ -599,9 +594,7 @@ export function SquadAnalysisPage({
         >
           <SquadPitchView
             analysis={analysis}
-            shortlist={shortlist}
             onExplorePosition={onExplorePosition}
-            onComparePlayer={onComparePlayer}
           />
         </section>
       )}

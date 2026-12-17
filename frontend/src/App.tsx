@@ -446,16 +446,9 @@ function AppContent() {
             <SquadAnalysisPage
               key={analysis.club.id}
               analysis={analysis}
-              shortlist={shortlist}
               onExplorePosition={(pos) => {
                 setRadarPosition(pos);
                 setActiveTab("radar");
-              }}
-              onComparePlayer={(pid) => {
-                setComparePlayerId(pid);
-                setComparePosition("");
-                setCompareOrigin("squad");
-                setActiveTab("compare");
               }}
               onNeedsChanged={refreshClubData}
               onNotify={showToast}
