@@ -1250,7 +1250,7 @@ export function ScoutingRadarPage({
                     )}
                   </div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex min-w-[182px] flex-1 flex-col gap-1.5">
                     <button
                       type="button"
                       onClick={() => onComparePlayer(player.playerId, position)}
@@ -1260,12 +1260,12 @@ export function ScoutingRadarPage({
                       Comparar
                     </button>
 
-                    <div className="grid grid-cols-3 gap-1">
+                    <div className="flex items-center justify-between gap-0.5">
                       <button
                         type="button"
                         onClick={() => setQuickViewPlayerId(player.playerId)}
                         title="Abrir resumo rápido"
-                        className="inline-flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-100 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+                        className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-100 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
                       >
                         <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span>Resumo</span>
