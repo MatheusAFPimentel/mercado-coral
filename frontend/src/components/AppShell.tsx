@@ -71,18 +71,14 @@ const STEPS: StepItem[] = [
 ];
 
 function TricolorMonogram({ size = "md" }: { size?: "sm" | "md" }) {
-  const boxClass =
-    size === "sm"
-      ? "h-7 w-7 rounded-lg border-[1.5px] border-white text-sm"
-      : "h-9 w-9 rounded-xl border-2 border-white text-lg";
+  const boxClass = size === "sm" ? "h-8 w-8" : "h-10 w-10";
 
   return (
-    <div
-      aria-hidden="true"
-      className={`font-display relative flex shrink-0 items-center justify-center bg-[#D91E2A] font-bold tracking-tight text-white shadow-xs select-none ${boxClass}`}
-    >
-      SC
-    </div>
+    <img
+      src="/santa-cruz-crest.png"
+      alt="Escudo do Santa Cruz FC"
+      className={`${boxClass} shrink-0 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] select-none`}
+    />
   );
 }
 
