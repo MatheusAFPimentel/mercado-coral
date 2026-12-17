@@ -314,7 +314,7 @@ export function PlayerComparePage({
       {/* Screen-only Top Bar (no duplicate back button; AppShell renders clickable breadcrumb) */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
             Comparativo &amp; Dossiê — {candidate.name}
           </h1>
           <p className="mt-0.5 text-xs text-slate-600">
@@ -329,7 +329,7 @@ export function PlayerComparePage({
               aria-label="Perfil de avaliação"
               value={profile}
               onChange={(e) => onProfileChange(e.target.value as ScoutingProfile)}
-              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
               {PROFILES.map((p) => (
                 <option key={p} value={p}>
@@ -343,7 +343,7 @@ export function PlayerComparePage({
               href={validVideoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 transition hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-50/90 px-3.5 py-2 text-xs font-semibold text-[#B91C26] ring-1 ring-inset ring-red-600/20 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
               <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Assistir vídeo ↗
@@ -352,7 +352,7 @@ export function PlayerComparePage({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B0D10] px-3.5 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
           >
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
             Exportar Dossiê (PDF)
@@ -1107,7 +1107,7 @@ export function PlayerComparePage({
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as ShortlistStatus)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="mt-1.5 w-full rounded-xl bg-slate-50/80 px-3 py-2 text-sm text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
               <option value="WATCHING">Observando</option>
               <option value="CONTACTED">Contato com empresário</option>
@@ -1125,13 +1125,13 @@ export function PlayerComparePage({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ex.: Boa regularidade na Série B; contrato acaba em junho."
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-sm text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
               />
               <button
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="shrink-0 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                className="shrink-0 rounded-xl bg-[#D91E2A] px-4 py-2 text-sm font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#B91C26] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
               >
                 {saving ? "Salvando..." : "Salvar Parecer"}
               </button>

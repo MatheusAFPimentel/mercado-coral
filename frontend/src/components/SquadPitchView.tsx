@@ -447,22 +447,22 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
       {/* Main 12-Col Layout: Pitch (7) + Depth Matrix (5) */}
       <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
         {/* Left Column: Tactical Pitch + Master-Detail */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-7">
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-[#0B0D10]">
                 Campinho Tático — {analysis.club.name}
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-500">
                 Titular principal por índice técnico/minutagem (2026 / histórico 2025) e reservas por setor.
               </p>
             </div>
 
-            {/* Formation Selector: 5 clean tactical formations */}
+            {/* Formation Selector: 5 clean tactical formations in segmented control */}
             <div
               role="group"
               aria-label="Selecionar formação tática"
-              className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+              className="inline-flex flex-wrap gap-0.5 rounded-xl bg-slate-200/60 p-1"
             >
               {FORMATION_ORDER.map((id) => {
                 const active = formation === id;
@@ -472,10 +472,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleSelectFormation(id)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold tabular-nums transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold tabular-nums transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                       active
-                        ? "bg-slate-900 text-white shadow-xs"
-                        : "text-slate-700 hover:text-slate-900"
+                        ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                        : "text-slate-600 hover:text-[#0B0D10]"
                     }`}
                   >
                     {id}
@@ -485,19 +485,25 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
             </div>
           </div>
 
-          {/* Executive Dark Emerald Pitch */}
-          <div className="relative mt-4 aspect-[4/4.8] w-full overflow-hidden rounded-2xl border border-emerald-900/80 bg-emerald-950 shadow-inner sm:aspect-[4/4.3]">
-            {/* Subtle grass mowing stripes */}
+          {/* Modern Stadium Pitch (FotMob / MeuElencoFC) */}
+          <div
+            className="relative mt-4 aspect-[4/4.8] w-full overflow-hidden rounded-2xl ring-1 ring-emerald-950/30 shadow-inner sm:aspect-[4/4.3]"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(180deg, #134e34 0px, #134e34 38px, #165a3c 38px, #165a3c 76px)",
+            }}
+          >
+            {/* Subtle stadium radial vignette */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-20"
+              className="pointer-events-none absolute inset-0"
               style={{
-                backgroundImage:
-                  "repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 36px, transparent 36px, transparent 72px)",
+                background:
+                  "radial-gradient(ellipse at center, rgba(255,255,255,0.04) 0%, rgba(11,13,16,0.22) 100%)",
               }}
             />
 
-            {/* Clean SVG Pitch Markings */}
+            {/* Clean Crisp SVG Pitch Markings (white/25) */}
             <svg
               viewBox="0 0 400 460"
               preserveAspectRatio="none"
@@ -511,34 +517,34 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                 height="428"
                 rx="4"
                 fill="none"
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="1.5"
+                stroke="rgba(255,255,255,0.26)"
+                strokeWidth="1.25"
               />
               <line
                 x1="16"
                 y1="230"
                 x2="384"
                 y2="230"
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="1.5"
+                stroke="rgba(255,255,255,0.26)"
+                strokeWidth="1.25"
               />
               <circle
                 cx="200"
                 cy="230"
                 r="42"
                 fill="none"
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="1.5"
+                stroke="rgba(255,255,255,0.26)"
+                strokeWidth="1.25"
               />
-              <circle cx="200" cy="230" r="2.5" fill="rgba(255,255,255,0.35)" />
+              <circle cx="200" cy="230" r="2.2" fill="rgba(255,255,255,0.4)" />
               <rect
                 x="104"
                 y="16"
                 width="192"
                 height="68"
                 fill="none"
-                stroke="rgba(255,255,255,0.2)"
-                strokeWidth="1.5"
+                stroke="rgba(255,255,255,0.24)"
+                strokeWidth="1.25"
               />
               <rect
                 x="148"
@@ -546,14 +552,14 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                 width="104"
                 height="26"
                 fill="none"
-                stroke="rgba(255,255,255,0.18)"
-                strokeWidth="1.2"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.1"
               />
               <path
                 d="M 164 84 A 40 40 0 0 0 236 84"
                 fill="none"
-                stroke="rgba(255,255,255,0.18)"
-                strokeWidth="1.2"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.1"
               />
               <rect
                 x="104"
@@ -561,8 +567,8 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                 width="192"
                 height="68"
                 fill="none"
-                stroke="rgba(255,255,255,0.2)"
-                strokeWidth="1.5"
+                stroke="rgba(255,255,255,0.24)"
+                strokeWidth="1.25"
               />
               <rect
                 x="148"
@@ -570,14 +576,14 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                 width="104"
                 height="26"
                 fill="none"
-                stroke="rgba(255,255,255,0.18)"
-                strokeWidth="1.2"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.1"
               />
               <path
                 d="M 164 376 A 40 40 0 0 1 236 376"
                 fill="none"
-                stroke="rgba(255,255,255,0.18)"
-                strokeWidth="1.2"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.1"
               />
             </svg>
 
@@ -586,7 +592,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
               const isSelected =
                 selectedSlotId === slot.id || focusedPosition === slot.position;
 
-              // Empty slot (always critical gap — Coral border separated from dark fill by ring-2 ring-white)
+              // Empty slot (always critical gap — white separator between dark fill & Coral ring)
               if (!starter) {
                 return (
                   <button
@@ -595,10 +601,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                     onClick={() => onExplorePosition(slot.position)}
                     title={`Sem ${POSITION_LABELS[slot.position]} disponível — clique para buscar no Radar`}
                     style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                    className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-center transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-center backdrop-blur-xs transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       isSelected
-                        ? "border-white bg-[#D91E2A] ring-2 ring-white shadow-md"
-                        : "border-[#D91E2A] bg-[#0B0D10]/90 ring-2 ring-white hover:bg-[#0B0D10]"
+                        ? "bg-[#D91E2A] ring-2 ring-white shadow-md"
+                        : "bg-[#0B0D10]/85 ring-2 ring-white hover:bg-[#0B0D10]"
                     }`}
                   >
                     <span className="text-[10px] font-bold uppercase tracking-wider text-red-200">
@@ -633,16 +639,22 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                     onClick={() => handleSlotClick(slot)}
                     aria-expanded={isSelected}
                     title={`${starter.name} (${starter.primaryPosition}) · ${formatPlayerMinutesSummary(starter)}${hasMedicalAlert ? ` · DM: ${starter.injuryCountRecent} registros` : ""}`}
-                    className={`flex flex-col items-center rounded-xl px-2 py-1.5 text-center shadow-sm transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-2.5 ${
+                    className={`flex flex-col items-center rounded-xl bg-[#0B0D10]/85 px-2.5 py-1.5 text-center backdrop-blur-xs shadow-sm transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       isSelected
-                        ? "border-2 border-white bg-[#0B0D10] ring-2 ring-[#D91E2A]"
+                        ? "bg-[#0B0D10] ring-2 ring-white shadow-md"
                         : isHighGapSlot
-                          ? "border-2 border-[#D91E2A] bg-[#0B0D10]/90 ring-2 ring-white hover:bg-[#0B0D10]"
-                          : "border border-white/25 bg-[#0B0D10]/85 hover:border-white/60 hover:bg-[#0B0D10]"
+                          ? "ring-2 ring-white/85 hover:bg-[#0B0D10]"
+                          : "ring-1 ring-white/25 hover:ring-white/60 hover:bg-[#0B0D10]"
                     }`}
                   >
-                    <div className="flex items-center gap-1">
-                      <span className="rounded border border-white/80 bg-[#D91E2A] px-1 py-0.5 text-[9px] font-bold uppercase leading-none text-white">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded px-1 py-0.5 text-[9px] font-bold uppercase leading-none ${
+                          isHighGapSlot
+                            ? "bg-white text-[#D91E2A]"
+                            : "bg-white/15 text-white"
+                        }`}
+                      >
                         {slot.label}
                       </span>
                       <span className="text-[10px] font-semibold tabular-nums text-emerald-300">
@@ -657,7 +669,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[110px]">
+                    <span className="mt-1 max-w-[92px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[112px]">
                       {shortDisplayName(starter.name)}
                     </span>
                     {starter.youthPromoted && (
@@ -679,10 +691,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                       title={`Reservas (${slot.position}): ${reserves
                         .map((r) => `${r.name} (${formatPlayerMinutesSummary(r)})`)
                         .join(" | ")}`}
-                      className={`mt-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 ${
+                      className={`mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums backdrop-blur-xs transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                         isSelected
-                          ? "border-red-400 bg-red-600 text-white"
-                          : "border-emerald-300/35 bg-emerald-900/90 text-emerald-100 hover:bg-emerald-800"
+                          ? "bg-white text-[#0B0D10] shadow-xs"
+                          : "bg-[#0B0D10]/70 text-emerald-200 ring-1 ring-white/20 hover:bg-[#0B0D10]/90"
                       }`}
                     >
                       +{reserves.length} {reserves.length === 1 ? "reserva" : "reservas"}
@@ -712,7 +724,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
             <div
               role="region"
               aria-label={`Atletas do elenco na posição ${POSITION_LABELS[focusedPosition]}`}
-              className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+              className="mt-3.5 rounded-xl bg-slate-50/90 p-3.5 ring-1 ring-black/[0.05]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -816,18 +828,18 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
 
         {/* Right Column: Positional Depth Matrix */}
         <div className="space-y-5 lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-[#0B0D10]">
                   Matriz de Profundidade
                 </h2>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-500">
                   Mínimo recomendado para temporada completa de Série B ({totalRecommended}{" "}
                   atletas). Clique em um setor para inspecionar.
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-900 px-2.5 py-1 text-right tabular-nums text-white">
+              <div className="rounded-xl bg-[#0B0D10] px-2.5 py-1 text-right tabular-nums text-white">
                 <div className="text-[10px] uppercase tracking-wider text-slate-300">
                   Elenco
                 </div>
@@ -838,7 +850,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
             </div>
 
             {/* Summary strip */}
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            <div className="mt-3 rounded-xl bg-slate-50/90 px-3 py-2 text-xs text-slate-700 ring-1 ring-black/[0.04]">
               {deficitPositionsCount > 0 ? (
                 <span>
                   <strong className="font-semibold text-red-700 tabular-nums">
@@ -951,10 +963,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                     <button
                       type="button"
                       onClick={() => onExplorePosition(pos)}
-                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                         severity === "HIGH"
-                          ? "bg-red-600 text-white hover:bg-red-700"
-                          : "border border-slate-300 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50"
+                          ? "bg-[#D91E2A] text-white hover:bg-[#B91C26]"
+                          : "bg-white text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-slate-50"
                       }`}
                     >
                       Buscar no Radar

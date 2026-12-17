@@ -17,9 +17,9 @@ import {
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
   const styles: Record<Priority, string> = {
-    HIGH: "bg-red-50 text-red-700 border-red-200",
-    MEDIUM: "bg-amber-50 text-amber-700 border-amber-200",
-    LOW: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    HIGH: "bg-red-50/90 text-[#B91C26] ring-red-600/15",
+    MEDIUM: "bg-amber-50/90 text-amber-800 ring-amber-600/15",
+    LOW: "bg-emerald-50/90 text-emerald-700 ring-emerald-600/15",
   };
   const labels: Record<Priority, string> = {
     HIGH: "Carência Alta",
@@ -28,7 +28,7 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[priority]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${styles[priority]}`}
     >
       {labels[priority]}
     </span>
@@ -37,10 +37,10 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
 
 export function AvailabilityBadge({ status }: { status: AvailabilityStatus }) {
   const styles: Record<AvailabilityStatus, string> = {
-    FREE_AGENT: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    EXPIRING: "bg-amber-50 text-amber-700 border-amber-200",
-    LOAN: "bg-sky-50 text-sky-700 border-sky-200",
-    ACTIVE: "bg-slate-100 text-slate-600 border-slate-200",
+    FREE_AGENT: "bg-emerald-50/90 text-emerald-700 ring-emerald-600/15",
+    EXPIRING: "bg-amber-50/90 text-amber-800 ring-amber-600/15",
+    LOAN: "bg-sky-50/90 text-sky-700 ring-sky-600/15",
+    ACTIVE: "bg-slate-100/90 text-slate-600 ring-slate-500/15",
   };
   const labels: Record<AvailabilityStatus, string> = {
     FREE_AGENT: "Livre",
@@ -50,7 +50,7 @@ export function AvailabilityBadge({ status }: { status: AvailabilityStatus }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[status]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${styles[status]}`}
     >
       {labels[status]}
     </span>
@@ -59,14 +59,20 @@ export function AvailabilityBadge({ status }: { status: AvailabilityStatus }) {
 
 export function SquadRoleBadge({ role }: { role: SquadRoleTag }) {
   const styles: Record<SquadRoleTag, string> = {
-    STARTER: "bg-emerald-600 text-white border-emerald-700",
-    CONTENDER: "bg-sky-50 text-sky-800 border-sky-200",
-    DEPTH: "bg-slate-100 text-slate-700 border-slate-200",
+    STARTER: "bg-emerald-50/90 text-emerald-700 ring-emerald-600/20",
+    CONTENDER: "bg-sky-50/90 text-sky-700 ring-sky-600/20",
+    DEPTH: "bg-slate-100/90 text-slate-600 ring-slate-500/15",
+  };
+  const dotColors: Record<SquadRoleTag, string> = {
+    STARTER: "bg-emerald-500",
+    CONTENDER: "bg-sky-500",
+    DEPTH: "bg-slate-400",
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[role]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${styles[role]}`}
     >
+      <span className={`h-1.5 w-1.5 rounded-full ${dotColors[role]}`} aria-hidden="true" />
       {SQUAD_ROLE_LABELS[role]}
     </span>
   );
@@ -86,15 +92,15 @@ export function MarketRealismBadge({
   const isUnrealistic = realism === "UNREALISTIC";
   const label = isUnrealistic ? "Perfil elite Série A" : "Negociação complexa";
   const classes = isUnrealistic
-    ? "border-rose-200 bg-rose-50 text-rose-800"
-    : "border-amber-200 bg-amber-50 text-amber-800";
+    ? "bg-rose-50/90 text-rose-700 ring-rose-600/15"
+    : "bg-amber-50/90 text-amber-800 ring-amber-600/15";
   const tooltip = reason?.trim() || label;
 
   return (
     <span
       title={tooltip}
       aria-label={`${label}: ${tooltip}`}
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-help ${classes}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap cursor-help ring-1 ring-inset ${classes}`}
     >
       {label}
     </span>
@@ -153,7 +159,7 @@ export function MedicalRiskBadge({
     <span
       title={tooltip}
       aria-label={tooltip}
-      className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 whitespace-nowrap cursor-help"
+      className="inline-flex items-center rounded-full bg-rose-50/90 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-600/15 whitespace-nowrap cursor-help"
     >
       {label}
     </span>
@@ -193,7 +199,7 @@ export function RecentlyTransferredBadge({
     <span
       title={tooltip}
       aria-label={note?.trim() ? `${label}: ${tooltip}` : label}
-      className="inline-flex items-center rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-900 whitespace-nowrap cursor-help"
+      className="inline-flex items-center rounded-full bg-orange-50/90 px-2 py-0.5 text-[11px] font-medium text-orange-800 ring-1 ring-inset ring-orange-600/15 whitespace-nowrap cursor-help"
     >
       {label}
     </span>
@@ -220,8 +226,8 @@ export function YouthPromotedBadge({
       title={tooltip}
       className={
         dark
-          ? "inline-flex items-center rounded border border-emerald-400/40 bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold leading-none text-emerald-200 whitespace-nowrap"
-          : "inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 whitespace-nowrap"
+          ? "inline-flex items-center rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold leading-none text-emerald-200 ring-1 ring-inset ring-emerald-400/35 whitespace-nowrap"
+          : "inline-flex items-center rounded-full bg-emerald-50/90 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15 whitespace-nowrap"
       }
     >
       Base Sub-20
@@ -337,28 +343,75 @@ export function FitScoreBadge({
   label?: string;
   tooltip?: string;
 }) {
+  const clamped = Math.max(0, Math.min(100, score));
+  const radius = 23;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (clamped / 100) * circumference;
+
   const tone =
-    score >= 80
-      ? "bg-emerald-600 text-white"
+    score >= 78
+      ? {
+          stroke: "#059669",
+          track: "rgba(5, 150, 105, 0.14)",
+          text: "text-emerald-700",
+          bg: "bg-emerald-50/50",
+        }
       : score >= 65
-        ? "bg-slate-900 text-white"
-        : "bg-amber-600 text-white";
+        ? {
+            stroke: "#D97706",
+            track: "rgba(217, 119, 6, 0.15)",
+            text: "text-amber-700",
+            bg: "bg-amber-50/50",
+          }
+        : {
+            stroke: "#64748B",
+            track: "rgba(100, 116, 139, 0.16)",
+            text: "text-slate-700",
+            bg: "bg-slate-100/70",
+          };
+
   return (
     <div
       title={tooltip}
-      aria-label={tooltip ? `${label} ${score.toFixed(1).replace(".", ",")} — ${tooltip}` : undefined}
-      className={`inline-flex flex-col items-center justify-center rounded-xl px-3 py-1.5 tabular-nums ${
+      aria-label={
+        tooltip
+          ? `${label} ${score.toFixed(1).replace(".", ",")} — ${tooltip}`
+          : `${label} ${score.toFixed(1).replace(".", ",")}`
+      }
+      className={`relative inline-flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full tabular-nums ${tone.bg} ${
         tooltip ? "cursor-help" : ""
-      } ${tone}`}
+      }`}
     >
-      <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-white/90">
-        <span>{label}</span>
-        {tooltip && (
-          <HelpCircle className="no-print h-2.5 w-2.5 text-white/80" aria-hidden="true" />
-        )}
-      </span>
-      <span className="font-display text-2xl font-bold leading-none">
+      <svg
+        viewBox="0 0 56 56"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+      >
+        <circle
+          cx="28"
+          cy="28"
+          r={radius}
+          fill="none"
+          stroke={tone.track}
+          strokeWidth="3.5"
+        />
+        <circle
+          cx="28"
+          cy="28"
+          r={radius}
+          fill="none"
+          stroke={tone.stroke}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+        />
+      </svg>
+      <span className={`font-display text-xl font-bold leading-none ${tone.text}`}>
         {score.toFixed(1).replace(".", ",")}
+      </span>
+      <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500 leading-none">
+        {label}
       </span>
     </div>
   );
@@ -376,10 +429,10 @@ export function DataConfidenceBadge({
   labelOverride?: string;
 }) {
   const styles: Record<DataConfidence, string> = {
-    OFFICIAL: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    NEWS_RUMOR: "bg-amber-50 text-amber-800 border-amber-200",
-    ESTIMATE: "bg-sky-50 text-sky-800 border-sky-200",
-    UNAVAILABLE: "bg-slate-100 text-slate-600 border-slate-200",
+    OFFICIAL: "bg-emerald-50/90 text-emerald-700 ring-emerald-600/15",
+    NEWS_RUMOR: "bg-amber-50/90 text-amber-800 ring-amber-600/15",
+    ESTIMATE: "bg-sky-50/90 text-sky-700 ring-sky-600/15",
+    UNAVAILABLE: "bg-slate-100/90 text-slate-600 ring-slate-500/15",
   };
   const labels: Record<DataConfidence, string> = {
     OFFICIAL: "Oficial",
@@ -392,7 +445,7 @@ export function DataConfidenceBadge({
   return (
     <span
       title={tooltip}
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${styles[confidence]}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${styles[confidence]}`}
     >
       {label}
     </span>
@@ -410,7 +463,7 @@ export function DataSourceLegend({
     <div
       role="note"
       aria-label="Legenda de origem dos dados"
-      className={`no-print flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-700 ${className}`}
+      className={`no-print flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl bg-white/80 px-3.5 py-2.5 text-xs text-slate-600 ring-1 ring-black/[0.05] ${className}`}
     >
       <span className="inline-flex items-center gap-1.5">
         <span
@@ -567,7 +620,9 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={`rounded-2xl border border-slate-200 bg-white shadow-xs ${className}`}>
+    <div
+      className={`rounded-2xl bg-white ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${className}`}
+    >
       {children}
     </div>
   );

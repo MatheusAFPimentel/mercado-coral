@@ -108,7 +108,7 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] text-slate-900">
+    <div className="min-h-screen bg-[#F6F7F9] text-[#0B0D10]">
       {/* Desktop Fixed Institutional Dark Sidebar (#0B0D10) + Right Tricolor Stripe (Preto | Branco | Vermelho Coral) */}
       <aside
         aria-label="Barra lateral de navegação"
@@ -116,28 +116,23 @@ export function AppShell({
       >
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Brand */}
-          <div className="border-b border-white/10 px-5 py-4">
+          <div className="border-b border-white/[0.08] px-5 py-4">
             <div className="flex items-center gap-3">
               <TricolorMonogram size="md" />
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-xl font-bold tracking-tight text-white leading-none">
-                    ScoutCoral
-                  </span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#0B0D10] tabular-nums">
-                    2027
-                  </span>
-                </div>
-                <p className="mt-1 truncate text-xs text-slate-300">
-                  Série B &amp; Pernambucano
+                <span className="font-display block text-xl font-bold tracking-tight text-white leading-none">
+                  ScoutCoral
+                </span>
+                <p className="mt-1 truncate text-xs text-slate-400">
+                  Inteligência de Mercado
                 </p>
               </div>
             </div>
           </div>
 
           {/* Institutional Focus Club Card (Santa Cruz FC) */}
-          <div className="border-b border-white/10 p-4">
-            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+          <div className="border-b border-white/[0.08] p-4">
+            <div className="rounded-xl bg-white/[0.05] p-3 ring-1 ring-white/[0.08]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Clube em foco
@@ -149,14 +144,10 @@ export function AppShell({
               <p className="mt-1.5 text-sm font-bold text-white">
                 {clubName} ({clubState})
               </p>
-              <p className="mt-0.5 text-xs text-slate-300">
-                Recife/{clubState} · Temporada 2027
+              <p className="mt-0.5 text-xs text-slate-400 tabular-nums">
+                Recife/{clubState}
+                {focusClub ? ` · Prateleira ${focusClub.budgetTier}/5` : ""}
               </p>
-              {focusClub && (
-                <p className="mt-1.5 text-[11px] font-medium text-slate-400 tabular-nums">
-                  Prateleira orçamentária {focusClub.budgetTier}/5
-                </p>
-              )}
             </div>
           </div>
 
@@ -177,10 +168,10 @@ export function AppShell({
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                  className={`group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                     active
                       ? "bg-white text-[#0B0D10] shadow-xs"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      : "text-slate-300 hover:bg-white/[0.08] hover:text-white"
                   }`}
                 >
                   <span
@@ -270,17 +261,17 @@ export function AppShell({
           </div>
         </div>
 
-        {/* Statutory Tricolor Stripe: #0B0D10 (sidebar) | #FFFFFF (separator) | #D91E2A (Coral) */}
+        {/* Statutory Tricolor Stripe: #0B0D10 (sidebar) | 2px #FFFFFF (separator) | 2px #D91E2A (Coral) */}
         <div aria-hidden="true" className="flex h-full shrink-0">
-          <div className="h-full w-[3px] bg-white" />
-          <div className="h-full w-[3px] bg-[#D91E2A]" />
+          <div className="h-full w-[2px] bg-white" />
+          <div className="h-full w-[2px] bg-[#D91E2A]" />
         </div>
       </aside>
 
       {/* Mobile Compact Sticky Header */}
-      <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur lg:hidden">
+      <header className="no-print sticky top-0 z-20 border-b border-black/[0.06] bg-white/95 backdrop-blur-md lg:hidden">
         {/* Statutory Top Tricolor Stripe: Preto | Branco | Vermelho Coral */}
-        <div aria-hidden="true" className="grid h-1.5 w-full grid-cols-3">
+        <div aria-hidden="true" className="grid h-1 w-full grid-cols-3">
           <div className="bg-[#0B0D10]" />
           <div className="bg-white" />
           <div className="bg-[#D91E2A]" />
@@ -330,7 +321,7 @@ export function AppShell({
           {/* Line 2: 3 Compact Equal Navigation Steps */}
           <nav
             aria-label="Navegação principal mobile"
-            className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
+            className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-slate-200/60 p-1"
           >
             {STEPS.map((item) => {
               const active = isStepActive(item.id);
@@ -344,10 +335,10 @@ export function AppShell({
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`truncate rounded-lg px-1 py-1.5 text-center text-[11px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:text-xs ${
+                  className={`truncate rounded-lg px-1 py-1.5 text-center text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:text-xs ${
                     active
                       ? "bg-white text-[#D91E2A] shadow-xs"
-                      : "text-slate-700 hover:text-slate-900"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   {label}

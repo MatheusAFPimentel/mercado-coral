@@ -259,28 +259,28 @@ export function SquadAnalysisPage({
         <div
           role="group"
           aria-label="Lente de competição do Raio-X"
-          className="inline-flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto"
+          className="inline-flex w-full gap-1 rounded-xl bg-slate-200/60 p-1 sm:w-auto"
         >
           <button
             type="button"
             aria-pressed={lens === "serie_b"}
             onClick={() => setLens("serie_b")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
               lens === "serie_b"
-                ? "bg-[#0B0D10] text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                : "text-slate-600 hover:text-[#0B0D10]"
             }`}
           >
-            Série B 2027 <span className="hidden sm:inline font-normal opacity-80">(Foco Principal)</span>
+            Série B 2027 <span className="hidden sm:inline font-normal opacity-75">(Foco Principal)</span>
           </button>
           <button
             type="button"
             aria-pressed={lens === "pernambucano"}
             onClick={() => setLens("pernambucano")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:flex-none ${
               lens === "pernambucano"
-                ? "bg-[#D91E2A] text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-[#D91E2A] text-white shadow-[0_1px_2px_rgba(217,30,42,0.25)]"
+                : "text-slate-600 hover:text-[#0B0D10]"
             }`}
           >
             Pernambucano 2027 <span className="hidden sm:inline font-normal opacity-90">(Turno Frevo)</span>
@@ -358,10 +358,10 @@ export function SquadAnalysisPage({
           type="button"
           onClick={() => setActiveSubTab("gaps")}
           aria-label={`Ver ${highGaps} carências críticas por setor`}
-          className={`group rounded-2xl border p-4 text-left shadow-xs transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+          className={`group rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
             highGaps > 0
-              ? "border-red-200 bg-red-50/50 hover:border-[#D91E2A] hover:bg-red-50"
-              : "border-slate-200 bg-white hover:border-slate-300"
+              ? "bg-red-50/55 ring-1 ring-red-600/20 hover:bg-red-50/90 hover:ring-red-600/35"
+              : "bg-white ring-1 ring-black/[0.06] hover:ring-black/[0.12]"
           }`}
         >
           <div className="flex items-center justify-between text-[#D91E2A]">
@@ -569,10 +569,10 @@ export function SquadAnalysisPage({
                   <button
                     type="button"
                     onClick={() => onExplorePosition(gap.position)}
-                    className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                    className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                       isCritical
-                        ? "bg-red-600 text-white hover:bg-red-700"
-                        : "border border-slate-300 bg-white text-slate-800 hover:border-slate-900 hover:bg-slate-50"
+                        ? "bg-[#D91E2A] text-white hover:bg-[#B91C26]"
+                        : "bg-white text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-slate-50"
                     }`}
                   >
                     Buscar reforço
@@ -625,7 +625,7 @@ export function SquadAnalysisPage({
                   <div
                     role="group"
                     aria-label="Filtrar elenco por origem"
-                    className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+                    className="inline-flex gap-0.5 rounded-xl bg-slate-200/60 p-1"
                   >
                     {(
                       [
@@ -641,16 +641,16 @@ export function SquadAnalysisPage({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setOriginFilter(opt.id)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                             active
-                              ? "bg-slate-900 text-white shadow-xs"
-                              : "text-slate-700 hover:text-slate-900"
+                              ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                              : "text-slate-600 hover:text-[#0B0D10]"
                           }`}
                         >
                           <span>{opt.label}</span>
                           <span
                             className={`tabular-nums text-[11px] ${
-                              active ? "text-slate-200" : "text-slate-500"
+                              active ? "text-slate-500" : "text-slate-400"
                             }`}
                           >
                             ({opt.count})
@@ -661,7 +661,7 @@ export function SquadAnalysisPage({
                   </div>
                   <div className="relative w-full sm:w-64">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+                    className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
                   />
                   <input
@@ -671,7 +671,7 @@ export function SquadAnalysisPage({
                     value={squadSearch}
                     onChange={(e) => setSquadSearch(e.target.value)}
                     placeholder="Buscar atleta por nome..."
-                    className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-8 pl-8 text-xs text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                    className="w-full rounded-xl bg-slate-50/80 py-1.5 pr-8 pl-8 text-xs text-[#0B0D10] ring-1 ring-black/[0.08] placeholder:text-slate-400 focus-visible:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
                   />
                   {squadSearch && (
                     <button

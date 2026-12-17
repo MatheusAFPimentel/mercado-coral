@@ -237,10 +237,10 @@ export function ShortlistPage({
       <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
               Shortlist de Mercado — {clubName}
             </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-600/15">
               <UserCheck className="h-3 w-3" aria-hidden="true" />
               Informado pelo Usuário
             </span>
@@ -255,7 +255,7 @@ export function ShortlistPage({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B0D10] px-3.5 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               Exportar Caderno de Janela (PDF)
@@ -312,7 +312,7 @@ export function ShortlistPage({
           <div
             role="group"
             aria-label="Filtrar shortlist por status"
-            className="flex flex-wrap items-center gap-1.5"
+            className="inline-flex flex-wrap items-center gap-0.5 rounded-xl bg-slate-200/60 p-1"
           >
             {FILTER_OPTIONS.map((st) => {
               const active = statusFilter === st;
@@ -323,14 +323,14 @@ export function ShortlistPage({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                     active
-                      ? "border-slate-900 bg-slate-900 text-white shadow-xs"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                      : "text-slate-600 hover:text-[#0B0D10]"
                   }`}
                 >
                   {FILTER_LABELS[st]}{" "}
-                  <span className={active ? "text-slate-200" : "text-slate-600"}>
+                  <span className={active ? "text-slate-500" : "text-slate-400"}>
                     ({count})
                   </span>
                 </button>
@@ -636,7 +636,7 @@ export function ShortlistPage({
                           <button
                             type="button"
                             onClick={() => onComparePlayer(item.playerId)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                            className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
                           >
                             <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
                             Dossiê
