@@ -224,8 +224,22 @@ function DiagnosedPlayerRow({ player }: { player: DiagnosedPlayer }) {
         </span>
       </div>
 
-      {/* 4 ZAG Technical Metrics (null -> —) */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* Short-Sample Honest Warning (< 450 min in 2026) */}
+      {player.hasOfficialStats && !player.hasValidTechnicalSample && (
+        <div className="flex items-center gap-1.5 rounded-lg bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 ring-1 ring-inset ring-amber-600/20">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+          <span>
+            Amostra insuficiente ({player.totalMinutes ?? 0}&apos; em 2026) — números abaixo não são comparáveis a titulares de temporada cheia.
+          </span>
+        </div>
+      )}
+
+      {/* 4 ZAG Technical Metrics (null -> —; attenuated when sample < 450') */}
+      <div
+        className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${
+          player.hasOfficialStats && !player.hasValidTechnicalSample ? "opacity-65" : ""
+        }`}
+      >
         <MetricCell
           label="Nota Média"
           valueText={formatNullableMetric(player.avgRating, 2)}
