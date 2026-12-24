@@ -5,10 +5,7 @@ import {
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
-  CalendarCheck,
   Check,
-  ChevronDown,
-  ChevronUp,
   Crosshair,
   Database,
   Eye,
@@ -155,6 +152,18 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
     const rawQuery = params.get("q") ?? "";
     const search = rawQuery.trim().slice(0, 80);
 
+    const rawClub = params.get("club") ?? "";
+    const currentClubName = rawClub.trim().slice(0, 100);
+
+    const rawMinAge = params.get("minAge");
+    const parsedMinAge = rawMinAge !== null ? Number(rawMinAge) : NaN;
+    const minAge =
+      Number.isFinite(parsedMinAge) && parsedMinAge >= 16 && parsedMinAge <= 45
+        ? parsedMinAge
+        : undefined;
+
+    const healthyOnly = params.get("healthy")?.trim().toLowerCase() === "true";
+
     const rawProfile = params.get("profile")?.trim().toUpperCase() as ScoutingProfile | undefined;
     const urlProfile: ScoutingProfile | null =
       rawProfile && VALID_PROFILES.has(rawProfile) ? rawProfile : null;
@@ -162,12 +171,15 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
     return {
       marketScope,
       position,
+      minAge,
       maxAge,
       minMinutesPct,
       minRating,
       sortBy,
       realisticOnly,
       hideRecentlyTransferred,
+      healthyOnly,
+      currentClubName,
       search,
       urlProfile,
       hasUrlAge,
@@ -177,12 +189,15 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
     return {
       marketScope: "ALL" as MarketScope,
       position: initialPosition || ("" as Position | ""),
+      minAge: undefined as number | undefined,
       maxAge: DEFAULT_MAX_AGE,
       minMinutesPct: DEFAULT_MIN_MINUTES,
       minRating: 0,
       sortBy: "FIT_SCORE" as RadarSortBy,
       realisticOnly: true,
       hideRecentlyTransferred: true,
+      healthyOnly: false,
+      currentClubName: "",
       search: "",
       urlProfile: null as ScoutingProfile | null,
       hasUrlAge: false,
@@ -246,6 +261,7 @@ export function ScoutingRadarPage({
 
   const [marketScope, setMarketScope] = useState<MarketScope>(initialUrl.marketScope);
   const [position, setPosition] = useState<Position | "">(initialUrl.position);
+  const [minAge, setMinAge] = useState<number | undefined>(initialUrl.minAge);
   const [maxAge, setMaxAge] = useState<number>(initialUrl.maxAge);
   const [minMinutesPct, setMinMinutesPct] = useState<number>(initialUrl.minMinutesPct);
   const [minRating, setMinRating] = useState<number>(initialUrl.minRating);
@@ -254,10 +270,12 @@ export function ScoutingRadarPage({
   const [hideRecentlyTransferred, setHideRecentlyTransferred] = useState<boolean>(
     initialUrl.hideRecentlyTransferred
   );
+  const [healthyOnly, setHealthyOnly] = useState<boolean>(initialUrl.healthyOnly);
+  const [currentClubName, setCurrentClubName] = useState<string>(initialUrl.currentClubName);
   const [searchInput, setSearchInput] = useState<string>(initialUrl.search);
   const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrl.search);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(
-    initialUrl.minRating > 0 || initialUrl.sortBy !== "FIT_SCORE"
+    initialUrl.minRating > 0 || initialUrl.healthyOnly || initialUrl.minAge !== undefined
   );
   const [viewMode, setViewMode] = useState<"list" | "chart">("list");
   const [selectedForH2H, setSelectedForH2H] = useState<
@@ -338,6 +356,15 @@ export function ScoutingRadarPage({
       if (debouncedSearch.length > 0) params.set("q", debouncedSearch);
       else params.delete("q");
 
+      if (currentClubName.length > 0) params.set("club", currentClubName);
+      else params.delete("club");
+
+      if (minAge !== undefined) params.set("minAge", String(minAge));
+      else params.delete("minAge");
+
+      if (healthyOnly) params.set("healthy", "true");
+      else params.delete("healthy");
+
       if (!realisticOnly) params.set("realistic", "false");
       else params.delete("realistic");
 
@@ -362,6 +389,9 @@ export function ScoutingRadarPage({
     minRating,
     sortBy,
     debouncedSearch,
+    currentClubName,
+    minAge,
+    healthyOnly,
     realisticOnly,
     hideRecentlyTransferred,
   ]);
@@ -379,15 +409,18 @@ export function ScoutingRadarPage({
   const filterKey = JSON.stringify([
     clubId,
     position,
+    minAge,
     maxAge,
     minMinutesPct,
     minRating,
     sortBy,
     profile,
     marketScope,
+    currentClubName,
     debouncedSearch,
     realisticOnly,
     hideRecentlyTransferred,
+    healthyOnly,
   ]);
   const prevFilterKeyRef = useRef<string>(filterKey);
 
@@ -414,15 +447,18 @@ export function ScoutingRadarPage({
         {
           clubId,
           position,
+          minAge,
           maxAge,
           minMinutesPct,
           minRating: minRating > 0 ? minRating : undefined,
           sortBy,
           profile,
           marketScope,
+          currentClubName: currentClubName || undefined,
           search: debouncedSearch || undefined,
           realisticOnly,
           hideRecentlyTransferred,
+          healthyOnly,
           limit: 20,
           page,
         },
@@ -468,34 +504,40 @@ export function ScoutingRadarPage({
     page,
     clubId,
     position,
+    minAge,
     maxAge,
     minMinutesPct,
     minRating,
     sortBy,
     profile,
     marketScope,
+    currentClubName,
     debouncedSearch,
     realisticOnly,
     hideRecentlyTransferred,
+    healthyOnly,
   ]);
 
   const activeAdvancedFiltersCount =
     (minRating > 0 ? 1 : 0) +
-    (sortBy !== "FIT_SCORE" ? 1 : 0) +
-    (maxAge < 40 ? 1 : 0) +
+    (minAge !== undefined || maxAge < 40 ? 1 : 0) +
     (minMinutesPct > 0 ? 1 : 0) +
+    (healthyOnly ? 1 : 0) +
     (realisticOnly ? 1 : 0) +
     (hideRecentlyTransferred ? 1 : 0);
 
   function handleResetFilters() {
     setMarketScope("ALL");
     setPosition("");
+    setCurrentClubName("");
+    setMinAge(undefined);
     setMaxAge(40);
     setMinMinutesPct(0);
     setMinRating(0);
     setSortBy("FIT_SCORE");
     setRealisticOnly(true);
     setHideRecentlyTransferred(true);
+    setHealthyOnly(false);
     setSearchInput("");
     setDebouncedSearch("");
     setPage(0);
@@ -606,56 +648,33 @@ export function ScoutingRadarPage({
 
   return (
     <div className="space-y-5">
-      {/* Page Title */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      {/* Clean Page Title */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
-              Radar de Mercado
-            </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-black/[0.06] tabular-nums">
-              <CalendarCheck className="h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
-              Base oficial sincronizada em {formatSyncDate(data?.lastDataSyncDate)}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Pesquisa unificada por FitScore nas Séries A/B/Estaduais (2026) e C (2025) com filtros sob demanda.
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
+            Radar de Mercado
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {data?.totalCandidatesEvaluated
+              ? `${data.totalCandidatesEvaluated.toLocaleString("pt-BR")} atletas monitorados · Base oficial (${formatSyncDate(data.lastDataSyncDate)})`
+              : "Pesquisa de mercado com dados oficiais"}
           </p>
         </div>
 
-        {/* Quick Search by Player or Club Name */}
-        <div className="relative w-full sm:w-80 lg:w-96">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Buscar atleta ou clube no Radar"
-            maxLength={80}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Buscar atleta ou clube (ex.: Janderson, Palmeiras)..."
-            className="w-full rounded-xl bg-white py-2.5 pr-9 pl-10 text-xs font-medium text-[#0B0D10] ring-1 ring-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] placeholder:text-slate-400 transition focus-visible:ring-[#D91E2A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-          />
-          {searchInput.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput("");
-                setDebouncedSearch("");
-              }}
-              aria-label="Limpar busca por atleta ou clube"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={handleCopySearchLink}
+          aria-label="Copiar link da busca"
+          title="Copiar URL com os filtros atuais do Radar"
+          className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-black/[0.08] hover:bg-slate-50 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+        >
+          <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Copiar link
+        </button>
       </div>
 
-      {/* Market Scope Segmented Pill Bar */}
-      <div className="space-y-2.5">
+      {/* Scope + Compact Profile Row (1 Clean Line) */}
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div
           role="group"
           aria-label="Escopo de mercado"
@@ -674,7 +693,7 @@ export function ScoutingRadarPage({
                   }
                 }}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                   active
                     ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                     : "text-slate-600 hover:text-[#0B0D10]"
@@ -692,100 +711,12 @@ export function ScoutingRadarPage({
           })}
         </div>
 
-        {marketScope === "SERIE_C_STANDOUT" && (
-          <div
-            role="note"
-            className="flex items-start gap-2 rounded-xl bg-emerald-50/70 px-3.5 py-2 text-xs text-emerald-900 ring-1 ring-emerald-600/15"
-          >
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-            <span>
-              Exibindo destaques da Série C (atletas com jogos profissionais em 2026 já aparecem
-              atualizados; demais exibem os números oficiais de 2025, pois a Série C 2026 ainda não
-              foi publicada na API-Football).
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Minimalist Main Filter Bar + Progressive Disclosure */}
-      <Card className="p-4 sm:p-5">
-        {/* Line 1: Essential Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="min-w-[180px] flex-1 sm:max-w-[240px]">
-            <select
-              aria-label="Posição buscada"
-              value={position}
-              onChange={(e) => setPosition(e.target.value as Position | "")}
-              className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-            >
-              <option value="">Todas as posições</option>
-              {(Object.keys(POSITION_LABELS) as Position[]).map((pos) => (
-                <option key={pos} value={pos}>
-                  {pos} — {POSITION_LABELS[pos]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowAdvancedFilters((v) => !v)}
-            aria-expanded={showAdvancedFilters}
-            aria-controls="radar-advanced-filters"
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
-              showAdvancedFilters
-                ? "bg-[#0B0D10] text-white"
-                : "bg-white text-slate-700 ring-1 ring-black/[0.08] hover:bg-slate-50 hover:text-[#0B0D10]"
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {activeAdvancedFiltersCount > 0
-                ? `Mais filtros (${activeAdvancedFiltersCount})`
-                : "Mais filtros"}
-            </span>
-            {showAdvancedFilters ? (
-              <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100/80 px-3 py-2 text-xs font-medium text-slate-700 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-200/70 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-          >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Limpar
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopySearchLink}
-            aria-label="Copiar link da busca"
-            title="Copiar URL com os filtros atuais do Radar"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-slate-700 ring-1 ring-black/[0.08] transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-50 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-          >
-            <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Copiar link
-          </button>
-        </div>
-
-        {/* Line 2: Pesos do FitScore (3 Calibrated Profiles with Explicit Weights) */}
-        <div className="mt-3.5 border-t border-slate-100 pt-3.5">
-          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Pesos do FitScore
-            </span>
-            <span className="text-[11px] font-medium tabular-nums text-slate-600">
-              {SCOUTING_PROFILE_META[profile].weightsLabel}
-            </span>
-          </div>
+        {/* Compact FitScore Profile Selector */}
+        <div className="flex items-center gap-2">
           <div
             role="group"
-            aria-label="Pesos do FitScore"
-            className="grid grid-cols-1 gap-1 rounded-xl bg-slate-200/60 p-1 sm:grid-cols-3"
+            aria-label="Perfil de busca do FitScore"
+            className="inline-flex rounded-xl bg-slate-200/60 p-1"
           >
             {PROFILES.map((p) => {
               const meta = SCOUTING_PROFILE_META[p];
@@ -796,73 +727,189 @@ export function ScoutingRadarPage({
                   type="button"
                   onClick={() => onProfileChange(p)}
                   aria-pressed={active}
-                  title={meta.description}
-                  className={`flex flex-col items-center rounded-lg px-2.5 py-1.5 text-center transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                  title={`${meta.shortLabel}: ${meta.weightsLabel}`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                     active
                       ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                       : "text-slate-600 hover:text-[#0B0D10]"
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-tight">
-                    {active && (
-                      <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D91E2A]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {meta.shortLabel}
-                  </span>
-                  <span
-                    className={`mt-0.5 text-[10px] font-medium tabular-nums leading-tight ${
-                      active ? "text-slate-600" : "text-slate-500"
-                    }`}
-                  >
-                    {p === "BALANCED"
-                      ? "55% Campo · 25% Min · 20% Idade"
-                      : p === "WIN_NOW"
-                        ? "65% Campo · 30% Min · 5% Idade"
-                        : "45% Campo · 20% Min · 35% Idade"}
-                  </span>
+                  {active && (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D91E2A]" aria-hidden="true" />
+                  )}
+                  {meta.shortLabel}
                 </button>
               );
             })}
           </div>
+          <span
+            title={SCOUTING_PROFILE_META[profile].weightsLabel}
+            className="hidden sm:inline-flex items-center text-slate-400 hover:text-slate-600 cursor-help"
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </div>
+      </div>
+
+      {/* Protagonist Toolbar (Search by Name + Current Club + Position + Sort + More Filters) */}
+      <Card className="p-3.5 sm:p-4">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center">
+          {/* 1. Search by Player Name (Protagonist) */}
+          <div className="relative md:col-span-4">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Buscar jogador por nome"
+              maxLength={80}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Buscar jogador por nome..."
+              className="w-full rounded-xl bg-slate-50/80 py-2 pr-8 pl-9 text-xs font-medium text-[#0B0D10] ring-1 ring-black/[0.08] placeholder:text-slate-400 focus:bg-white focus-visible:ring-[#D91E2A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            />
+            {searchInput.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput("");
+                  setDebouncedSearch("");
+                }}
+                aria-label="Limpar busca por nome"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* 2. Filter by Current Club */}
+          <div className="md:col-span-3">
+            <select
+              aria-label="Filtrar por clube atual"
+              value={currentClubName}
+              onChange={(e) => setCurrentClubName(e.target.value)}
+              className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            >
+              <option value="">Todos os clubes atuais</option>
+              {(data?.availableClubs ?? []).map((club) => (
+                <option key={club} value={club}>
+                  {club}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 3. Position */}
+          <div className="md:col-span-2">
+            <select
+              aria-label="Posição buscada"
+              value={position}
+              onChange={(e) => setPosition(e.target.value as Position | "")}
+              className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            >
+              <option value="">Todas posições</option>
+              {(Object.keys(POSITION_LABELS) as Position[]).map((pos) => (
+                <option key={pos} value={pos}>
+                  {pos} — {POSITION_LABELS[pos]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 4. Sort By (Direct in Toolbar) */}
+          <div className="md:col-span-2">
+            <select
+              aria-label="Ordenar resultados por"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as RadarSortBy)}
+              className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            >
+              <option value="FIT_SCORE">Ord.: FitScore</option>
+              <option value="AVG_RATING">Ord.: Maior Nota</option>
+              <option value="MINUTES">Ord.: Minutagem</option>
+              <option value="GOAL_CONTRIBUTIONS">Ord.: G + A</option>
+              <option value="YOUNGEST">Ord.: Mais Jovem</option>
+            </select>
+          </div>
+
+          {/* 5. + Filtros & Limpar */}
+          <div className="flex items-center justify-end gap-1.5 md:col-span-1">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              aria-expanded={showAdvancedFilters}
+              aria-controls="radar-advanced-filters"
+              title="Mais filtros (idade, minutagem, nota, DM)"
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                showAdvancedFilters
+                  ? "bg-[#0B0D10] text-white"
+                  : "bg-white text-slate-700 ring-1 ring-black/[0.08] hover:bg-slate-50 hover:text-[#0B0D10]"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{activeAdvancedFiltersCount > 0 ? `${activeAdvancedFiltersCount}` : ""}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              title="Limpar todos os filtros"
+              aria-label="Limpar filtros"
+              className="inline-flex items-center justify-center rounded-xl bg-slate-100 p-2 text-slate-600 hover:bg-slate-200/70 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        {(position === "VOL" || position === "LAT" || position === "PON") && (
-          <div
-            role="note"
-            className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
-          >
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-            <span>
-              A API-Football agrupa jogadores em 4 setores (Goleiro, Defensor, Meio-Campista e
-              Atacante). Para <strong>{POSITION_LABELS[position]}</strong>, o Radar filtra atletas
-              com <strong>perfil estatístico real da função</strong> (ex.:{" "}
-              {position === "VOL"
-                ? "desarmes, interceptações e duelos"
-                : position === "LAT"
-                  ? "defensores com apoio ofensivo, dribles e passes-chave"
-                  : "atacantes/meias com alto volume de dribles e criação"}
-              ).
-            </span>
-          </div>
-        )}
-
-        {/* Collapsible Advanced Filters Drawer — 100% Dados Reais */}
+        {/* Collapsible Advanced Filters Drawer */}
         {showAdvancedFilters && (
           <div
             id="radar-advanced-filters"
-            className="mt-4 space-y-4 border-t border-slate-200 pt-4"
+            className="animate-panel-in mt-3.5 space-y-3.5 border-t border-slate-100 pt-3.5"
           >
+            {/* Quick Age Brackets + Sliders */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <span className="block text-xs font-medium text-slate-700">Faixa Etária</span>
+                <div className="mt-1.5 inline-flex w-full rounded-xl bg-slate-100 p-1">
+                  {[
+                    { label: "Todas", min: undefined, max: 40 },
+                    { label: "Sub-23", min: undefined, max: 23 },
+                    { label: "24–28", min: 24, max: 28 },
+                    { label: "29+", min: 29, max: 40 },
+                  ].map((b) => {
+                    const active = minAge === b.min && maxAge === b.max;
+                    return (
+                      <button
+                        key={b.label}
+                        type="button"
+                        onClick={() => {
+                          setMinAge(b.min);
+                          setMaxAge(b.max);
+                        }}
+                        className={`flex-1 rounded-lg py-1 text-[11px] font-semibold cursor-pointer ${
+                          active
+                            ? "bg-white text-[#0B0D10] shadow-xs"
+                            : "text-slate-600 hover:text-[#0B0D10]"
+                        }`}
+                      >
+                        {b.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <label className="block text-xs font-medium text-slate-700">
                 Nota Média Mínima
                 <select
                   aria-label="Nota Média Mínima"
                   value={minRating}
                   onChange={(e) => setMinRating(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl bg-slate-50/80 px-3 py-2 text-sm text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+                  className="mt-1.5 w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-medium text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
                 >
                   <option value={0}>Qualquer nota</option>
                   <option value={6.5}>≥ 6,5 (Regular+)</option>
@@ -873,29 +920,16 @@ export function ScoutingRadarPage({
               </label>
 
               <label className="block text-xs font-medium text-slate-700">
-                Ordenar por
-                <select
-                  aria-label="Ordenar por"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as RadarSortBy)}
-                  className="mt-1.5 w-full rounded-xl bg-slate-50/80 px-3 py-2 text-sm text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-                >
-                  <option value="FIT_SCORE">Maior FitScore</option>
-                  <option value="AVG_RATING">Maior Nota Média</option>
-                  <option value="MINUTES">Mais Minutos Jogados</option>
-                  <option value="GOAL_CONTRIBUTIONS">Mais Gols + Assist.</option>
-                  <option value="YOUNGEST">Mais Jovens</option>
-                </select>
-              </label>
-
-              <label className="block text-xs font-medium text-slate-700">
                 Idade Máxima (<span className="tabular-nums">{maxAge}</span> anos)
                 <input
                   type="range"
                   min={20}
                   max={40}
                   value={maxAge}
-                  onChange={(e) => setMaxAge(Number(e.target.value))}
+                  onChange={(e) => {
+                    setMinAge(undefined);
+                    setMaxAge(Number(e.target.value));
+                  }}
                   className="mt-3 w-full accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                 />
               </label>
@@ -914,49 +948,52 @@ export function ScoutingRadarPage({
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Proteções de mercado:
-              </span>
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setHealthyOnly((v) => !v)}
+                aria-pressed={healthyOnly}
+                title="Oculta atletas com 2 ou mais registros recentes de lesão no DM"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  healthyOnly
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                }`}
+              >
+                Sem alerta de DM
+              </button>
+
               <button
                 type="button"
                 onClick={() => setRealisticOnly((v) => !v)}
                 aria-pressed={realisticOnly}
-                title="Oculta estrelas e atletas de alta minutagem da Série A incompatíveis com uma folha de ~R$ 2 milhões/mês. Desligue apenas se quiser explorar todo o mercado."
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                title="Oculta atletas fora de uma folha de ~R$ 2 milhões/mês"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   realisticOnly
                     ? "border-red-600 bg-red-50 text-red-800"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                 }`}
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {realisticOnly
-                    ? "Ocultando fora da folha (~R$ 2M)"
-                    : "Ocultar fora da folha (~R$ 2M)"}
-                </span>
+                {realisticOnly ? "Ocultando fora da folha (~R$ 2M)" : "Ocultar fora da folha (~R$ 2M)"}
               </button>
 
               <button
                 type="button"
                 onClick={() => setHideRecentlyTransferred((v) => !v)}
                 aria-pressed={hideRecentlyTransferred}
-                title="Oculta atletas que assinaram com outro clube nos últimos 90 dias. Desligue para visualizar todos com alerta de contratação recente."
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
+                title="Oculta atletas contratados por outro clube nos últimos 90 dias"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   hideRecentlyTransferred
                     ? "border-red-600 bg-red-50 text-red-800"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                 }`}
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {hideRecentlyTransferred
-                    ? "Ocultando recém-contratados"
-                    : "Ocultar recém-contratados"}
-                  {typeof data?.intentCounts?.recentlyTransferred === "number"
-                    ? ` (${data.intentCounts.recentlyTransferred})`
-                    : ""}
-                </span>
+                {hideRecentlyTransferred ? "Ocultando recém-contratados" : "Ocultar recém-contratados"}
+                {typeof data?.intentCounts?.recentlyTransferred === "number"
+                  ? ` (${data.intentCounts.recentlyTransferred})`
+                  : ""}
               </button>
             </div>
           </div>

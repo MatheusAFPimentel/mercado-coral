@@ -191,6 +191,7 @@ export const scoutApi = {
       clubId: number;
       position?: Position | "";
       maxSalaryTier?: number;
+      minAge?: number;
       maxAge?: number;
       minMinutesPct?: number;
       availability?: AvailabilityStatus | "";
@@ -199,10 +200,12 @@ export const scoutApi = {
       preContractOnly?: boolean;
       onlyClubNeeds?: boolean;
       competitionName?: string;
+      currentClubName?: string;
       marketScope?: MarketScope;
       search?: string;
       realisticOnly?: boolean;
       hideRecentlyTransferred?: boolean;
+      healthyOnly?: boolean;
       minRating?: number;
       sortBy?: RadarSortBy;
       limit?: number;
@@ -214,6 +217,7 @@ export const scoutApi = {
     if (params.position) query.set("position", params.position);
     if (params.maxSalaryTier !== undefined)
       query.set("maxSalaryTier", String(params.maxSalaryTier));
+    if (params.minAge !== undefined) query.set("minAge", String(params.minAge));
     if (params.maxAge !== undefined) query.set("maxAge", String(params.maxAge));
     if (params.minMinutesPct !== undefined)
       query.set("minMinutesPct", String(params.minMinutesPct));
@@ -223,6 +227,8 @@ export const scoutApi = {
     if (params.preContractOnly) query.set("preContractOnly", "true");
     if (params.onlyClubNeeds) query.set("onlyClubNeeds", "true");
     if (params.competitionName) query.set("competitionName", params.competitionName);
+    if (params.currentClubName && params.currentClubName.trim().length > 0)
+      query.set("currentClubName", params.currentClubName.trim());
     if (params.marketScope) query.set("marketScope", params.marketScope);
     if (params.search && params.search.trim().length > 0)
       query.set("search", params.search.trim());
@@ -230,6 +236,8 @@ export const scoutApi = {
       query.set("realisticOnly", String(params.realisticOnly));
     if (params.hideRecentlyTransferred !== undefined)
       query.set("hideRecentlyTransferred", String(params.hideRecentlyTransferred));
+    if (params.healthyOnly)
+      query.set("healthyOnly", "true");
     if (params.minRating !== undefined && params.minRating > 0)
       query.set("minRating", String(params.minRating));
     if (params.sortBy && params.sortBy !== "FIT_SCORE")

@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardList,
-  Info,
   Play,
   Printer,
   Shield,
@@ -261,10 +260,6 @@ export function PlayerComparePage({
       pillar.maxWeight > 0 && pillar.score !== null
   );
 
-  const hasRedistributedWeights =
-    candidate.breakdown.availabilityScore === null ||
-    candidate.breakdown.budgetFitScore === null;
-
   const evaluatedPosition: Position = position || candidate.primaryPosition;
 
   const modernKpis = getDossierModernKpis(
@@ -481,20 +476,6 @@ export function PlayerComparePage({
                 maxWeight={pillar.maxWeight}
               />
             ))}
-            {hasRedistributedWeights && (
-              <div
-                role="note"
-                className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium leading-snug text-slate-600"
-              >
-                <Info
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500"
-                  aria-hidden="true"
-                />
-                <span>
-                  Orçamento / Contrato não divulgados — peso redistribuído para desempenho em campo
-                </span>
-              </div>
-            )}
           </div>
         </div>
       </Card>

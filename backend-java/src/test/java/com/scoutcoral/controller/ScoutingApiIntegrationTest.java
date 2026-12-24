@@ -1890,4 +1890,148 @@ class ScoutingApiIntegrationTest {
         assertThat(veraProd).isGreaterThan(maggiProd);
         assertThat(veraFit).isGreaterThan(maggiFit);
     }
+
+    @Test
+    void shouldExposeAvailableClubsAndFilterByCurrentClubMinAgeMaxAgeAndHealthyOnly() throws Exception {
+        long santaClubId = getFocusClubId();
+
+        // 1. availableClubs is non-empty, deduplicated, alphabetically sorted, and excludes target club
+        MvcResult baseRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableClubs", not(empty())))
+                .andReturn();
+
+        JsonNode baseJson = objectMapper.readTree(baseRes.getResponse().getContentAsString());
+        java.util.List<String> availableClubs = new java.util.ArrayList<>();
+        for (JsonNode clubNode : baseJson.get("availableClubs")) {
+            availableClubs.add(clubNode.asText());
+        }
+        assertThat(availableClubs)
+                .isNotEmpty()
+                .doesNotHaveDuplicates()
+                .noneMatch(c -> c.equalsIgnoreCase("Santa Cruz FC"));
+
+        java.util.List<String> normalizedClubOrder = availableClubs.stream()
+                .map(c -> java.text.Normalizer.normalize(c, java.text.Normalizer.Form.NFD)
+                        .replaceAll("\\p{M}+", "")
+                        .toLowerCase(java.util.Locale.ROOT))
+                .toList();
+        assertThat(normalizedClubOrder).isSorted();
+
+        String targetFilterClub = baseJson.get("recommendations").get(0).get("currentClubName").asText();
+        assertThat(availableClubs).contains(targetFilterClub);
+
+        // 2. Filter by currentClubName (case-insensitive + trim) while preserving full availableClubs list for dropdown switching
+        MvcResult clubFilteredRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("currentClubName", "  " + targetFilterClub.toLowerCase(java.util.Locale.ROOT) + "  ")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andExpect(jsonPath("$.availableClubs", hasSize(availableClubs.size())))
+                .andReturn();
+
+        JsonNode clubFilteredRecs = objectMapper.readTree(clubFilteredRes.getResponse().getContentAsString())
+                .get("recommendations");
+        for (JsonNode rec : clubFilteredRecs) {
+            assertThat(rec.get("currentClubName").asText().trim()).isEqualToIgnoringCase(targetFilterClub);
+        }
+
+        // 3. Filter by minAge and maxAge (24-28 range and 29+ range)
+        MvcResult age24To28Res = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("minAge", "24")
+                        .param("maxAge", "28")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        for (JsonNode rec : objectMapper.readTree(age24To28Res.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("age").isNull()).isFalse();
+            assertThat(rec.get("age").asInt()).isBetween(24, 28);
+        }
+
+        MvcResult age29PlusRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("minAge", "29")
+                        .param("maxAge", "45")
+                        .param("minMinutesPct", "0")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        boolean foundAtLeast30 = false;
+        for (JsonNode rec : objectMapper.readTree(age29PlusRes.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("age").isNull()).isFalse();
+            int age = rec.get("age").asInt();
+            assertThat(age).isBetween(29, 45);
+            if (age >= 30) {
+                foundAtLeast30 = true;
+            }
+        }
+        assertThat(foundAtLeast30).isTrue();
+
+        // 4. Filter by healthyOnly=true hides all players with injuryCountRecent >= 2
+        MvcResult unFilteredHealthRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_A_LOAN")
+                        .param("realisticOnly", "false")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andReturn();
+        int alertsBefore = 0;
+        for (JsonNode rec : objectMapper.readTree(unFilteredHealthRes.getResponse().getContentAsString()).get("recommendations")) {
+            if (rec.get("injuryCountRecent").asInt() >= 2) {
+                alertsBefore++;
+            }
+        }
+        assertThat(alertsBefore).isGreaterThan(0);
+
+        MvcResult healthyRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_A_LOAN")
+                        .param("realisticOnly", "false")
+                        .param("healthyOnly", "true")
+                        .param("minMinutesPct", "0")
+                        .param("maxAge", "45")
+                        .param("limit", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations", not(empty())))
+                .andReturn();
+
+        for (JsonNode rec : objectMapper.readTree(healthyRes.getResponse().getContentAsString()).get("recommendations")) {
+            assertThat(rec.get("injuryCountRecent").asInt()).isLessThan(2);
+        }
+
+        // 5. Validation bounds for minAge (< 16 or > 45) and currentClubName (> 100 chars)
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("minAge", "15"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("minAge", "46"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("currentClubName", "C".repeat(101)))
+                .andExpect(status().isBadRequest());
+    }
 }

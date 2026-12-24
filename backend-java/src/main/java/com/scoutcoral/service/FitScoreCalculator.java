@@ -147,7 +147,7 @@ public class FitScoreCalculator {
         double ageMaxWeight = round2(100.0 - minutesMaxWeight - productionMaxWeight - availabilityMaxWeight - budgetMaxWeight);
 
         if (!hasBudgetData) {
-            missingDataNotes.add("Salário não divulgado — peso redistribuído para desempenho em campo");
+            missingDataNotes.add("Salário não divulgado publicamente — apurar com o agente");
         }
         if (!hasContractData) {
             missingDataNotes.add("Fim de contrato não público — validar no BID/CBF ou com agente");

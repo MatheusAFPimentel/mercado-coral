@@ -18,5 +18,6 @@ public record ScoutingRecommendationResponse(
         int totalMatched,
         int page,
         boolean hasMore,
-        String lastDataSyncDate
+        String lastDataSyncDate,
+        List<String> availableClubs
 ) {}

@@ -184,7 +184,7 @@ class FitScoreCalculatorTest {
         assertThat(b.ageScore()).isEqualTo(FitScoreCalculator.round2(0.5 * b.ageMaxWeight()));
 
         assertThat(b.missingDataNotes())
-                .contains("Salário não divulgado — peso redistribuído para desempenho em campo")
+                .contains("Salário não divulgado publicamente — apurar com o agente")
                 .contains("Fim de contrato não público — validar no BID/CBF ou com agente");
         assertThat(b.riskAlerts())
                 .contains("Sem estatísticas oficiais sincronizadas — aguardar ingestão API-Football.")
@@ -213,7 +213,7 @@ class FitScoreCalculatorTest {
                             + b1.availabilityMaxWeight() + b1.budgetMaxWeight()
             )).isEqualTo(100.0);
             assertThat(b1.missingDataNotes())
-                    .containsExactly("Salário não divulgado — peso redistribuído para desempenho em campo");
+                    .containsExactly("Salário não divulgado publicamente — apurar com o agente");
 
             // Case 2: only contract missing (ACTIVE + contractUntil == null, salary known)
             var noContract = calculator.calculate(new FitScoreCalculator.FitScoreInput(

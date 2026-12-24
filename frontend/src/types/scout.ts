@@ -341,6 +341,7 @@ export interface ScoutingRecommendationResponse {
   page: number;
   hasMore: boolean;
   lastDataSyncDate: string;
+  availableClubs?: string[];
 }
 
 export interface PlayerComparisonResponse {

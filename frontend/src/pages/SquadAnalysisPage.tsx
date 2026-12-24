@@ -220,7 +220,7 @@ export function SquadAnalysisPage({
           Raio-X do Elenco — {analysis.club.name}
         </h1>
         <p className="mt-0.5 text-sm text-slate-600">
-          Diagnóstico real do elenco para a temporada 2027 — acesso livre, sem cadastro.
+          Diagnóstico do elenco para a temporada 2027.
         </p>
       </div>
 
