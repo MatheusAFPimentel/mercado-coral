@@ -37,6 +37,9 @@ def _discover_dotenv() -> dict[str, str]:
     return {}
 
 
+DEFAULT_SPORTMONKS_BASE_URL = "https://api.sportmonks.com/v3/football"
+
+
 @dataclass(frozen=True)
 class Settings:
     """Runtime settings loaded from environment variables (with .env fallback)."""
@@ -44,6 +47,8 @@ class Settings:
     api_football_key: str
     api_football_base_url: str
     database_url: str
+    sportmonks_api_token: str = ""
+    sportmonks_base_url: str = DEFAULT_SPORTMONKS_BASE_URL
 
     @classmethod
     def from_env(cls, dotenv_path: Path | None = None) -> "Settings":
@@ -55,6 +60,7 @@ class Settings:
                 return val.strip()
             return file_env.get(name, default).strip()
 
+        raw_sm_url = _get("SPORTMONKS_BASE_URL", DEFAULT_SPORTMONKS_BASE_URL).rstrip("/")
         return cls(
             api_football_key=_get("API_FOOTBALL_KEY", ""),
             api_football_base_url=_get(
@@ -64,4 +70,6 @@ class Settings:
                 "DATABASE_URL",
                 "postgresql://scoutcoral:scoutcoral_dev@localhost:5432/scoutcoral",
             ),
+            sportmonks_api_token=_get("SPORTMONKS_API_TOKEN", ""),
+            sportmonks_base_url=raw_sm_url or DEFAULT_SPORTMONKS_BASE_URL,
         )

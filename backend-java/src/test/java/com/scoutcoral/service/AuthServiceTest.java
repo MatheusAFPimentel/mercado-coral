@@ -1,11 +1,14 @@
 package com.scoutcoral.service;
 
 import com.scoutcoral.domain.User;
+import com.scoutcoral.dto.AuthGoogleRequest;
 import com.scoutcoral.dto.AuthLoginRequest;
 import com.scoutcoral.dto.AuthRegisterRequest;
 import com.scoutcoral.dto.AuthResponse;
+import com.scoutcoral.exception.BusinessRuleException;
 import com.scoutcoral.exception.UnauthorizedException;
 import com.scoutcoral.repository.UserRepository;
+import com.scoutcoral.security.GoogleIdTokenVerifier;
 import com.scoutcoral.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,11 +39,63 @@ class AuthServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private GoogleIdTokenVerifier googleVerifier;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, jwtService);
+        authService = new AuthService(userRepository, passwordEncoder, jwtService, googleVerifier);
+    }
+
+    @Test
+    void googleLoginShouldCreateNewUserWithUserRoleAndNoPassword() {
+        when(googleVerifier.isEnabled()).thenReturn(true);
+        when(googleVerifier.verify("tok")).thenReturn(Optional.of(
+                new GoogleIdTokenVerifier.GoogleIdentity("g-123", "Torcedor@Gmail.com", "Torcedor Coral")));
+        when(userRepository.findByGoogleSub("g-123")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("torcedor@gmail.com")).thenReturn(Optional.empty());
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt");
+
+        AuthResponse response = authService.loginWithGoogle(new AuthGoogleRequest("tok"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        User saved = captor.getValue();
+        assertThat(saved.getRole()).isEqualTo("USER");
+        assertThat(saved.getPasswordHash()).isNull();
+        assertThat(saved.getGoogleSub()).isEqualTo("g-123");
+        assertThat(saved.getEmail()).isEqualTo("torcedor@gmail.com");
+        assertThat(response.token()).isEqualTo("jwt");
+    }
+
+    @Test
+    void googleLoginShouldRejectInvalidToken() {
+        when(googleVerifier.isEnabled()).thenReturn(true);
+        when(googleVerifier.verify("bad")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.loginWithGoogle(new AuthGoogleRequest("bad")))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void googleLoginShouldFailClearlyWhenNotConfigured() {
+        when(googleVerifier.isEnabled()).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.loginWithGoogle(new AuthGoogleRequest("tok")))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void passwordLoginShouldFailForGoogleOnlyAccount() {
+        User googleUser = new User();
+        googleUser.setEmail("g@gmail.com");
+        when(userRepository.findByEmailIgnoreCase("g@gmail.com")).thenReturn(Optional.of(googleUser));
+
+        assertThatThrownBy(() -> authService.login(new AuthLoginRequest("g@gmail.com", "Qualquer123")))
+                .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test

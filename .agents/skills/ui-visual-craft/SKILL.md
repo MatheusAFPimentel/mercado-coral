@@ -8,7 +8,7 @@ description: >-
 
 # UI Visual Craft & Data-Dense SaaS Polish
 
-**Agente:** Plinio | **Modelo Atribuído:** `Gemini 4 Hydrogen Medium`
+**Agente:** Plinio | **Modelo Atribuído:** `Gemini Hydrogen Medium`
 
 Guidelines for turning functional analytics screens into crisp, high-trust
 executive software that feels intentional and modern (not generic templates).

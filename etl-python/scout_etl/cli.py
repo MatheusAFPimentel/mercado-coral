@@ -23,6 +23,19 @@ from scout_etl.db_loader import (
     upsert_transfers_postgres,
 )
 from scout_etl.demo_dataset import DemoDataset
+from scout_etl.sportmonks_client import SportmonksClient
+from scout_etl.squad_checker import (
+    DEFAULT_API_FOOTBALL_SANTA_CRUZ_ID,
+    SquadDiffReport,
+    SquadPlayerEntry,
+    compute_squad_diff,
+    fetch_api_football_squad_entries,
+    fetch_local_squad_from_api,
+    fetch_local_squad_from_postgres,
+    fetch_sportmonks_squad_entries,
+    format_squad_diff_report,
+    normalize_squad_name,
+)
 
 
 def parse_id_list(values: Sequence[str] | None) -> list[int]:
@@ -213,6 +226,42 @@ def build_parser() -> argparse.ArgumentParser:
     discover.add_argument("--search", type=str, default=None, help="Optional league name substring filter.")
     discover.add_argument("--season", type=int, default=None, help="Optional season year filter.")
 
+    # Subcommand: check-squad (strictly read-only audit)
+    check_squad = subparsers.add_parser(
+        "check-squad",
+        help="Read-only audit comparing ScoutCoral's focus squad against API-Football or Sportmonks.",
+    )
+    check_squad.add_argument(
+        "--provider",
+        choices=("api-football", "sportmonks"),
+        default="api-football",
+        help="External football data provider (default: api-football).",
+    )
+    check_squad.add_argument(
+        "--team-id",
+        type=int,
+        default=None,
+        help="Team ID in the chosen provider (default: 148 for api-football; required for sportmonks).",
+    )
+    check_squad.add_argument(
+        "--season",
+        type=int,
+        default=2026,
+        help="Season year used for API-Football fallback queries (default: 2026).",
+    )
+    check_squad.add_argument(
+        "--api-url",
+        type=str,
+        default="http://localhost:8080",
+        help="ScoutCoral backend base URL for /api/v1/clubs/focus and squad-analysis (default: http://localhost:8080).",
+    )
+    check_squad.add_argument(
+        "--database-url",
+        type=str,
+        default=None,
+        help="Optional PostgreSQL DSN; when provided, reads focus club squad directly from PostgreSQL (read-only).",
+    )
+
     return parser
 
 
@@ -364,10 +413,99 @@ def run_discover_leagues(
     return leagues
 
 
+def run_check_squad(
+    *,
+    provider: str,
+    team_id: int,
+    season: int = 2026,
+    api_url: str = "http://localhost:8080",
+    database_url: str | None = None,
+    api_football_client: ApiFootballClient | None = None,
+    sportmonks_client: SportmonksClient | None = None,
+) -> SquadDiffReport:
+    """
+    Execute a strictly read-only comparison between ScoutCoral's focus squad
+    and the selected external provider, printing the formatted audit report.
+    """
+    if database_url:
+        club_name, local_players = fetch_local_squad_from_postgres(database_url)
+        local_source_label = "PostgreSQL (read-only)"
+    else:
+        club_name, local_players = fetch_local_squad_from_api(api_url)
+        local_source_label = f"ScoutCoral API ({api_url})"
+
+    if provider == "api-football":
+        if api_football_client is None:
+            raise ValueError("api_football_client is required when provider='api-football'.")
+        external_players = fetch_api_football_squad_entries(
+            api_football_client,
+            team_id=team_id,
+            season=season,
+        )
+    elif provider == "sportmonks":
+        if sportmonks_client is None:
+            raise ValueError("sportmonks_client is required when provider='sportmonks'.")
+        external_players = fetch_sportmonks_squad_entries(
+            sportmonks_client,
+            team_id=team_id,
+        )
+    else:
+        raise ValueError(f"Unsupported provider: {provider}")
+
+    report = compute_squad_diff(
+        local_players=local_players,
+        external_players=external_players,
+        club_name=club_name,
+        local_source_label=local_source_label,
+        provider=provider,
+        team_id=team_id,
+    )
+    print(format_squad_diff_report(report))
+    return report
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = Settings.from_env()
+
+    if args.command == "check-squad":
+        if args.provider == "sportmonks":
+            if args.team_id is None:
+                parser.error("--team-id is required when --provider sportmonks is selected.")
+            resolved_team_id = int(args.team_id)
+            if resolved_team_id <= 0:
+                parser.error("--team-id must be a positive integer.")
+            with SportmonksClient(settings.sportmonks_api_token, settings.sportmonks_base_url) as sm_client:
+                run_check_squad(
+                    provider="sportmonks",
+                    team_id=resolved_team_id,
+                    season=args.season,
+                    api_url=args.api_url,
+                    database_url=args.database_url,
+                    sportmonks_client=sm_client,
+                )
+        else:
+            resolved_team_id = (
+                int(args.team_id)
+                if args.team_id is not None
+                else DEFAULT_API_FOOTBALL_SANTA_CRUZ_ID
+            )
+            if resolved_team_id <= 0:
+                parser.error("--team-id must be a positive integer.")
+            apifb_client = ApiFootballClient(settings.api_football_key, settings.api_football_base_url)
+            try:
+                run_check_squad(
+                    provider="api-football",
+                    team_id=resolved_team_id,
+                    season=args.season,
+                    api_url=args.api_url,
+                    database_url=args.database_url,
+                    api_football_client=apifb_client,
+                )
+            finally:
+                apifb_client.close()
+        return 0
 
     client = ApiFootballClient(settings.api_football_key, settings.api_football_base_url)
     try:

@@ -107,11 +107,13 @@ const RECOMMENDED_DEPTH: Record<Position, number> = {
   GOL: 3,
   ZAG: 4,
   LAT: 4,
-  VOL: 3,
+  VOL: 4,
   MEI: 3,
   PON: 4,
   ATA: 3,
 };
+
+const CENTRAL_AXIS_POSITIONS = new Set<Position>(["ZAG", "VOL", "ATA"]);
 
 const POSITION_ORDER: Position[] = ["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"];
 
@@ -641,6 +643,40 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
   const totalRecommended = useMemo(
     () => Object.values(RECOMMENDED_DEPTH).reduce((acc, v) => acc + v, 0),
     []
+  );
+
+  const centralAxisStatus = useMemo(() => {
+    const axis: Position[] = ["ZAG", "VOL", "ATA"];
+    const shielded = axis.filter((pos) => {
+      const gap = gapByPosition.get(pos);
+      return (gap?.reliablePlayers ?? 0) >= 3;
+    }).length;
+    return { shielded, total: axis.length };
+  }, [gapByPosition]);
+
+  const versatilityByPosition = useMemo(() => {
+    const map = new Map<Position, string[]>();
+    for (const p of analysis.players) {
+      if (p.secondaryPosition && p.secondaryPosition !== p.primaryPosition) {
+        const list = map.get(p.secondaryPosition) ?? [];
+        list.push(p.name);
+        map.set(p.secondaryPosition, list);
+      }
+    }
+    return map;
+  }, [analysis.players]);
+
+  const totalVersatilePlayers = useMemo(
+    () =>
+      analysis.players.filter(
+        (p) => p.secondaryPosition && p.secondaryPosition !== p.primaryPosition
+      ).length,
+    [analysis.players]
+  );
+
+  const youthCount = useMemo(
+    () => analysis.youthCount ?? analysis.players.filter((p) => p.youthPromoted).length,
+    [analysis.youthCount, analysis.players]
   );
 
   const deficitPositionsCount = useMemo(() => {
@@ -1260,11 +1296,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                   Matriz de Profundidade
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Mínimo recomendado para temporada completa de Série B ({totalRecommended}{" "}
-                  atletas). Clique em um setor para inspecionar.
+                  Régua Série B ({totalRecommended} vagas · 25–29 com Base Sub-20). Clique em um setor para inspecionar.
                 </p>
               </div>
-              <div className="rounded-xl bg-[#0B0D10] px-2.5 py-1 text-right tabular-nums text-white">
+              <div className="rounded-xl bg-[#0B0D10] px-2.5 py-1 text-right tabular-nums text-white shrink-0">
                 <div className="text-[10px] uppercase tracking-wider text-slate-300">
                   Elenco
                 </div>
@@ -1274,30 +1309,64 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
               </div>
             </div>
 
-            {/* Summary strip */}
-            <div className="mt-3 rounded-xl bg-slate-50/90 px-3 py-2 text-xs text-slate-700 ring-1 ring-black/[0.04]">
-              {deficitPositionsCount > 0 ? (
-                <span>
-                  <strong className="font-semibold text-red-700 tabular-nums">
-                    {deficitPositionsCount}{" "}
-                    {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
-                  </strong>{" "}
-                  do mínimo recomendado para a Série B.
+            {/* 4-Pillars Summary Strip */}
+            <div className="mt-3 space-y-2 rounded-xl bg-slate-50/90 px-3 py-2.5 text-xs text-slate-700 ring-1 ring-black/[0.04]">
+              <div>
+                {deficitPositionsCount > 0 ? (
+                  <span>
+                    <strong className="font-semibold text-red-700 tabular-nums">
+                      {deficitPositionsCount}{" "}
+                      {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
+                    </strong>{" "}
+                    do mínimo recomendado para a Série B.
+                  </span>
+                ) : (
+                  <span className="font-medium text-emerald-800">
+                    Todos os setores atingiram o mínimo quantitativo recomendado.
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span
+                  title="Eixo central blindado (ZAG, VOL, ATA): exige pelo menos 3 opções confiáveis por desgaste físico e cartões."
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset tabular-nums ${
+                    centralAxisStatus.shielded === centralAxisStatus.total
+                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                      : "bg-amber-50 text-amber-800 ring-amber-200"
+                  }`}
+                >
+                  Eixo ZAG/VOL/ATA: {centralAxisStatus.shielded}/{centralAxisStatus.total} blindados
                 </span>
-              ) : (
-                <span className="font-medium text-emerald-800">
-                  Todos os setores atingiram o mínimo quantitativo recomendado.
+                <span
+                  title="Atletas que atuam em 2 funções (posição secundária) e multiplicam a profundidade sem pesar na folha."
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-slate-700 ring-1 ring-black/[0.08] tabular-nums"
+                >
+                  Polivalentes: {totalVersatilePlayers}
                 </span>
-              )}
+                <span
+                  title="Meta saudável na Série B: 4 a 6 atletas Sub-20 na 3ª linha da matriz sem comprometer a folha."
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset tabular-nums ${
+                    youthCount >= 4
+                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                      : "bg-slate-100 text-slate-700 ring-slate-200"
+                  }`}
+                >
+                  Base Sub-20: {youthCount}/4–6
+                </span>
+              </div>
             </div>
 
             {/* 7 Position Rows */}
             <div className="mt-3.5 divide-y divide-slate-100">
               {POSITION_ORDER.map((pos) => {
                 const gap = gapByPosition.get(pos);
-                const currentCount =
-                  gap?.totalPlayers ??
-                  analysis.players.filter((p) => p.primaryPosition === pos).length;
+                const posPlayers = analysis.players.filter((p) => p.primaryPosition === pos);
+                const currentCount = gap?.totalPlayers ?? posPlayers.length;
+                const posYouthCount = posPlayers.filter((p) => p.youthPromoted).length;
+                const posProCount = Math.max(0, currentCount - posYouthCount);
+                const versatileCover = versatilityByPosition.get(pos) ?? [];
+                const isCentralAxis = CENTRAL_AXIS_POSITIONS.has(pos);
                 const recommended = RECOMMENDED_DEPTH[pos];
                 const missing = Math.max(0, recommended - currentCount);
                 const extra = Math.max(0, currentCount - recommended);
@@ -1345,6 +1414,30 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                         <span className="text-xs font-bold tabular-nums text-slate-800">
                           {currentCount}/{recommended}
                         </span>
+                        {isCentralAxis && (
+                          <span
+                            title="Eixo central blindado: requer pelo menos 3 opções confiáveis para aguentar desgaste e cartões na Série B."
+                            className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
+                          >
+                            Eixo
+                          </span>
+                        )}
+                        {versatileCover.length > 0 && (
+                          <span
+                            title={`Cobertura por polivalência (não soma na meta de titulares): ${versatileCover.join(", ")}`}
+                            className="inline-flex items-center rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200 tabular-nums"
+                          >
+                            +{versatileCover.length} poliv.
+                          </span>
+                        )}
+                        {posYouthCount > 0 && (
+                          <span
+                            title={`${posProCount} profissional(is) + ${posYouthCount} da Base Sub-20 (3ª linha)`}
+                            className="text-[10px] font-medium text-slate-500 tabular-nums"
+                          >
+                            ({posProCount} Pro + {posYouthCount} Base)
+                          </span>
+                        )}
                         <PriorityBadge priority={severity} />
                       </div>
 

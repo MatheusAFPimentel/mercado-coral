@@ -1,13 +1,17 @@
 package com.scoutcoral.service;
 
 import com.scoutcoral.domain.User;
+import com.scoutcoral.dto.AuthGoogleRequest;
 import com.scoutcoral.dto.AuthLoginRequest;
 import com.scoutcoral.dto.AuthRegisterRequest;
 import com.scoutcoral.dto.AuthResponse;
 import com.scoutcoral.dto.UserProfileDto;
+import com.scoutcoral.exception.BusinessRuleException;
 import com.scoutcoral.exception.ConflictException;
 import com.scoutcoral.exception.UnauthorizedException;
 import com.scoutcoral.repository.UserRepository;
+import com.scoutcoral.security.GoogleIdTokenVerifier;
+import com.scoutcoral.security.GoogleIdTokenVerifier.GoogleIdentity;
 import com.scoutcoral.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,15 +33,51 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final GoogleIdTokenVerifier googleVerifier;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService
+            JwtService jwtService,
+            GoogleIdTokenVerifier googleVerifier
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.googleVerifier = googleVerifier;
+    }
+
+    @Transactional
+    public AuthResponse loginWithGoogle(AuthGoogleRequest request) {
+        if (!googleVerifier.isEnabled()) {
+            throw new BusinessRuleException("Login com Google ainda não está configurado neste ambiente.");
+        }
+        GoogleIdentity identity = googleVerifier.verify(request.credential())
+                .orElseThrow(() -> new UnauthorizedException("Não foi possível validar sua conta Google."));
+
+        String email = normalizeEmail(identity.email());
+        User user = userRepository.findByGoogleSub(identity.sub())
+                .or(() -> userRepository.findByEmailIgnoreCase(email))
+                .orElse(null);
+
+        if (user == null) {
+            user = new User();
+            user.setName(identity.name());
+            user.setEmail(email);
+            user.setRole(DEFAULT_ROLE);
+            user.setAuthProvider("GOOGLE");
+            user.setCreatedAt(LocalDateTime.now());
+        }
+        if (user.getGoogleSub() == null) {
+            // E-mail verified by Google: safe to link to an existing local account
+            user.setGoogleSub(identity.sub());
+        } else if (!user.getGoogleSub().equals(identity.sub())) {
+            throw new UnauthorizedException("Não foi possível validar sua conta Google.");
+        }
+        User saved = userRepository.save(user);
+        log.info("event=google_login userId={}", saved.getId());
+
+        return new AuthResponse(jwtService.generateToken(saved), jwtService.getExpirationSeconds(), toProfile(saved));
     }
 
     @Transactional
@@ -77,7 +117,10 @@ public class AuthService {
             throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
         }
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            if (user.getPasswordHash() == null) {
+                passwordEncoder.matches(request.password(), DUMMY_BCRYPT_HASH);
+            }
             log.warn("event=login_failed");
             throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
         }

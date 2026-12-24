@@ -201,7 +201,7 @@ public class SquadAnalysisService {
         int reliable = reliableCurrent + provenHistoryWithLow2026;
 
         int requiredStarters = isTwoStarterPosition(position) ? 2 : 1;
-        int balancedThreshold = requiredStarters + 1;
+        int balancedThreshold = isCentralSpinePosition(position) ? 3 : requiredStarters + 1;
 
         OptionalDouble avgMinOpt = playersWithStats.stream()
                 .map(SquadPlayerDto::minutesPct)
@@ -275,6 +275,14 @@ public class SquadAnalysisService {
                         balancedThreshold,
                         suffix
                 );
+            } else if (reliable >= 2) {
+                diagnosis = String.format(
+                        PT_BR,
+                        "%d opções confiáveis no eixo central, mas falta 3ª opção pronta para a Série B (meta: %d confiáveis)%s",
+                        reliable,
+                        balancedThreshold,
+                        suffix
+                );
             } else {
                 SquadPlayerDto lead = !reliableCurrentPlayers.isEmpty()
                         ? reliableCurrentPlayers.get(0)
@@ -330,6 +338,10 @@ public class SquadAnalysisService {
 
     private boolean isTwoStarterPosition(Position position) {
         return position == Position.ZAG || position == Position.LAT || position == Position.PON;
+    }
+
+    private boolean isCentralSpinePosition(Position position) {
+        return position == Position.ZAG || position == Position.VOL || position == Position.ATA;
     }
 
     private int slotsIn433(Position position) {

@@ -78,6 +78,18 @@ class ApiFootballClient:
     def fetch_squad(self, team_id: int) -> list[dict[str, Any]]:
         return self._get("/players/squads", params={"team": team_id}).get("response", [])
 
+    def fetch_players_by_team(
+        self,
+        team_id: int,
+        season: int,
+        page: int = 1,
+    ) -> dict[str, Any]:
+        """Fetch paginated team roster/appearances for a given season from /players."""
+        return self._get(
+            "/players",
+            params={"team": team_id, "season": season, "page": page},
+        )
+
     def fetch_players_by_league(
         self,
         league_id: int,

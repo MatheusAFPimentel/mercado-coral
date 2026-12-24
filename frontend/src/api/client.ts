@@ -105,8 +105,8 @@ async function request<T>(
       response.status === 401 &&
       !options?.skipUnauthorizedHandler &&
       !path.startsWith("/auth/login") &&
-      !path.startsWith("/auth/register")
-    ) {
+      !path.startsWith("/auth/register") &&
+      !path.startsWith("/auth/google")    ) {
       setAuthToken(null);
       unauthorizedHandler?.();
     }
@@ -149,6 +149,16 @@ export const scoutApi = {
       {
         method: "POST",
         body: JSON.stringify(payload),
+      },
+      { skipUnauthorizedHandler: true }
+    ),
+
+  authGoogle: (credential: string) =>
+    request<AuthResponse>(
+      "/auth/google",
+      {
+        method: "POST",
+        body: JSON.stringify({ credential }),
       },
       { skipUnauthorizedHandler: true }
     ),

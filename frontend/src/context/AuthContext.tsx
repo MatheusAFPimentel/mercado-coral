@@ -31,6 +31,7 @@ interface AuthContextValue {
   modalMessage: string | null;
   login: (payload: LoginPayload) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<AuthUser>;
+  loginWithGoogle: (credential: string) => Promise<AuthUser>;
   logout: () => void;
   openAuthModal: (options?: OpenModalOptions) => void;
   closeAuthModal: () => void;
@@ -134,9 +135,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential: string): Promise<AuthUser> => {
+    const res = await scoutApi.authGoogle(credential);
+    setAuthToken(res.token);
+    setUser(res.user);
+    setModalOpen(false);
+    setModalMessage(null);
+    return res.user;
+  }, []);
+
   const logout = useCallback(() => {
     setAuthToken(null);
     setUser(null);
+    window.google?.accounts.id.disableAutoSelect();
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -149,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       modalMessage,
       login,
       register,
+      loginWithGoogle,
       logout,
       openAuthModal,
       closeAuthModal,
@@ -162,6 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       modalMessage,
       login,
       register,
+      loginWithGoogle,
       logout,
       openAuthModal,
       closeAuthModal,

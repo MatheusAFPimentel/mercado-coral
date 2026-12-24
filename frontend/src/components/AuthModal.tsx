@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Shield, X } from "lucide-react";
 import { ApiError } from "../api/client";
 import { useAuth, type AuthModalMode } from "../context/AuthContext";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 
 interface Props {
   onSuccess?: (message: string) => void;
@@ -16,6 +17,7 @@ export function AuthModal({ onSuccess }: Props) {
     closeAuthModal,
     login,
     register,
+    loginWithGoogle,
   } = useAuth();
 
   const [name, setName] = useState("");
@@ -53,6 +55,21 @@ export function AuthModal({ onSuccess }: Props) {
   function handleSwitchMode(nextMode: AuthModalMode) {
     setModalMode(nextMode);
     setError(null);
+  }
+
+  async function handleGoogleCredential(credential: string) {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const googleUser = await loginWithGoogle(credential);
+      onSuccess?.(`Bem-vindo, ${googleUser.name}!`);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.detail : "Não foi possível entrar com o Google. Tente novamente."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -201,6 +218,14 @@ export function AuthModal({ onSuccess }: Props) {
             {error}
           </div>
         )}
+
+        <div className="mt-4">
+          <GoogleSignInButton
+            mode={modalMode}
+            disabled={submitting}
+            onCredential={handleGoogleCredential}
+          />
+        </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5" noValidate>
           {modalMode === "register" && (

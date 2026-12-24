@@ -1,5 +1,6 @@
 package com.scoutcoral.controller;
 
+import com.scoutcoral.dto.AuthGoogleRequest;
 import com.scoutcoral.dto.AuthLoginRequest;
 import com.scoutcoral.dto.AuthRegisterRequest;
 import com.scoutcoral.dto.AuthResponse;
@@ -37,6 +38,12 @@ public class AuthController {
     @Operation(summary = "Autentica com e-mail e senha e retorna JWT")
     public AuthResponse login(@Valid @RequestBody AuthLoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Cria conta ou entra com Google (ID token do Google Identity Services)")
+    public AuthResponse google(@Valid @RequestBody AuthGoogleRequest request) {
+        return authService.loginWithGoogle(request);
     }
 
     @GetMapping("/me")
