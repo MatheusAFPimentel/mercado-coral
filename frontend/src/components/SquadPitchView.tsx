@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Users, X } from "lucide-react";
+import { ArrowRight, Users } from "lucide-react";
 import type {
   ClubNeed,
   Position,
@@ -9,15 +9,9 @@ import type {
   SquadPlayer,
   SuggestedNeedPreset,
 } from "../types/scout";
-import { FOOT_LABELS, POSITION_LABELS } from "../types/scout";
-import {
-  DataConfidenceBadge,
-  MedicalRiskBadge,
-  PlayerAvatar,
-  PriorityBadge,
-  YouthPromotedBadge,
-} from "./UiPrimitives";
-import { ZagDiagnosisPanel } from "./ZagDiagnosisPanel";
+import { POSITION_LABELS } from "../types/scout";
+import { PlayerAvatar, PriorityBadge } from "./UiPrimitives";
+import { PositionDiagnosisPanel } from "./PositionDiagnosisPanel";
 
 interface Props {
   analysis: SquadAnalysisResponse;
@@ -302,67 +296,6 @@ function getPlayerPriorityScore(player: SquadPlayer): number {
   return computeStarterBreakdown(player).total;
 }
 
-function getPrimaryKpiForComparison(player: SquadPlayer): {
-  label: string;
-  valueText: string;
-  numeric: number | null;
-} {
-  switch (player.primaryPosition) {
-    case "GOL":
-      return {
-        label: "Defesas / 90",
-        valueText:
-          player.savesPer90 != null
-            ? player.savesPer90.toFixed(1).replace(".", ",")
-            : "—",
-        numeric: player.savesPer90 ?? null,
-      };
-    case "ZAG":
-    case "VOL": {
-      const def = (player.tacklesPer90 ?? 0) + (player.interceptionsPer90 ?? 0);
-      const has = player.tacklesPer90 != null || player.interceptionsPer90 != null;
-      return {
-        label: "Ações Def. / 90",
-        valueText: has ? def.toFixed(1).replace(".", ",") : "—",
-        numeric: has ? def : null,
-      };
-    }
-    case "LAT":
-    case "MEI":
-      return {
-        label: "Passes-Chave / 90",
-        valueText:
-          player.keyPassesPer90 != null
-            ? player.keyPassesPer90.toFixed(1).replace(".", ",")
-            : "—",
-        numeric: player.keyPassesPer90 ?? null,
-      };
-    case "PON":
-      return {
-        label: "G + A / 90",
-        valueText:
-          player.goalsPer90 != null || player.assistsPer90 != null
-            ? ((player.goalsPer90 ?? 0) + (player.assistsPer90 ?? 0))
-                .toFixed(2)
-                .replace(".", ",")
-            : "—",
-        numeric:
-          player.goalsPer90 != null || player.assistsPer90 != null
-            ? (player.goalsPer90 ?? 0) + (player.assistsPer90 ?? 0)
-            : null,
-      };
-    case "ATA":
-      return {
-        label: "Gols / 90",
-        valueText:
-          player.goalsPer90 != null
-            ? player.goalsPer90.toFixed(2).replace(".", ",")
-            : "—",
-        numeric: player.goalsPer90 ?? null,
-      };
-  }
-}
-
 function shortDisplayName(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);
   if (parts.length <= 1) return fullName;
@@ -624,36 +557,6 @@ export function SquadPitchView({
     return map;
   }, [analysis.positionGaps]);
 
-  const playersByPosition = useMemo(() => {
-    const map = new Map<Position, SquadPlayer[]>();
-    for (const pos of POSITION_ORDER) {
-      map.set(pos, []);
-    }
-    for (const player of analysis.players) {
-      const list = map.get(player.primaryPosition) ?? [];
-      list.push(player);
-      map.set(player.primaryPosition, list);
-    }
-    for (const [pos, list] of map.entries()) {
-      list.sort((a, b) => {
-        const diff = getPlayerPriorityScore(b) - getPlayerPriorityScore(a);
-        return diff !== 0 ? diff : a.name.localeCompare(b.name, "pt-BR");
-      });
-      map.set(pos, list);
-    }
-    return map;
-  }, [analysis.players]);
-
-  const starterIds = useMemo(() => {
-    const ids = new Set<number>();
-    for (const item of allocatedSlots) {
-      if (item.starter) {
-        ids.add(item.starter.playerId);
-      }
-    }
-    return ids;
-  }, [allocatedSlots]);
-
   const totalRecommended = useMemo(
     () => Object.values(RECOMMENDED_DEPTH).reduce((acc, v) => acc + v, 0),
     []
@@ -720,8 +623,6 @@ export function SquadPitchView({
     setSelectedSlotId(null);
     setFocusedPosition((prev) => (prev === pos ? null : pos));
   }
-
-  const focusedPlayers = focusedPosition ? (playersByPosition.get(focusedPosition) ?? []) : [];
 
   return (
     <div className="space-y-5">
@@ -991,224 +892,9 @@ export function SquadPitchView({
               </span>
             </span>
             <span className="text-[11px] text-slate-500">
-              Clique em uma vaga ou na Matriz para detalhar o setor
+              Clique em uma vaga ou na Matriz para abrir o diagnóstico completo do setor
             </span>
           </div>
-
-          {/* Master-Detail Panel for other 6 positions (ZAG renders full-width below the grid) */}
-          {focusedPosition && focusedPosition !== "ZAG" && (
-            <div
-              role="region"
-              aria-label={`Atletas do elenco na posição ${POSITION_LABELS[focusedPosition]}`}
-              className="mt-3.5 rounded-xl bg-slate-50/90 p-3.5 ring-1 ring-black/[0.05]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
-                    {focusedPosition}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-900">
-                    {POSITION_LABELS[focusedPosition]} — Elenco Atual ({focusedPlayers.length})
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onExplorePosition(focusedPosition)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                  >
-                    Buscar no Radar
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocusedPosition(null);
-                      setSelectedSlotId(null);
-                    }}
-                    aria-label="Fechar detalhe da posição"
-                    className="rounded-lg p-1 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {focusedPlayers.length === 0 ? (
-                <p className="mt-2.5 text-xs text-slate-600">
-                  Nenhum atleta cadastrado nesta posição no elenco atual.
-                </p>
-              ) : (
-                <ul className="mt-2.5 divide-y divide-slate-200/80">
-                  {focusedPlayers.map((player) => {
-                    const isStarter = starterIds.has(player.playerId);
-                    return (
-                      <li
-                        key={player.playerId}
-                        className="py-2.5 first:pt-1 last:pb-0 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <PlayerAvatar
-                              photoUrl={player.photoUrl}
-                              name={player.name}
-                              size="xs"
-                            />
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                                isStarter
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-slate-200 text-slate-700"
-                              }`}
-                            >
-                              {isStarter ? "Titular" : "Reserva"}
-                            </span>
-                            <span className="font-semibold text-slate-900">{player.name}</span>
-                            <YouthPromotedBadge
-                              youthPromoted={player.youthPromoted}
-                              note={player.sourceNote}
-                            />
-                            <MedicalRiskBadge
-                              injuryCountRecent={player.injuryCountRecent}
-                              lastInjuryReason={player.lastInjuryReason}
-                              lastInjuryDate={player.lastInjuryDate}
-                            />
-                            {player.age !== null && (
-                              <span className="tabular-nums text-slate-500">
-                                {player.age} anos
-                              </span>
-                            )}
-                            {player.preferredFoot && (
-                              <span className="text-slate-500">
-                                · {FOOT_LABELS[player.preferredFoot]}
-                              </span>
-                            )}
-                            <DataConfidenceBadge
-                              confidence={player.dataConfidence}
-                              source={player.dataSource}
-                              note={player.sourceNote}
-                              labelOverride={
-                                player.dataConfidence === "OFFICIAL"
-                                  ? "Anunciado"
-                                  : player.dataConfidence === "NEWS_RUMOR"
-                                    ? "Imprensa"
-                                    : undefined
-                              }
-                            />
-                          </div>
-                          <span className="tabular-nums font-medium text-slate-700">
-                            {formatPlayerMinutesSummary(player)}
-                          </span>
-                        </div>
-                        {isStarter && (() => {
-                          const topReserve =
-                            focusedPlayers.find((p) => !starterIds.has(p.playerId)) ?? null;
-                          const bd = computeStarterBreakdown(player);
-                          const resBd = topReserve ? computeStarterBreakdown(topReserve) : null;
-                          const pKpi = getPrimaryKpiForComparison(player);
-                          const rKpi = topReserve ? getPrimaryKpiForComparison(topReserve) : null;
-                          const pMin26 = player.hasOfficialStats ? (player.totalMinutes ?? 0) : 0;
-                          const rMin26 =
-                            topReserve && topReserve.hasOfficialStats
-                              ? (topReserve.totalMinutes ?? 0)
-                              : 0;
-                          const pMin25 = player.prevSeasonMinutes ?? 0;
-                          const rMin25 = topReserve?.prevSeasonMinutes ?? 0;
-                          const pRating =
-                            player.avgRating != null && player.avgRating >= 5.0
-                              ? player.avgRating
-                              : null;
-                          const rRating =
-                            topReserve &&
-                            topReserve.avgRating != null &&
-                            topReserve.avgRating >= 5.0
-                              ? topReserve.avgRating
-                              : null;
-
-                          const secBadgeClass =
-                            bd.slotSecurity === "SOLID"
-                              ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20"
-                              : bd.slotSecurity === "WATCH"
-                                ? "bg-amber-50 text-amber-800 ring-amber-600/20"
-                                : "bg-red-50 text-[#D91E2A] ring-red-600/20";
-
-                          return (
-                            <div className="mt-2.5 rounded-xl bg-white p-3 text-[11px] text-slate-700 ring-1 ring-black/[0.06] space-y-2.5">
-                              {/* Header: Segurança da Vaga + Índice */}
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span
-                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${secBadgeClass}`}
-                                >
-                                  {bd.slotSecurityLabel}
-                                </span>
-                                <span className="font-display text-sm font-bold tabular-nums text-[#0B0D10]">
-                                  Nível {bd.total}/100
-                                </span>
-                              </div>
-
-                              {/* Veredito honesto da vaga */}
-                              <p className="text-[11px] leading-relaxed text-slate-700">
-                                {bd.slotVerdict}
-                              </p>
-
-                              {/* 3 Barras Transparentes do Índice */}
-                              <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50/90 p-2 ring-1 ring-black/[0.04]">
-                                {[
-                                  { label: "Na bola", pts: bd.techPts, max: 55 },
-                                  { label: "Ritmo", pts: bd.volumePts, max: 35 },
-                                  { label: "Disponível", pts: bd.readinessPts, max: 10 },
-                                ].map((axis) => (
-                                  <div key={axis.label} className="space-y-1">
-                                    <div className="flex items-center justify-between text-[10px]">
-                                      <span className="text-slate-500">{axis.label}</span>
-                                      <span className="font-semibold tabular-nums text-slate-900">
-                                        {axis.pts}/{axis.max}
-                                      </span>
-                                    </div>
-                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
-                                      <div
-                                        className="h-full rounded-full bg-[#0B0D10]"
-                                        style={{
-                                          width: `${Math.round((axis.pts / axis.max) * 100)}%`,
-                                        }}
-                                      />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-
-                              {/* Comparação Direta Enxuta: Titular × Reserva Imediato */}
-                              {topReserve && resBd ? (
-                                <p className="rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] leading-relaxed text-slate-700 tabular-nums">
-                                  <strong>Disputa da vaga:</strong> {shortDisplayName(player.name)} (nível{" "}
-                                  {bd.total}) vs. {shortDisplayName(topReserve.name)} (nível {resBd.total})
-                                  {pMin26 > 0 || rMin26 > 0
-                                    ? ` · 2026: ${pMin26.toLocaleString("pt-BR")}' vs ${rMin26.toLocaleString("pt-BR")}'`
-                                    : pMin25 > 0 || rMin25 > 0
-                                      ? ` · 2025: ${pMin25.toLocaleString("pt-BR")}' vs ${rMin25.toLocaleString("pt-BR")}'`
-                                      : ""}
-                                  {pRating != null && rRating != null
-                                    ? ` · Nota ${pRating.toFixed(2).replace(".", ",")} vs ${rRating.toFixed(2).replace(".", ",")}`
-                                    : ""}
-                                  {pKpi.numeric != null && rKpi?.numeric != null
-                                    ? ` · ${pKpi.label}: ${pKpi.valueText} vs ${rKpi.valueText}`
-                                    : ""}
-                                </p>
-                              ) : (
-                                <p className="text-[11px] font-medium text-amber-800">
-                                  Sem reserva imediato cadastrado nesta posição no elenco atual.
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Right Column: Positional Depth Matrix */}
@@ -1396,11 +1082,13 @@ export function SquadPitchView({
           </div>
         </div>
 
-        {/* Full-Width ZAG Diagnosis Panel (SPEC-023) */}
-        {focusedPosition === "ZAG" && (
+        {/* Full-Width Position Diagnosis Panel (SPEC-024 — All 7 Positions) */}
+        {focusedPosition && (
           <div className="lg:col-span-12">
-            <ZagDiagnosisPanel
+            <PositionDiagnosisPanel
               clubId={analysis.club.id}
+              position={focusedPosition}
+              sectorSeverity={gapByPosition.get(focusedPosition)?.gapSeverity}
               isAdmin={isAdmin}
               onClose={() => {
                 setFocusedPosition(null);

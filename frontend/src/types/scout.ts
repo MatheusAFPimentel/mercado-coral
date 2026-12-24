@@ -66,6 +66,16 @@ export const POSITION_LABELS: Record<Position, string> = {
   ATA: "Atacante",
 };
 
+export const POSITION_PLURAL_LABELS: Record<Position, string> = {
+  GOL: "Goleiros",
+  ZAG: "Zagueiros",
+  LAT: "Laterais",
+  VOL: "Volantes",
+  MEI: "Meias",
+  PON: "Pontas",
+  ATA: "Atacantes",
+};
+
 export const FOOT_LABELS: Record<Foot, string> = {
   RIGHT: "Destro",
   LEFT: "Canhoto",
@@ -149,6 +159,7 @@ export interface SquadPlayer {
   availabilityStatus: AvailabilityStatus;
   salaryTierEstimate: number | null;
   competitionName: string;
+  seasonYear?: number | null;
   hasOfficialStats: boolean;
   matchesPlayed: number | null;
   matchesStarted: number | null;
@@ -461,6 +472,15 @@ export interface DiagnosisIssue {
   detail: string;
 }
 
+export interface DiagnosisMetric {
+  key: string;
+  label: string;
+  value: number | null;
+  decimals: number;
+  suffix: string;
+  tier: DiagnosisMetricTier;
+}
+
 export interface QuantitativeCoverage {
   idealCount: number;
   totalPrimaryPlayers: number;
@@ -476,9 +496,7 @@ export interface SportQuality {
   evaluablePlayersCount: number;
   solidOrRegularStarterLevelCount: number;
   weightedAvgRating: number | null;
-  avgDuelsWonPct: number | null;
-  avgDefActionsPer90: number | null;
-  avgPassAccuracy: number | null;
+  metrics: DiagnosisMetric[];
   hasGap: boolean;
   summary: string;
 }
@@ -531,6 +549,8 @@ export interface DiagnosedPlayer {
   hierarchyRole: DiagnosisHierarchyRole;
   hierarchyLabel: string;
   hierarchyReason: string;
+  competitionName: string | null;
+  seasonYear: number | null;
   hasOfficialStats: boolean;
   hasValidTechnicalSample: boolean;
   matchesPlayed: number | null;
@@ -541,15 +561,7 @@ export interface DiagnosedPlayer {
   prevSeasonMatches: number | null;
   prevSeasonMinutes: number | null;
   avgRating: number | null;
-  avgRatingTier: DiagnosisMetricTier;
-  duelsWonPct: number | null;
-  duelsWonTier: DiagnosisMetricTier;
-  tacklesPer90: number | null;
-  interceptionsPer90: number | null;
-  defActionsPer90: number | null;
-  defActionsTier: DiagnosisMetricTier;
-  passAccuracy: number | null;
-  passAccuracyTier: DiagnosisMetricTier;
+  metrics: DiagnosisMetric[];
   availabilityStatus: AvailabilityStatus;
   contractUntil: string | null;
   contractMonthsRemaining: number | null;

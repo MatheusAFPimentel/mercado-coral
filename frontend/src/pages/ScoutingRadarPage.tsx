@@ -185,9 +185,7 @@ function readInitialRadarUrlFilters(
       rawProfile && VALID_PROFILES.has(rawProfile) ? rawProfile : null;
 
     return {
-      initialPosition,
-    initialPreset,
-    marketScope,
+      marketScope,
       position,
       minAge,
       maxAge,

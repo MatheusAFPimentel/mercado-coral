@@ -10,7 +10,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * SPEC-023: Structured 5-dimension positional diagnosis contract (Incremental Delivery 1: ZAG).
+ * SPEC-023 / SPEC-024: Structured 5-dimension positional diagnosis contract for all 7 positions
+ * ({@code GOL}, {@code ZAG}, {@code LAT}, {@code VOL}, {@code MEI}, {@code PON}, {@code ATA}).
  */
 public record PositionDiagnosisResponse(
         ClubSummaryDto club,
@@ -59,6 +60,15 @@ public record PositionDiagnosisResponse(
             String detail
     ) {}
 
+    public record DiagnosisMetricDto(
+            String key,
+            String label,
+            Double value,
+            int decimals,
+            String suffix,
+            MetricTier tier
+    ) {}
+
     public record QuantitativeCoverageDto(
             int idealCount,
             int totalPrimaryPlayers,
@@ -74,9 +84,7 @@ public record PositionDiagnosisResponse(
             int evaluablePlayersCount,
             int solidOrRegularStarterLevelCount,
             Double weightedAvgRating,
-            Double avgDuelsWonPct,
-            Double avgDefActionsPer90,
-            Double avgPassAccuracy,
+            List<DiagnosisMetricDto> metrics,
             boolean hasGap,
             String summary
     ) {}
@@ -129,6 +137,8 @@ public record PositionDiagnosisResponse(
             HierarchyRole hierarchyRole,
             String hierarchyLabel,
             String hierarchyReason,
+            String competitionName,
+            Integer seasonYear,
             boolean hasOfficialStats,
             boolean hasValidTechnicalSample,
             Integer matchesPlayed,
@@ -139,15 +149,7 @@ public record PositionDiagnosisResponse(
             Integer prevSeasonMatches,
             Integer prevSeasonMinutes,
             Double avgRating,
-            MetricTier avgRatingTier,
-            Double duelsWonPct,
-            MetricTier duelsWonTier,
-            Double tacklesPer90,
-            Double interceptionsPer90,
-            Double defActionsPer90,
-            MetricTier defActionsTier,
-            Double passAccuracy,
-            MetricTier passAccuracyTier,
+            List<DiagnosisMetricDto> metrics,
             AvailabilityStatus availabilityStatus,
             LocalDate contractUntil,
             Integer contractMonthsRemaining,

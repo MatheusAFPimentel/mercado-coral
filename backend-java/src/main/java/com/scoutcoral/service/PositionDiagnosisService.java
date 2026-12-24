@@ -8,7 +8,6 @@ import com.scoutcoral.dto.ClubNeedDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse;
 import com.scoutcoral.dto.SquadPlayerDto;
 import com.scoutcoral.exception.ResourceNotFoundException;
-import com.scoutcoral.exception.UnsupportedPositionDiagnosisException;
 import com.scoutcoral.repository.ClubNeedRepository;
 import com.scoutcoral.repository.ClubRepository;
 import com.scoutcoral.repository.PlayerSeasonSummaryRepository;
@@ -19,11 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * Orchestrates SPEC-023 positional diagnosis using existing JOIN FETCH queries (zero N+1).
- *
- * <p>Incremental Delivery 1 supports {@link Position#ZAG} exclusively.
+ * Orchestrates SPEC-024 positional diagnosis across all 7 positions ({@code GOL}, {@code ZAG},
+ * {@code LAT}, {@code VOL}, {@code MEI}, {@code PON}, {@code ATA}) using existing {@code JOIN FETCH}
+ * queries (zero N+1).
  */
 @Service
 public class PositionDiagnosisService {
@@ -32,29 +32,25 @@ public class PositionDiagnosisService {
     private final PlayerStintRepository stintRepository;
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ClubNeedRepository clubNeedRepository;
-    private final ZagDiagnosisCalculator zagDiagnosisCalculator;
+    private final PositionDiagnosisCalculator positionDiagnosisCalculator;
 
     public PositionDiagnosisService(
             ClubRepository clubRepository,
             PlayerStintRepository stintRepository,
             PlayerSeasonSummaryRepository summaryRepository,
             ClubNeedRepository clubNeedRepository,
-            ZagDiagnosisCalculator zagDiagnosisCalculator
+            PositionDiagnosisCalculator positionDiagnosisCalculator
     ) {
         this.clubRepository = clubRepository;
         this.stintRepository = stintRepository;
         this.summaryRepository = summaryRepository;
         this.clubNeedRepository = clubNeedRepository;
-        this.zagDiagnosisCalculator = zagDiagnosisCalculator;
+        this.positionDiagnosisCalculator = positionDiagnosisCalculator;
     }
 
     @Transactional(readOnly = true)
     public PositionDiagnosisResponse diagnosePosition(Long clubId, Position position) {
-        if (position != Position.ZAG) {
-            throw new UnsupportedPositionDiagnosisException(
-                    "Diagnóstico detalhado por posição disponível exclusivamente para ZAG nesta entrega (posição recebida: " + position + ")."
-            );
-        }
+        Objects.requireNonNull(position, "position must not be null");
 
         Club club = clubRepository.findById(clubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + clubId));
@@ -75,16 +71,16 @@ public class PositionDiagnosisService {
                 })
                 .toList();
 
-        List<SquadPlayerDto> primaryZag = squadPlayers.stream()
-                .filter(p -> p.primaryPosition() == Position.ZAG)
+        List<SquadPlayerDto> primaryPlayers = squadPlayers.stream()
+                .filter(p -> p.primaryPosition() == position)
                 .toList();
 
-        List<SquadPlayerDto> secondaryZag = squadPlayers.stream()
-                .filter(p -> p.primaryPosition() != Position.ZAG && p.secondaryPosition() == Position.ZAG)
+        List<SquadPlayerDto> secondaryPlayers = squadPlayers.stream()
+                .filter(p -> p.primaryPosition() != position && p.secondaryPosition() == position)
                 .toList();
 
-        ClubNeedDto existingZagNeed = clubNeedRepository.findByClubIdOrdered(clubId).stream()
-                .filter(cn -> cn.getPosition() == Position.ZAG)
+        ClubNeedDto existingNeed = clubNeedRepository.findByClubIdOrdered(clubId).stream()
+                .filter(cn -> cn.getPosition() == position)
                 .findFirst()
                 .map(cn -> new ClubNeedDto(
                         cn.getId(),
@@ -99,11 +95,12 @@ public class PositionDiagnosisService {
                 ))
                 .orElse(null);
 
-        return zagDiagnosisCalculator.calculate(
+        return positionDiagnosisCalculator.calculate(
                 PlayerMetricsMapper.toClubSummary(club),
-                primaryZag,
-                secondaryZag,
-                existingZagNeed
+                position,
+                primaryPlayers,
+                secondaryPlayers,
+                existingNeed
         );
     }
 }

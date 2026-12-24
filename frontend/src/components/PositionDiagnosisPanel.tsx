@@ -21,11 +21,17 @@ import type {
   DiagnosisHierarchyRole,
   DiagnosisIssue,
   DiagnosisMetricTier,
+  Position,
   PositionDiagnosisResponse,
+  Priority,
   RadarSearchPreset,
   SuggestedNeedPreset,
 } from "../types/scout";
-import { FOOT_LABELS } from "../types/scout";
+import {
+  FOOT_LABELS,
+  POSITION_LABELS,
+  POSITION_PLURAL_LABELS,
+} from "../types/scout";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 import {
   DataConfidenceBadge,
@@ -37,6 +43,8 @@ import {
 
 interface Props {
   clubId: number;
+  position: Position;
+  sectorSeverity?: Priority;
   isAdmin: boolean;
   onClose: () => void;
   onOpenNeedPreset: (preset: SuggestedNeedPreset, existingNeed: ClubNeed | null) => void;
@@ -147,7 +155,13 @@ function MetricCell({
   );
 }
 
-function DiagnosedPlayerRow({ player }: { player: DiagnosedPlayer }) {
+function DiagnosedPlayerRow({
+  player,
+  minimumMinutesThreshold,
+}: {
+  player: DiagnosedPlayer;
+  minimumMinutesThreshold: number;
+}) {
   const hierarchyClass = HIERARCHY_BADGE_STYLES[player.hierarchyRole];
   const min2026Text =
     player.hasOfficialStats && player.totalMinutes !== null
@@ -162,6 +176,15 @@ function DiagnosedPlayerRow({ player }: { player: DiagnosedPlayer }) {
           player.prevSeasonMatches !== null ? ` (${player.prevSeasonMatches}J)` : ""
         }`
       : "—";
+
+  const isShortSample =
+    player.hasOfficialStats &&
+    (player.totalMinutes === null || player.totalMinutes < minimumMinutesThreshold);
+
+  const isMissingModernMetricsWithMinutes =
+    player.hasOfficialStats &&
+    !isShortSample &&
+    !player.hasValidTechnicalSample;
 
   return (
     <li className="rounded-xl bg-white p-3 ring-1 ring-black/[0.06] space-y-2.5">
@@ -210,11 +233,22 @@ function DiagnosedPlayerRow({ player }: { player: DiagnosedPlayer }) {
         />
       </div>
 
-      {/* Minutes Row (2026 + 2025 Lastro) */}
+      {/* Minutes Row (2026 + Competitive Context + 2025 Lastro) */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700 tabular-nums">
-        <span>
-          <strong className="font-semibold text-slate-900">Minutagem 2026:</strong> {min2026Text}
-          {player.matchesPlayed !== null ? ` · ${player.matchesPlayed}J` : ""}
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span>
+            <strong className="font-semibold text-slate-900">Minutagem 2026:</strong> {min2026Text}
+            {player.matchesPlayed !== null ? ` · ${player.matchesPlayed}J` : ""}
+          </span>
+          {player.competitionName && (
+            <span
+              title="Competição e temporada do vínculo atual no elenco"
+              className="inline-flex items-center rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-inset ring-black/[0.06]"
+            >
+              {player.competitionName}
+              {player.seasonYear !== null ? ` (Elenco ${player.seasonYear})` : ""}
+            </span>
+          )}
         </span>
         <span className="text-slate-600">
           <strong className="font-medium text-slate-800">
@@ -225,41 +259,39 @@ function DiagnosedPlayerRow({ player }: { player: DiagnosedPlayer }) {
       </div>
 
       {/* Short-Sample Honest Warning (< 450 min in 2026) */}
-      {player.hasOfficialStats && !player.hasValidTechnicalSample && (
+      {isShortSample && (
         <div className="flex items-center gap-1.5 rounded-lg bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 ring-1 ring-inset ring-amber-600/20">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
           <span>
-            Amostra insuficiente ({player.totalMinutes ?? 0}&apos; em 2026) — números abaixo não são comparáveis a titulares de temporada cheia.
+            Amostra curta ({player.totalMinutes ?? 0}&apos; &lt; {minimumMinutesThreshold}&apos; em 2026) — números abaixo são atenuados e não equivalem a titular de temporada cheia.
           </span>
         </div>
       )}
 
-      {/* 4 ZAG Technical Metrics (null -> —; attenuated when sample < 450') */}
+      {/* Missing Modern Metrics Note when minutes >= 450' */}
+      {isMissingModernMetricsWithMinutes && (
+        <div className="flex items-center gap-1.5 rounded-lg bg-slate-100/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-400/20">
+          <Database className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+          <span>
+            Minutagem oficial registrada ({(player.totalMinutes ?? 0).toLocaleString("pt-BR")}&apos; em 2026), mas a fonte não disponibiliza KPIs técnicos detalhados desta competição.
+          </span>
+        </div>
+      )}
+
+      {/* 4 Position-Specific Technical Metrics from Backend (null -> —; attenuated when sample < 450') */}
       <div
         className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${
-          player.hasOfficialStats && !player.hasValidTechnicalSample ? "opacity-65" : ""
+          isShortSample ? "opacity-65" : ""
         }`}
       >
-        <MetricCell
-          label="Nota Média"
-          valueText={formatNullableMetric(player.avgRating, 2)}
-          tier={player.avgRatingTier}
-        />
-        <MetricCell
-          label="Duelos Ganhos"
-          valueText={formatNullableMetric(player.duelsWonPct, 1, "%")}
-          tier={player.duelsWonTier}
-        />
-        <MetricCell
-          label="Des.+Interc. / 90"
-          valueText={formatNullableMetric(player.defActionsPer90, 2)}
-          tier={player.defActionsTier}
-        />
-        <MetricCell
-          label="Acerto de Passe"
-          valueText={formatNullableMetric(player.passAccuracy, 1, "%")}
-          tier={player.passAccuracyTier}
-        />
+        {player.metrics.map((metric) => (
+          <MetricCell
+            key={metric.key}
+            label={metric.label}
+            valueText={formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
+            tier={metric.tier}
+          />
+        ))}
       </div>
 
       {/* Separated Availability & Risk Strip (Contract + DM + Physical Load) */}
@@ -306,8 +338,10 @@ function DiagnosedPlayerRow({ player }: { player: DiagnosedPlayer }) {
   );
 }
 
-export function ZagDiagnosisPanel({
+export function PositionDiagnosisPanel({
   clubId,
+  position,
+  sectorSeverity,
   isAdmin,
   onClose,
   onOpenNeedPreset,
@@ -318,13 +352,16 @@ export function ZagDiagnosisPanel({
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState<number>(0);
 
+  const singularLabel = POSITION_LABELS[position];
+  const pluralLabel = POSITION_PLURAL_LABELS[position];
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
 
     scoutApi
-      .getPositionDiagnosis(clubId, "ZAG", controller.signal)
+      .getPositionDiagnosis(clubId, position, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) {
           setData(res);
@@ -336,7 +373,9 @@ export function ZagDiagnosisPanel({
         }
         if (!controller.signal.aborted) {
           setError(
-            err instanceof Error ? err.message : "Erro ao carregar diagnóstico da zaga."
+            err instanceof Error
+              ? err.message
+              : `Erro ao carregar diagnóstico de ${pluralLabel.toLowerCase()}.`
           );
         }
       })
@@ -349,12 +388,12 @@ export function ZagDiagnosisPanel({
     return () => {
       controller.abort();
     };
-  }, [clubId, reloadToken]);
+  }, [clubId, position, pluralLabel, reloadToken]);
 
   return (
     <section
       role="region"
-      aria-label="Diagnóstico detalhado da posição Zagueiro (ZAG)"
+      aria-label={`Diagnóstico detalhado da posição ${singularLabel} (${position})`}
       className="mt-4 rounded-2xl bg-slate-50/95 p-4 ring-1 ring-black/[0.07] space-y-4"
     >
       {/* Header */}
@@ -362,14 +401,14 @@ export function ZagDiagnosisPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-[#0B0D10] px-2.5 py-0.5 text-xs font-bold text-white">
-              ZAG
+              {position}
             </span>
             <h3 className="font-display text-lg font-bold tracking-tight text-[#0B0D10]">
-              Diagnóstico de Zagueiros (ZAG)
+              Diagnóstico de {pluralLabel} ({position})
             </h3>
-            {data && <PriorityBadge priority={data.overallSeverity} />}
+            {data && !loading && <PriorityBadge priority={sectorSeverity ?? data.overallSeverity} />}
           </div>
-          {data && (
+          {data && !loading && (
             <p className="text-xs font-medium leading-relaxed text-slate-700">
               {data.headlineVerdict}
             </p>
@@ -379,7 +418,7 @@ export function ZagDiagnosisPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fechar diagnóstico de Zagueiros"
+          aria-label={`Fechar diagnóstico de ${pluralLabel}`}
           className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-200/80 hover:text-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -399,7 +438,9 @@ export function ZagDiagnosisPanel({
             <div className="h-20 rounded-xl bg-slate-200/70" />
           </div>
           <div className="h-28 rounded-xl bg-slate-200/70" />
-          <span className="sr-only">Carregando diagnóstico de zagueiros...</span>
+          <span className="sr-only">
+            Carregando diagnóstico de {pluralLabel.toLowerCase()}...
+          </span>
         </div>
       )}
 
@@ -440,7 +481,9 @@ export function ZagDiagnosisPanel({
           ) : (
             <div className="flex items-center gap-2 rounded-xl bg-emerald-50/90 px-3 py-2.5 text-xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-              <span>Nenhuma carência crítica detectada nas 5 dimensões da zaga.</span>
+              <span>
+                Nenhuma carência crítica detectada nas 5 dimensões de {pluralLabel.toLowerCase()}.
+              </span>
             </div>
           )}
 
@@ -473,7 +516,7 @@ export function ZagDiagnosisPanel({
               </p>
             </div>
 
-            {/* 2. Sport Quality */}
+            {/* 2. Sport Quality (Dynamic 4 Position Metrics) */}
             <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.06]">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -485,30 +528,14 @@ export function ZagDiagnosisPanel({
                 </span>
               </div>
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-800 tabular-nums">
-                <span>
-                  Nota:{" "}
-                  <strong>
-                    {formatNullableMetric(data.sportQuality.weightedAvgRating, 2)}
-                  </strong>
-                </span>
-                <span>
-                  Duelos:{" "}
-                  <strong>
-                    {formatNullableMetric(data.sportQuality.avgDuelsWonPct, 1, "%")}
-                  </strong>
-                </span>
-                <span>
-                  Ações/90:{" "}
-                  <strong>
-                    {formatNullableMetric(data.sportQuality.avgDefActionsPer90, 2)}
-                  </strong>
-                </span>
-                <span>
-                  Passe:{" "}
-                  <strong>
-                    {formatNullableMetric(data.sportQuality.avgPassAccuracy, 1, "%")}
-                  </strong>
-                </span>
+                {data.sportQuality.metrics.map((metric) => (
+                  <span key={metric.key}>
+                    {metric.label}:{" "}
+                    <strong>
+                      {formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
+                    </strong>
+                  </span>
+                ))}
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                 {data.sportQuality.summary}
@@ -524,7 +551,7 @@ export function ZagDiagnosisPanel({
                 </span>
                 <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
                   {data.depthHierarchy.starterCount}/{data.depthHierarchy.requiredStarters}{" "}
-                  titulares
+                  {data.depthHierarchy.requiredStarters === 1 ? "titular" : "titulares"}
                 </span>
               </div>
               <p className="mt-1 text-xs font-medium text-slate-800 tabular-nums">
@@ -614,11 +641,11 @@ export function ZagDiagnosisPanel({
             )}
           </div>
 
-          {/* Real Squad ZAG Players List */}
+          {/* Real Squad Position Players List */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Zagueiros do Elenco ({data.players.length})
+                {pluralLabel} do Elenco ({data.players.length})
               </h4>
               <span className="text-[11px] text-slate-500">
                 Métricas ausentes exibidas como &ldquo;—&rdquo; (zero dado inventado)
@@ -627,21 +654,26 @@ export function ZagDiagnosisPanel({
 
             {data.players.length === 0 ? (
               <p className="rounded-xl bg-white p-4 text-center text-xs text-slate-600 ring-1 ring-black/[0.05]">
-                Nenhum zagueiro de ofício cadastrado neste clube.
+                Nenhum {singularLabel.toLowerCase()} de ofício cadastrado neste clube.
               </p>
             ) : (
               <ul className="space-y-2.5">
                 {data.players.map((player) => (
-                  <DiagnosedPlayerRow key={player.playerId} player={player} />
+                  <DiagnosedPlayerRow
+                    key={player.playerId}
+                    player={player}
+                    minimumMinutesThreshold={data.sportQuality.minimumMinutesThreshold}
+                  />
                 ))}
               </ul>
             )}
 
-            {/* Auxiliary Versatile Cover (Does NOT sum into 4) */}
+            {/* Auxiliary Versatile Cover (Does NOT sum into idealCount) */}
             {data.versatileCoverPlayers.length > 0 && (
               <div className="rounded-xl bg-white/80 px-3 py-2 text-[11px] text-slate-600 ring-1 ring-black/[0.05]">
                 <strong className="font-semibold text-slate-800">
-                  Cobertura polivalente auxiliar (fora da meta de 4):
+                  Cobertura polivalente auxiliar (fora da meta de{" "}
+                  {data.quantitativeCoverage.idealCount}):
                 </strong>{" "}
                 {data.versatileCoverPlayers
                   .map(
@@ -655,11 +687,11 @@ export function ZagDiagnosisPanel({
             )}
           </div>
 
-          {/* Action Footer: Create/Edit ZAG Need (ADMIN) + Search Radar with Preset */}
+          {/* Action Footer: Create/Edit Position Need (ADMIN) + Search Radar with Preset */}
           <div className="flex flex-col gap-2.5 border-t border-slate-200/90 pt-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-[11px] text-slate-600 tabular-nums">
               <strong className="font-semibold text-slate-800">Perfil sugerido p/ Série B:</strong>{" "}
-              ZAG · Idade &le; {data.suggestedNeed.maxAge} anos · Minutagem &ge;{" "}
+              {data.position} · Idade &le; {data.suggestedNeed.maxAge} anos · Minutagem &ge;{" "}
               {Math.round(data.suggestedNeed.minMinutesPct)}% · Teto Faixa{" "}
               {data.suggestedNeed.maxSalaryTier}/5
             </div>
@@ -674,12 +706,12 @@ export function ZagDiagnosisPanel({
                   {data.existingNeed ? (
                     <>
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      Editar Meta de ZAG
+                      Editar Meta de {data.position}
                     </>
                   ) : (
                     <>
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Criar Meta de ZAG
+                      Criar Meta de {data.position}
                     </>
                   )}
                 </button>
@@ -689,14 +721,14 @@ export function ZagDiagnosisPanel({
                 type="button"
                 onClick={() =>
                   onSearchRadarWithPreset({
-                    position: "ZAG",
+                    position: data.position,
                     maxAge: data.suggestedNeed.maxAge,
                     minMinutesPct: Math.round(data.suggestedNeed.minMinutesPct),
                   })
                 }
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D91E2A] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#B91C26] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
               >
-                <span>Buscar Zagueiros no Radar</span>
+                <span>Buscar {pluralLabel} no Radar</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>

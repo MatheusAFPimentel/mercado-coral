@@ -21,6 +21,7 @@ public record SquadPlayerDto(
         AvailabilityStatus availabilityStatus,
         Integer salaryTierEstimate,
         String competitionName,
+        Integer seasonYear,
         boolean hasOfficialStats,
         Integer matchesPlayed,
         Integer matchesStarted,

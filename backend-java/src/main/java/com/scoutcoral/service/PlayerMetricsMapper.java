@@ -138,6 +138,7 @@ public final class PlayerMetricsMapper {
                 stint.getAvailabilityStatus(),
                 stint.getSalaryTierEstimate(),
                 stint.getSeason().getCompetition().getName(),
+                stint.getSeason().getSeasonYear(),
                 hasOfficialStats,
                 hasOfficialStats ? summary.getMatchesPlayed() : null,
                 hasOfficialStats ? summary.getMatchesStarted() : null,
