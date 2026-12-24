@@ -226,12 +226,12 @@ export function SquadAnalysisPage({
 
       {/* 4 Clean KPIs in Barlow Condensed (.font-display) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {/* KPI 1: XI Pronto */}
+        {/* KPI 1: Time Titular */}
         <Card className="p-4">
           <div className="flex items-center justify-between text-slate-600">
             <MetricLabel
-              label="XI Pronto"
-              tooltip="Vagas do XI titular preenchidas por atletas profissionais com ritmo recente e sem alerta severo de DM (< 3 registros)."
+              label="Time Titular"
+              tooltip="Quantas das 11 posições já têm titular pronto, com ritmo recente e sem alerta grave de lesão."
               className="text-[11px] font-semibold uppercase tracking-wider"
             />
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -241,15 +241,15 @@ export function SquadAnalysisPage({
             <span className="text-xl font-semibold text-slate-400">/11</span>
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            Titulares prontos para a temporada
+            Vagas preenchidas com ritmo
           </p>
         </Card>
 
-        {/* KPI 2: Carências Críticas (Clickable to open Carências tab) */}
+        {/* KPI 2: Posições Urgentes */}
         <button
           type="button"
           onClick={() => setActiveSubTab("gaps")}
-          aria-label={`Ver ${highGaps} carências críticas por setor`}
+          aria-label={`Ver ${highGaps} posições urgentes para reforçar`}
           className={`group rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
             highGaps > 0
               ? "bg-red-50/55 ring-1 ring-red-600/20 hover:bg-red-50/90 hover:ring-red-600/35"
@@ -258,7 +258,7 @@ export function SquadAnalysisPage({
         >
           <div className="flex items-center justify-between text-[#D91E2A]">
             <span className="text-[11px] font-semibold uppercase tracking-wider">
-              Carências Críticas
+              Posições Urgentes
             </span>
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
           </div>
@@ -266,31 +266,31 @@ export function SquadAnalysisPage({
             {highGaps}
           </p>
           <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 group-hover:underline">
-            <span>Ver carências por setor</span>
+            <span>Ver onde reforçar</span>
             <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </p>
         </button>
 
-        {/* KPI 3: Elenco (Pro · Base) */}
+        {/* KPI 3: Elenco Atual */}
         <Card className="p-4">
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Elenco</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Elenco Atual</span>
             <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
           </div>
           <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
             {analysis.squadSize}
           </p>
           <p className="mt-1 text-xs font-medium tabular-nums text-slate-600">
-            {proCount} Pro · {youthCount} Base
+            {proCount} profissionais · {youthCount} da base
           </p>
         </Card>
 
-        {/* KPI 4: Nota Média (ponderada) + Discreet DM Alert */}
+        {/* KPI 4: Nota do Elenco */}
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2 text-slate-600">
             <MetricLabel
-              label="Nota Média"
-              tooltip="Média oficial da API-Football ponderada pelos minutos jogados de cada atleta do elenco."
+              label="Nota do Elenco"
+              tooltip="Média oficial das notas dos atletas em campo (ponderada pelos minutos jogados)."
               className="text-[11px] font-semibold uppercase tracking-wider"
             />
             <Star className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
@@ -352,7 +352,7 @@ export function SquadAnalysisPage({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-600">
-              Régua Série B 2027: setores de 2 titulares (ZAG, LAT, PON) exigem 2 confiáveis + reposição; Base Sub-20 conta na rotação.
+              Veja onde o elenco precisa de reforços imediatos para a temporada 2027.
             </p>
             <button
               type="button"

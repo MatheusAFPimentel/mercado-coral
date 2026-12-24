@@ -1128,7 +1128,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                                   {bd.slotSecurityLabel}
                                 </span>
                                 <span className="font-display text-sm font-bold tabular-nums text-[#0B0D10]">
-                                  Índice {bd.total}/100
+                                  Nível {bd.total}/100
                                 </span>
                               </div>
 
@@ -1140,9 +1140,9 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                               {/* 3 Barras Transparentes do Índice */}
                               <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50/90 p-2 ring-1 ring-black/[0.04]">
                                 {[
-                                  { label: "Técnico", pts: bd.techPts, max: 55 },
-                                  { label: "Lastro", pts: bd.volumePts, max: 35 },
-                                  { label: "Prontidão", pts: bd.readinessPts, max: 10 },
+                                  { label: "Na bola", pts: bd.techPts, max: 55 },
+                                  { label: "Ritmo", pts: bd.volumePts, max: 35 },
+                                  { label: "Disponível", pts: bd.readinessPts, max: 10 },
                                 ].map((axis) => (
                                   <div key={axis.label} className="space-y-1">
                                     <div className="flex items-center justify-between text-[10px]">
@@ -1296,7 +1296,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                   Matriz de Profundidade
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Régua Série B ({totalRecommended} vagas · 25–29 com Base Sub-20). Clique em um setor para inspecionar.
+                  Ideal para a Série B: {totalRecommended} a 29 atletas (profissionais + base). Clique em um setor para ver os jogadores.
                 </p>
               </div>
               <div className="rounded-xl bg-[#0B0D10] px-2.5 py-1 text-right tabular-nums text-white shrink-0">
@@ -1329,23 +1329,25 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span
-                  title="Eixo central blindado (ZAG, VOL, ATA): exige pelo menos 3 opções confiáveis por desgaste físico e cartões."
+                  title="Zagueiro, volante e centroavante: setores de maior desgaste físico e cartões que precisam de pelo menos 3 opções confiáveis."
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset tabular-nums ${
                     centralAxisStatus.shielded === centralAxisStatus.total
                       ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
                       : "bg-amber-50 text-amber-800 ring-amber-200"
                   }`}
                 >
-                  Eixo ZAG/VOL/ATA: {centralAxisStatus.shielded}/{centralAxisStatus.total} blindados
+                  Miolo (ZAG/VOL/ATA): {centralAxisStatus.shielded}/{centralAxisStatus.total} ok
                 </span>
+                {totalVersatilePlayers > 0 && (
+                  <span
+                    title="Atletas que atuam em mais de uma posição e ajudam a cobrir ausências."
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-slate-700 ring-1 ring-black/[0.08] tabular-nums"
+                  >
+                    Polivalentes: {totalVersatilePlayers}
+                  </span>
+                )}
                 <span
-                  title="Atletas que atuam em 2 funções (posição secundária) e multiplicam a profundidade sem pesar na folha."
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-slate-700 ring-1 ring-black/[0.08] tabular-nums"
-                >
-                  Polivalentes: {totalVersatilePlayers}
-                </span>
-                <span
-                  title="Meta saudável na Série B: 4 a 6 atletas Sub-20 na 3ª linha da matriz sem comprometer a folha."
+                  title="Meta saudável na Série B: 4 a 6 jovens da Base Sub-20 na rotação do elenco."
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset tabular-nums ${
                     youthCount >= 4
                       ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
@@ -1416,10 +1418,10 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                         </span>
                         {isCentralAxis && (
                           <span
-                            title="Eixo central blindado: requer pelo menos 3 opções confiáveis para aguentar desgaste e cartões na Série B."
-                            className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
+                            title="Setor-chave do miolo: precisa de pelo menos 3 opções confiáveis na temporada."
+                            className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
                           >
-                            Eixo
+                            Miolo
                           </span>
                         )}
                         {versatileCover.length > 0 && (
