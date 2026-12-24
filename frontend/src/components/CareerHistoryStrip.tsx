@@ -1,13 +1,15 @@
 import { Calendar } from "lucide-react";
-import type { CareerSeason } from "../types/scout";
+import type { CareerSeason, Position } from "../types/scout";
 import { formatDecimalPtBr } from "../utils/modernKpis";
 
 interface CareerHistoryStripProps {
   history?: CareerSeason[];
+  position?: Position;
   compact?: boolean;
 }
 
-export function CareerHistoryStrip({ history, compact = false }: CareerHistoryStripProps) {
+export function CareerHistoryStrip({ history, position, compact = false }: CareerHistoryStripProps) {
+  const hideGoalContributions = position === "GOL";
   if (!history || history.length === 0) {
     return (
       <div className="rounded-lg bg-slate-50/80 px-2.5 py-1.5 text-[11px] text-slate-500 ring-1 ring-black/[0.04]">
@@ -33,7 +35,7 @@ export function CareerHistoryStrip({ history, compact = false }: CareerHistorySt
               <th className="pb-1 pr-2">Clube · Competição</th>
               <th className="pb-1 pr-2 text-right">Jogos</th>
               <th className="pb-1 pr-2 text-right">Min</th>
-              <th className="pb-1 pr-2 text-right">G / A</th>
+              {!hideGoalContributions && <th className="pb-1 pr-2 text-right">G / A</th>}
               <th className="pb-1 text-right">Nota</th>
             </tr>
           </thead>
@@ -49,9 +51,11 @@ export function CareerHistoryStrip({ history, compact = false }: CareerHistorySt
                 </td>
                 <td className="py-1 pr-2 text-right">{row.matchesPlayed}</td>
                 <td className="py-1 pr-2 text-right">{row.totalMinutes.toLocaleString("pt-BR")}&apos;</td>
-                <td className="py-1 pr-2 text-right">
-                  {row.goals} / {row.assists}
-                </td>
+                {!hideGoalContributions && (
+                  <td className="py-1 pr-2 text-right">
+                    {row.goals} / {row.assists}
+                  </td>
+                )}
                 <td className="py-1 text-right font-semibold text-slate-900">
                   {row.avgRating !== null ? formatDecimalPtBr(row.avgRating, 2) : "—"}
                 </td>

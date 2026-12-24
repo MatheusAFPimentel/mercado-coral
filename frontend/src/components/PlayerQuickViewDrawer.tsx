@@ -448,7 +448,7 @@ export function PlayerQuickViewDrawer({
           </section>
 
           {/* Strengths & Risk Alerts */}
-          <CareerHistoryStrip history={player.careerHistory} compact />
+          <CareerHistoryStrip history={player.careerHistory} position={player.primaryPosition} compact />
 
           {(strengths.length > 0 || riskAlerts.length > 0) && (
             <section

@@ -1790,7 +1790,7 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.youthCount").value(6))
                 .andExpect(jsonPath("$.medicalAlertCount", greaterThanOrEqualTo(0)))
                 .andExpect(jsonPath("$.readyXiCount").value(4))
-                .andExpect(jsonPath("$.averageRating").value(6.51))
+                .andExpect(jsonPath("$.averageRating").value(6.66))
                 .andExpect(jsonPath("$.averageRatingSampleCount", greaterThan(0)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'ZAG')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'ZAG')].reliablePlayers", contains(1)))

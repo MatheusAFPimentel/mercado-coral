@@ -415,7 +415,7 @@ def extract_modern_kpis(selected_stat: dict[str, Any], total_minutes: int) -> di
     goals_raw = selected_stat.get("goals") or {}
 
     raw_rating = _safe_optional_float(games_raw.get("rating"))
-    avg_rating = round(raw_rating, 2) if raw_rating is not None and 0.0 < raw_rating <= 10.0 else None
+    avg_rating = round(raw_rating, 2) if raw_rating is not None and 5.0 <= raw_rating <= 10.0 else None
 
     raw_pass_acc = _safe_optional_float(passes_raw.get("accuracy"))
     pass_accuracy = (

@@ -122,7 +122,7 @@ def aggregate_season_stats(season: int, stats: list[dict[str, Any]]) -> dict[str
         if rating_str is not None:
             try:
                 r = float(rating_str)
-                if 1.0 <= r <= 10.0 and mins > 0:
+                if 5.0 <= r <= 10.0 and mins > 0:
                     weighted_rating_sum += r * mins
                     rating_minutes += mins
             except (ValueError, TypeError):

@@ -158,9 +158,11 @@ function MetricCell({
 
 function DiagnosedPlayerRow({
   player,
+  position,
   minimumMinutesThreshold,
 }: {
   player: DiagnosedPlayer;
+  position: Position;
   minimumMinutesThreshold: number;
 }) {
   const hierarchyClass = HIERARCHY_BADGE_STYLES[player.hierarchyRole];
@@ -296,7 +298,7 @@ function DiagnosedPlayerRow({
       </div>
 
       {/* 5-Season Career History (2022–2026) */}
-      <CareerHistoryStrip history={player.careerHistory} compact />
+      <CareerHistoryStrip history={player.careerHistory} position={position} compact />
 
       {/* Separated Availability & Risk Strip (Contract + DM + Physical Load) */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
@@ -660,6 +662,7 @@ export function PositionDiagnosisPanel({
                   <DiagnosedPlayerRow
                     key={player.playerId}
                     player={player}
+                    position={position}
                     minimumMinutesThreshold={data.sportQuality.minimumMinutesThreshold}
                   />
                 ))}
