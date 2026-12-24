@@ -11,6 +11,7 @@ import {
   DataConfidenceBadge,
   MedicalRiskBadge,
   PlayerAvatar,
+  PriorityBadge,
   YouthPromotedBadge,
 } from "./UiPrimitives";
 
@@ -1283,11 +1284,22 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
 
                 const filledDots = Math.min(currentCount, recommended);
                 const dotColorClass =
-                  missing >= 2
-                    ? "bg-red-600"
-                    : missing === 1
+                  severity === "HIGH"
+                    ? "bg-[#D91E2A]"
+                    : severity === "MEDIUM"
                       ? "bg-amber-500"
                       : "bg-emerald-600";
+
+                const statusText =
+                  missing > 0
+                    ? missing === 1
+                      ? "Falta 1 peça"
+                      : `Faltam ${missing} peças`
+                    : severity === "HIGH"
+                      ? "Falta titular com ritmo"
+                      : severity === "MEDIUM"
+                        ? "Falta opção confiável"
+                        : "Mínimo atendido";
 
                 const isFocused = focusedPosition === pos;
 
@@ -1306,7 +1318,7 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                       aria-pressed={isFocused}
                       className="min-w-0 flex-1 space-y-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded-lg"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className={`inline-flex w-9 shrink-0 justify-center rounded-md py-0.5 text-[11px] font-bold text-white ${
@@ -1318,31 +1330,15 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                           <span className="truncate text-sm font-semibold text-[#0B0D10]">
                             {POSITION_LABELS[pos]}
                           </span>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
+                          <span className="text-xs font-bold tabular-nums text-slate-700">
                             {currentCount}/{recommended}
                           </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              missing >= 2 || severity === "HIGH"
-                                ? "bg-red-50 text-[#D91E2A]"
-                                : missing === 1 || severity === "MEDIUM"
-                                  ? "bg-amber-50 text-amber-800"
-                                  : "bg-emerald-50 text-emerald-800"
-                            }`}
-                          >
-                            {missing > 0
-                              ? missing === 1
-                                ? "Falta 1"
-                                : `Faltam ${missing}`
-                              : "Ok"}
-                          </span>
                         </div>
+
+                        <PriorityBadge priority={severity} />
                       </div>
 
-                      {/* Clean Progress Bar + Minimal Context */}
+                      {/* Clean Progress Bar + Clear Explanation */}
                       <div className="flex items-center gap-2.5">
                         <div
                           className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"
@@ -1356,13 +1352,11 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                             }}
                           />
                         </div>
-                        {(posYouthCount > 0 || versatileCover.length > 0) && (
-                          <span className="shrink-0 text-[10px] text-slate-500 tabular-nums">
-                            {posYouthCount > 0 ? `${posYouthCount} base` : ""}
-                            {posYouthCount > 0 && versatileCover.length > 0 ? " · " : ""}
-                            {versatileCover.length > 0 ? `+${versatileCover.length} poliv.` : ""}
-                          </span>
-                        )}
+                        <span className="shrink-0 text-[11px] font-medium text-slate-600 tabular-nums">
+                          {statusText}
+                          {posYouthCount > 0 ? ` · ${posYouthCount} base` : ""}
+                          {versatileCover.length > 0 ? ` · +${versatileCover.length} poliv.` : ""}
+                        </span>
                       </div>
                     </button>
 
@@ -1370,13 +1364,13 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                       type="button"
                       onClick={() => onExplorePosition(pos)}
                       title={`Buscar ${POSITION_LABELS[pos]} no Radar`}
-                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
-                        missing > 0 || severity === "HIGH"
+                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                        severity === "HIGH"
                           ? "bg-[#D91E2A] text-white hover:bg-[#B91C26]"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          : "bg-white text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-slate-50"
                       }`}
                     >
-                      <span>{missing > 0 || severity === "HIGH" ? "Reforços" : "Radar"}</span>
+                      <span>Buscar no Radar</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
