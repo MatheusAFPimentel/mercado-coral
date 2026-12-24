@@ -82,23 +82,20 @@ public class SquadAnalysisService {
 
         double weightedRatingSum = 0.0;
         long ratingMinutesWeight = 0L;
+        int averageRatingSampleCount = 0;
         for (SquadPlayerDto player : squadPlayers) {
-            if (player.avgRating() != null && player.totalMinutes() != null && player.totalMinutes() > 0) {
+            if (player.hasOfficialStats()
+                    && player.avgRating() != null
+                    && player.totalMinutes() != null
+                    && player.totalMinutes() >= 450) {
                 weightedRatingSum += player.avgRating() * player.totalMinutes();
                 ratingMinutesWeight += player.totalMinutes();
+                averageRatingSampleCount++;
             }
         }
-        Double averageRating;
-        if (ratingMinutesWeight > 0) {
-            averageRating = Math.round((weightedRatingSum / ratingMinutesWeight) * 100.0) / 100.0;
-        } else {
-            OptionalDouble avgRatingOpt = squadPlayers.stream()
-                    .map(SquadPlayerDto::avgRating)
-                    .filter(Objects::nonNull)
-                    .mapToDouble(Double::doubleValue)
-                    .average();
-            averageRating = avgRatingOpt.isPresent() ? Math.round(avgRatingOpt.getAsDouble() * 100.0) / 100.0 : null;
-        }
+        Double averageRating = ratingMinutesWeight > 0
+                ? Math.round((weightedRatingSum / ratingMinutesWeight) * 100.0) / 100.0
+                : null;
 
         int officialStatsCount = (int) squadPlayers.stream()
                 .filter(SquadPlayerDto::hasOfficialStats)
@@ -151,6 +148,7 @@ public class SquadAnalysisService {
                 squadPlayers.size(),
                 averageAge,
                 averageRating,
+                averageRatingSampleCount,
                 officialStatsCount,
                 expiringCount,
                 positionGaps,

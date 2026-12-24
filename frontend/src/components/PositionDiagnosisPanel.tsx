@@ -33,6 +33,7 @@ import {
   POSITION_PLURAL_LABELS,
 } from "../types/scout";
 import { formatDecimalPtBr } from "../utils/modernKpis";
+import { CareerHistoryStrip } from "./CareerHistoryStrip";
 import {
   DataConfidenceBadge,
   MedicalRiskBadge,
@@ -294,6 +295,9 @@ function DiagnosedPlayerRow({
         ))}
       </div>
 
+      {/* 5-Season Career History (2022–2026) */}
+      <CareerHistoryStrip history={player.careerHistory} compact />
+
       {/* Separated Availability & Risk Strip (Contract + DM + Physical Load) */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -309,16 +313,12 @@ function DiagnosedPlayerRow({
             {player.contractDisplayLabel}
           </span>
 
-          {player.medicalAlert ? (
+          {player.medicalAlert && (
             <MedicalRiskBadge
               injuryCountRecent={player.injuryCountRecent}
               lastInjuryReason={player.lastInjuryReason}
               lastInjuryDate={player.lastInjuryDate}
             />
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-0.5 text-slate-500 ring-1 ring-inset ring-black/[0.05]">
-              DM: sem alerta recente
-            </span>
           )}
 
           {player.ageLoadMonitor && (
@@ -331,8 +331,6 @@ function DiagnosedPlayerRow({
             </span>
           )}
         </div>
-
-        <span className="text-[10px] text-slate-500">{player.hierarchyReason}</span>
       </div>
     </li>
   );

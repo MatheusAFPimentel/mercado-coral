@@ -1,6 +1,7 @@
 package com.scoutcoral.service;
 
 import com.scoutcoral.domain.*;
+import com.scoutcoral.dto.CareerSeasonDto;
 import com.scoutcoral.dto.PositionGapDto;
 import com.scoutcoral.dto.RecommendedPlayerDto;
 import com.scoutcoral.dto.ScoreBreakdownDto;
@@ -44,6 +45,7 @@ public class ScoutingRecommendationService {
     private final PlayerStintRepository stintRepository;
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ScoutingShortlistRepository shortlistRepository;
+    private final PlayerCareerSeasonRepository careerSeasonRepository;
     private final FitScoreCalculator fitScoreCalculator;
     private final SquadAnalysisService squadAnalysisService;
 
@@ -52,6 +54,7 @@ public class ScoutingRecommendationService {
             PlayerStintRepository stintRepository,
             PlayerSeasonSummaryRepository summaryRepository,
             ScoutingShortlistRepository shortlistRepository,
+            PlayerCareerSeasonRepository careerSeasonRepository,
             FitScoreCalculator fitScoreCalculator,
             SquadAnalysisService squadAnalysisService
     ) {
@@ -59,6 +62,7 @@ public class ScoutingRecommendationService {
         this.stintRepository = stintRepository;
         this.summaryRepository = summaryRepository;
         this.shortlistRepository = shortlistRepository;
+        this.careerSeasonRepository = careerSeasonRepository;
         this.fitScoreCalculator = fitScoreCalculator;
         this.squadAnalysisService = squadAnalysisService;
     }
@@ -566,6 +570,42 @@ public class ScoutingRecommendationService {
                 .toList();
         boolean hasMore = ((effectivePage + 1L) * effectiveLimit) < totalMatched;
 
+        List<Long> rankedPlayerIds = ranked.stream().map(RecommendedPlayerDto::playerId).toList();
+        Map<Long, List<CareerSeasonDto>> careerByPlayer = rankedPlayerIds.isEmpty()
+                ? Map.of()
+                : careerSeasonRepository.findByPlayerIdInOrderBySeasonYearDesc(rankedPlayerIds).stream()
+                .collect(Collectors.groupingBy(
+                        cs -> cs.getPlayer().getId(),
+                        Collectors.mapping(cs -> new CareerSeasonDto(
+                                cs.getSeasonYear(),
+                                cs.getClubName(),
+                                cs.getCompetitionName(),
+                                cs.getMatchesPlayed(),
+                                cs.getTotalMinutes(),
+                                cs.getGoals(),
+                                cs.getAssists(),
+                                PlayerMetricsMapper.toDouble(cs.getAvgRating())
+                        ), Collectors.toList())
+                ));
+        List<RecommendedPlayerDto> enrichedRanked = ranked.stream()
+                .map(r -> {
+                    List<CareerSeasonDto> hist = careerByPlayer.getOrDefault(r.playerId(), List.of());
+                    if (hist.isEmpty() && r.hasOfficialStats() && r.seasonYear() != null) {
+                        hist = List.of(new CareerSeasonDto(
+                                r.seasonYear(),
+                                r.currentClubName(),
+                                r.competitionName(),
+                                r.matchesPlayed() != null ? r.matchesPlayed() : 0,
+                                r.totalMinutes() != null ? r.totalMinutes() : 0,
+                                r.goals() != null ? r.goals() : 0,
+                                r.assists() != null ? r.assists() : 0,
+                                r.avgRating()
+                        ));
+                    }
+                    return r.withCareerHistory(hist);
+                })
+                .toList();
+
         return new ScoutingRecommendationResponse(
                 PlayerMetricsMapper.toClubSummary(targetClub),
                 position,
@@ -574,7 +614,7 @@ public class ScoutingRecommendationService {
                 effectiveMaxAge,
                 effectiveMinMinutes,
                 positionMatches.size(),
-                ranked,
+                enrichedRanked,
                 enrichedIntentCounts,
                 totalMatched,
                 effectivePage,
@@ -893,7 +933,8 @@ public class ScoutingRecommendationService {
                 injuryCountRecent,
                 lastInjuryDate,
                 lastInjuryReason,
-                player.getPhotoUrl()
+                player.getPhotoUrl(),
+                List.of()
         );
     }
 

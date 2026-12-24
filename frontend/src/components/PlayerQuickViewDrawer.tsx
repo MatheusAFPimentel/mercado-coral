@@ -19,6 +19,7 @@ import type {
   ScoutingProfile,
 } from "../types/scout";
 import { FOOT_LABELS, POSITION_LABELS } from "../types/scout";
+import { CareerHistoryStrip } from "./CareerHistoryStrip";
 import {
   formatDecimalPtBr,
   getPositionCardMetrics,
@@ -447,6 +448,8 @@ export function PlayerQuickViewDrawer({
           </section>
 
           {/* Strengths & Risk Alerts */}
+          <CareerHistoryStrip history={player.careerHistory} compact />
+
           {(strengths.length > 0 || riskAlerts.length > 0) && (
             <section
               aria-label="Pontos fortes e alertas"

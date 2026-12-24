@@ -190,6 +190,7 @@ export interface SquadPlayer {
   injuryCountRecent?: number;
   lastInjuryDate?: string | null;
   lastInjuryReason?: string | null;
+  careerHistory?: CareerSeason[];
 }
 
 export interface PositionGap {
@@ -216,11 +217,23 @@ export interface ClubNeed {
   notes: string | null;
 }
 
+export interface CareerSeason {
+  seasonYear: number;
+  clubName: string | null;
+  competitionName: string | null;
+  matchesPlayed: number;
+  totalMinutes: number;
+  goals: number;
+  assists: number;
+  avgRating: number | null;
+}
+
 export interface SquadAnalysisResponse {
   club: ClubSummary;
   squadSize: number;
   averageAge: number | null;
   averageRating?: number | null;
+  averageRatingSampleCount?: number;
   expiringContractsCount: number;
   officialStatsCount: number;
   positionGaps: PositionGap[];
@@ -311,6 +324,7 @@ export interface RecommendedPlayer {
   injuryCountRecent?: number;
   lastInjuryDate?: string | null;
   lastInjuryReason?: string | null;
+  careerHistory?: CareerSeason[];
 }
 
 export interface MetricPercentile {
@@ -574,6 +588,7 @@ export interface DiagnosedPlayer {
   dataConfidence: DataConfidence;
   dataSource: string | null;
   sourceNote: string | null;
+  careerHistory?: CareerSeason[];
 }
 
 export interface VersatilePlayer {

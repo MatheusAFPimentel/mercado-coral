@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Activity,
   ArrowRight,
-  CheckCircle2,
   HelpCircle,
   Pencil,
   Plus,
@@ -99,17 +98,6 @@ export function SquadAnalysisPage({
     (p) => (p.injuryCountRecent ?? 0) >= 2
   ).length;
   const medicalAlertCount = analysis.medicalAlertCount ?? localMedicalAlertCount;
-  const readyXiCount =
-    analysis.readyXiCount ??
-    Math.min(
-      11,
-      analysis.players.filter(
-        (p) =>
-          !p.youthPromoted &&
-          (p.hasOfficialStats || (p.prevSeasonMinutes ?? 0) >= 900) &&
-          (p.injuryCountRecent ?? 0) < 3
-      ).length
-    );
   const normalizedSearch = squadSearch.trim().toLowerCase();
   const filteredPlayers = analysis.players.filter((p) => {
     if (originFilter === "youth" && !p.youthPromoted) return false;
@@ -264,28 +252,9 @@ export function SquadAnalysisPage({
         </p>
       </div>
 
-      {/* 4 Clean KPIs in Barlow Condensed (.font-display) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {/* KPI 1: Time Titular */}
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-slate-600">
-            <MetricLabel
-              label="Time Titular"
-              tooltip="Quantas das 11 posições já têm titular pronto, com ritmo recente e sem alerta grave de lesão."
-              className="text-[11px] font-semibold uppercase tracking-wider"
-            />
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-          </div>
-          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
-            {readyXiCount}
-            <span className="text-xl font-semibold text-slate-400">/11</span>
-          </p>
-          <p className="mt-1 text-xs text-slate-600">
-            Vagas preenchidas com ritmo
-          </p>
-        </Card>
-
-        {/* KPI 2: Posições Urgentes */}
+      {/* 3 Clean KPIs in Barlow Condensed (.font-display) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* KPI 1: Posições Urgentes */}
         <button
           type="button"
           onClick={() => setActiveSubTab("gaps")}
@@ -325,12 +294,12 @@ export function SquadAnalysisPage({
           </p>
         </Card>
 
-        {/* KPI 4: Nota do Elenco */}
+        {/* KPI 3: Nota do Elenco */}
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2 text-slate-600">
             <MetricLabel
               label="Nota do Elenco"
-              tooltip="Média oficial das notas dos atletas em campo (ponderada pelos minutos jogados)."
+              tooltip={`Média oficial (0–10) ponderada por minutos jogados em 2026 (apenas atletas com amostra ≥ 450'). Métricas base da API-Football: ações ofensivas, defensivas, passes e disciplina. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
               className="text-[11px] font-semibold uppercase tracking-wider"
             />
             <Star className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
@@ -347,7 +316,7 @@ export function SquadAnalysisPage({
             </p>
           ) : (
             <p className="mt-1 text-xs tabular-nums text-slate-600">
-              {analysis.officialStatsCount}/{analysis.squadSize} com dados oficiais
+              {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} com amostra ≥ 450&apos;
             </p>
           )}
         </Card>

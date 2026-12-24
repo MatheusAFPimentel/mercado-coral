@@ -4,12 +4,15 @@ import com.scoutcoral.domain.Club;
 import com.scoutcoral.domain.PlayerSeasonSummary;
 import com.scoutcoral.domain.PlayerStint;
 import com.scoutcoral.domain.Position;
+import com.scoutcoral.dto.CareerSeasonDto;
 import com.scoutcoral.dto.ClubNeedDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse;
+import com.scoutcoral.dto.PositionDiagnosisResponse.DiagnosedPlayerDto;
 import com.scoutcoral.dto.SquadPlayerDto;
 import com.scoutcoral.exception.ResourceNotFoundException;
 import com.scoutcoral.repository.ClubNeedRepository;
 import com.scoutcoral.repository.ClubRepository;
+import com.scoutcoral.repository.PlayerCareerSeasonRepository;
 import com.scoutcoral.repository.PlayerSeasonSummaryRepository;
 import com.scoutcoral.repository.PlayerStintRepository;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Orchestrates SPEC-024 positional diagnosis across all 7 positions ({@code GOL}, {@code ZAG},
@@ -32,6 +36,7 @@ public class PositionDiagnosisService {
     private final PlayerStintRepository stintRepository;
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ClubNeedRepository clubNeedRepository;
+    private final PlayerCareerSeasonRepository careerSeasonRepository;
     private final PositionDiagnosisCalculator positionDiagnosisCalculator;
 
     public PositionDiagnosisService(
@@ -39,12 +44,14 @@ public class PositionDiagnosisService {
             PlayerStintRepository stintRepository,
             PlayerSeasonSummaryRepository summaryRepository,
             ClubNeedRepository clubNeedRepository,
+            PlayerCareerSeasonRepository careerSeasonRepository,
             PositionDiagnosisCalculator positionDiagnosisCalculator
     ) {
         this.clubRepository = clubRepository;
         this.stintRepository = stintRepository;
         this.summaryRepository = summaryRepository;
         this.clubNeedRepository = clubNeedRepository;
+        this.careerSeasonRepository = careerSeasonRepository;
         this.positionDiagnosisCalculator = positionDiagnosisCalculator;
     }
 
@@ -95,12 +102,52 @@ public class PositionDiagnosisService {
                 ))
                 .orElse(null);
 
-        return positionDiagnosisCalculator.calculate(
+        PositionDiagnosisResponse raw = positionDiagnosisCalculator.calculate(
                 PlayerMetricsMapper.toClubSummary(club),
                 position,
                 primaryPlayers,
                 secondaryPlayers,
                 existingNeed
+        );
+
+        List<Long> playerIds = raw.players().stream().map(DiagnosedPlayerDto::playerId).toList();
+        Map<Long, List<CareerSeasonDto>> historyByPlayer = playerIds.isEmpty()
+                ? Map.of()
+                : careerSeasonRepository.findByPlayerIdInOrderBySeasonYearDesc(playerIds).stream()
+                .collect(Collectors.groupingBy(
+                        cs -> cs.getPlayer().getId(),
+                        Collectors.mapping(cs -> new CareerSeasonDto(
+                                cs.getSeasonYear(),
+                                cs.getClubName(),
+                                cs.getCompetitionName(),
+                                cs.getMatchesPlayed(),
+                                cs.getTotalMinutes(),
+                                cs.getGoals(),
+                                cs.getAssists(),
+                                PlayerMetricsMapper.toDouble(cs.getAvgRating())
+                        ), Collectors.toList())
+                ));
+
+        List<DiagnosedPlayerDto> enrichedPlayers = raw.players().stream()
+                .map(p -> p.withCareerHistory(historyByPlayer.getOrDefault(p.playerId(), List.of())))
+                .toList();
+
+        return new PositionDiagnosisResponse(
+                raw.club(),
+                raw.position(),
+                raw.positionLabel(),
+                raw.overallSeverity(),
+                raw.headlineVerdict(),
+                raw.issues(),
+                raw.quantitativeCoverage(),
+                raw.sportQuality(),
+                raw.depthHierarchy(),
+                raw.availabilityRisk(),
+                raw.dataReliability(),
+                enrichedPlayers,
+                raw.versatileCoverPlayers(),
+                raw.suggestedNeed(),
+                raw.existingNeed()
         );
     }
 }

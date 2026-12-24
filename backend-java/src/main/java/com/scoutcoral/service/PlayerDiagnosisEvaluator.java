@@ -161,7 +161,8 @@ public class PlayerDiagnosisEvaluator {
                 ageLoadMonitor,
                 p.dataConfidence() != null ? p.dataConfidence() : DataConfidence.UNAVAILABLE,
                 p.dataSource(),
-                p.sourceNote()
+                p.sourceNote(),
+                List.of()
         );
     }
 

@@ -161,8 +161,23 @@ public record PositionDiagnosisResponse(
             boolean ageLoadMonitor,
             DataConfidence dataConfidence,
             String dataSource,
-            String sourceNote
-    ) {}
+            String sourceNote,
+            List<CareerSeasonDto> careerHistory
+    ) {
+        public DiagnosedPlayerDto withCareerHistory(List<CareerSeasonDto> history) {
+            return new DiagnosedPlayerDto(
+                    playerId, name, photoUrl, shirtNumber, age, preferredFoot, heightCm,
+                    secondaryPosition, youthPromoted, hierarchyRole, hierarchyLabel, hierarchyReason,
+                    competitionName, seasonYear, hasOfficialStats, hasValidTechnicalSample,
+                    matchesPlayed, matchesStarted, totalMinutes, minutesPct,
+                    prevSeasonYear, prevSeasonMatches, prevSeasonMinutes, avgRating, metrics,
+                    availabilityStatus, contractUntil, contractMonthsRemaining, contractDisplayLabel,
+                    injuryCountRecent, lastInjuryDate, lastInjuryReason, medicalAlert, ageLoadMonitor,
+                    dataConfidence, dataSource, sourceNote,
+                    history != null ? history : List.of()
+            );
+        }
+    }
 
     public record VersatilePlayerDto(
             Long playerId,

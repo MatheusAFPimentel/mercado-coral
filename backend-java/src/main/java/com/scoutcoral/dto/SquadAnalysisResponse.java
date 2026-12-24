@@ -7,6 +7,7 @@ public record SquadAnalysisResponse(
         int squadSize,
         Double averageAge,
         Double averageRating,
+        int averageRatingSampleCount,
         int officialStatsCount,
         int expiringContractsCount,
         List<PositionGapDto> positionGaps,
