@@ -241,7 +241,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--team-id",
         type=int,
         default=None,
-        help="Team ID in the chosen provider (default: 148 for api-football; required for sportmonks).",
+        help="Team ID in the chosen provider (default: 753 for api-football; required for sportmonks).",
     )
     check_squad.add_argument(
         "--season",

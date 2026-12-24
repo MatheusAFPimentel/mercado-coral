@@ -13,7 +13,7 @@ from scout_etl.normalizer import normalize_position
 from scout_etl.sportmonks_client import SportmonksClient, compute_age_from_dob
 
 FOCUS_CLUB_EXTERNAL_ID = "club-sta"
-DEFAULT_API_FOOTBALL_SANTA_CRUZ_ID = 148
+DEFAULT_API_FOOTBALL_SANTA_CRUZ_ID = 753
 
 
 class SquadCheckError(RuntimeError):
