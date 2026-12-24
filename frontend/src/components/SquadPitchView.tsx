@@ -11,7 +11,6 @@ import {
   DataConfidenceBadge,
   MedicalRiskBadge,
   PlayerAvatar,
-  PriorityBadge,
   YouthPromotedBadge,
 } from "./UiPrimitives";
 
@@ -112,8 +111,6 @@ const RECOMMENDED_DEPTH: Record<Position, number> = {
   PON: 4,
   ATA: 3,
 };
-
-const CENTRAL_AXIS_POSITIONS = new Set<Position>(["ZAG", "VOL", "ATA"]);
 
 const POSITION_ORDER: Position[] = ["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"];
 
@@ -1163,113 +1160,23 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                                 ))}
                               </div>
 
-                              {/* Comparação Direta: Titular × Reserva Imediato */}
+                              {/* Comparação Direta Enxuta: Titular × Reserva Imediato */}
                               {topReserve && resBd ? (
-                                <div className="overflow-hidden rounded-lg ring-1 ring-black/[0.06]">
-                                  <table className="w-full text-left text-[11px]">
-                                    <thead className="bg-slate-50 text-[10px] font-semibold text-slate-500">
-                                      <tr>
-                                        <th className="px-2 py-1.5">Disputa interna</th>
-                                        <th className="px-2 py-1.5 text-right text-[#0B0D10]">
-                                          {shortDisplayName(player.name)} ({bd.total})
-                                        </th>
-                                        <th className="px-2 py-1.5 text-right">
-                                          {shortDisplayName(topReserve.name)} ({resBd.total})
-                                        </th>
-                                      </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 tabular-nums">
-                                      <tr>
-                                        <td className="px-2 py-1 text-slate-500">Minutos 2026</td>
-                                        <td
-                                          className={`px-2 py-1 text-right font-semibold ${
-                                            pMin26 > rMin26 ? "text-emerald-700" : "text-slate-800"
-                                          }`}
-                                        >
-                                          {pMin26 > 0 ? `${pMin26.toLocaleString("pt-BR")}'` : "—"}
-                                        </td>
-                                        <td
-                                          className={`px-2 py-1 text-right ${
-                                            rMin26 > pMin26
-                                              ? "font-semibold text-emerald-700"
-                                              : "text-slate-600"
-                                          }`}
-                                        >
-                                          {rMin26 > 0 ? `${rMin26.toLocaleString("pt-BR")}'` : "—"}
-                                        </td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-slate-500">Lastro 2025</td>
-                                        <td
-                                          className={`px-2 py-1 text-right font-semibold ${
-                                            pMin25 > rMin25 ? "text-emerald-700" : "text-slate-800"
-                                          }`}
-                                        >
-                                          {pMin25 > 0 ? `${pMin25.toLocaleString("pt-BR")}'` : "—"}
-                                        </td>
-                                        <td
-                                          className={`px-2 py-1 text-right ${
-                                            rMin25 > pMin25
-                                              ? "font-semibold text-emerald-700"
-                                              : "text-slate-600"
-                                          }`}
-                                        >
-                                          {rMin25 > 0 ? `${rMin25.toLocaleString("pt-BR")}'` : "—"}
-                                        </td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-slate-500">Nota Média</td>
-                                        <td
-                                          className={`px-2 py-1 text-right font-semibold ${
-                                            pRating != null &&
-                                            (rRating == null || pRating > rRating)
-                                              ? "text-emerald-700"
-                                              : "text-slate-800"
-                                          }`}
-                                        >
-                                          {pRating != null
-                                            ? pRating.toFixed(2).replace(".", ",")
-                                            : "—"}
-                                        </td>
-                                        <td
-                                          className={`px-2 py-1 text-right ${
-                                            rRating != null &&
-                                            (pRating == null || rRating > pRating)
-                                              ? "font-semibold text-emerald-700"
-                                              : "text-slate-600"
-                                          }`}
-                                        >
-                                          {rRating != null
-                                            ? rRating.toFixed(2).replace(".", ",")
-                                            : "—"}
-                                        </td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-slate-500">{pKpi.label}</td>
-                                        <td
-                                          className={`px-2 py-1 text-right font-semibold ${
-                                            pKpi.numeric != null &&
-                                            (rKpi?.numeric == null || pKpi.numeric > rKpi.numeric)
-                                              ? "text-emerald-700"
-                                              : "text-slate-800"
-                                          }`}
-                                        >
-                                          {pKpi.valueText}
-                                        </td>
-                                        <td
-                                          className={`px-2 py-1 text-right ${
-                                            rKpi?.numeric != null &&
-                                            (pKpi.numeric == null || rKpi.numeric > pKpi.numeric)
-                                              ? "font-semibold text-emerald-700"
-                                              : "text-slate-600"
-                                          }`}
-                                        >
-                                          {rKpi?.valueText ?? "—"}
-                                        </td>
-                                      </tr>
-                                    </tbody>
-                                  </table>
-                                </div>
+                                <p className="rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] leading-relaxed text-slate-700 tabular-nums">
+                                  <strong>Disputa da vaga:</strong> {shortDisplayName(player.name)} (nível{" "}
+                                  {bd.total}) vs. {shortDisplayName(topReserve.name)} (nível {resBd.total})
+                                  {pMin26 > 0 || rMin26 > 0
+                                    ? ` · 2026: ${pMin26.toLocaleString("pt-BR")}' vs ${rMin26.toLocaleString("pt-BR")}'`
+                                    : pMin25 > 0 || rMin25 > 0
+                                      ? ` · 2025: ${pMin25.toLocaleString("pt-BR")}' vs ${rMin25.toLocaleString("pt-BR")}'`
+                                      : ""}
+                                  {pRating != null && rRating != null
+                                    ? ` · Nota ${pRating.toFixed(2).replace(".", ",")} vs ${rRating.toFixed(2).replace(".", ",")}`
+                                    : ""}
+                                  {pKpi.numeric != null && rKpi?.numeric != null
+                                    ? ` · ${pKpi.label}: ${pKpi.valueText} vs ${rKpi.valueText}`
+                                    : ""}
+                                </p>
                               ) : (
                                 <p className="text-[11px] font-medium text-amber-800">
                                   Sem reserva imediato cadastrado nesta posição no elenco atual.
@@ -1366,12 +1273,9 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                 const posPlayers = analysis.players.filter((p) => p.primaryPosition === pos);
                 const currentCount = gap?.totalPlayers ?? posPlayers.length;
                 const posYouthCount = posPlayers.filter((p) => p.youthPromoted).length;
-                const posProCount = Math.max(0, currentCount - posYouthCount);
                 const versatileCover = versatilityByPosition.get(pos) ?? [];
-                const isCentralAxis = CENTRAL_AXIS_POSITIONS.has(pos);
                 const recommended = RECOMMENDED_DEPTH[pos];
                 const missing = Math.max(0, recommended - currentCount);
-                const extra = Math.max(0, currentCount - recommended);
 
                 const severity: Priority =
                   gap?.gapSeverity ??
@@ -1402,94 +1306,77 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
                       aria-pressed={isFocused}
                       className="min-w-0 flex-1 space-y-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded-lg"
                     >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`inline-flex w-10 justify-center rounded-md py-0.5 text-[11px] font-bold text-white ${
-                            isFocused ? "bg-red-600" : "bg-slate-900"
-                          }`}
-                        >
-                          {pos}
-                        </span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {POSITION_LABELS[pos]}
-                        </span>
-                        <span className="text-xs font-bold tabular-nums text-slate-800">
-                          {currentCount}/{recommended}
-                        </span>
-                        {isCentralAxis && (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <span
-                            title="Setor-chave do miolo: precisa de pelo menos 3 opções confiáveis na temporada."
-                            className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                            className={`inline-flex w-9 shrink-0 justify-center rounded-md py-0.5 text-[11px] font-bold text-white ${
+                              isFocused ? "bg-[#D91E2A]" : "bg-[#0B0D10]"
+                            }`}
                           >
-                            Miolo
+                            {pos}
                           </span>
-                        )}
-                        {versatileCover.length > 0 && (
+                          <span className="truncate text-sm font-semibold text-[#0B0D10]">
+                            {POSITION_LABELS[pos]}
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
+                            {currentCount}/{recommended}
+                          </span>
                           <span
-                            title={`Cobertura por polivalência (não soma na meta de titulares): ${versatileCover.join(", ")}`}
-                            className="inline-flex items-center rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200 tabular-nums"
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              missing >= 2 || severity === "HIGH"
+                                ? "bg-red-50 text-[#D91E2A]"
+                                : missing === 1 || severity === "MEDIUM"
+                                  ? "bg-amber-50 text-amber-800"
+                                  : "bg-emerald-50 text-emerald-800"
+                            }`}
                           >
-                            +{versatileCover.length} poliv.
+                            {missing > 0
+                              ? missing === 1
+                                ? "Falta 1"
+                                : `Faltam ${missing}`
+                              : "Ok"}
                           </span>
-                        )}
-                        {posYouthCount > 0 && (
-                          <span
-                            title={`${posProCount} profissional(is) + ${posYouthCount} da Base Sub-20 (3ª linha)`}
-                            className="text-[10px] font-medium text-slate-500 tabular-nums"
-                          >
-                            ({posProCount} Pro + {posYouthCount} Base)
-                          </span>
-                        )}
-                        <PriorityBadge priority={severity} />
+                        </div>
                       </div>
 
-                      {/* Visual Depth Pips */}
-                      <div className="flex items-center gap-2">
+                      {/* Clean Progress Bar + Minimal Context */}
+                      <div className="flex items-center gap-2.5">
                         <div
-                          className="flex items-center gap-1"
+                          className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"
                           role="img"
-                          aria-label={`${POSITION_LABELS[pos]}: ${currentCount} de ${recommended} atletas recomendados`}
+                          aria-label={`${POSITION_LABELS[pos]}: ${currentCount} de ${recommended} atletas`}
                         >
-                          {Array.from({ length: recommended }).map((_, idx) => {
-                            const filled = idx < filledDots;
-                            return (
-                              <span
-                                key={idx}
-                                aria-hidden="true"
-                                className={`inline-block h-2.5 w-2.5 rounded-full ${
-                                  filled
-                                    ? dotColorClass
-                                    : "border border-slate-300 bg-white"
-                                }`}
-                              />
-                            );
-                          })}
-                          {extra > 0 && (
-                            <span className="ml-0.5 text-[10px] font-semibold tabular-nums text-emerald-700">
-                              +{extra}
-                            </span>
-                          )}
+                          <div
+                            className={`h-full rounded-full ${dotColorClass}`}
+                            style={{
+                              width: `${Math.min(100, Math.round((filledDots / recommended) * 100))}%`,
+                            }}
+                          />
                         </div>
-                        <span className="text-[11px] text-slate-600">
-                          {missing > 0
-                            ? missing === 1
-                              ? "Falta 1 peça"
-                              : `Faltam ${missing} peças`
-                            : "Mínimo atendido"}
-                        </span>
+                        {(posYouthCount > 0 || versatileCover.length > 0) && (
+                          <span className="shrink-0 text-[10px] text-slate-500 tabular-nums">
+                            {posYouthCount > 0 ? `${posYouthCount} base` : ""}
+                            {posYouthCount > 0 && versatileCover.length > 0 ? " · " : ""}
+                            {versatileCover.length > 0 ? `+${versatileCover.length} poliv.` : ""}
+                          </span>
+                        )}
                       </div>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onExplorePosition(pos)}
-                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
-                        severity === "HIGH"
+                      title={`Buscar ${POSITION_LABELS[pos]} no Radar`}
+                      className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                        missing > 0 || severity === "HIGH"
                           ? "bg-[#D91E2A] text-white hover:bg-[#B91C26]"
-                          : "bg-white text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-slate-50"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                       }`}
                     >
-                      Buscar no Radar
+                      <span>{missing > 0 || severity === "HIGH" ? "Reforços" : "Radar"}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>

@@ -52,6 +52,7 @@ import {
   SquadRoleBadge,
 } from "../components/UiPrimitives";
 import { RadarScatterChart } from "../components/RadarScatterChart";
+import { ClubSearchCombobox } from "../components/ClubSearchCombobox";
 import { PlayerQuickViewDrawer } from "../components/PlayerQuickViewDrawer";
 
 interface Props {
@@ -784,21 +785,13 @@ export function ScoutingRadarPage({
             )}
           </div>
 
-          {/* 2. Filter by Current Club */}
+          {/* 2. Filter by Current Club (Searchable Combobox) */}
           <div className="md:col-span-3">
-            <select
-              aria-label="Filtrar por clube atual"
+            <ClubSearchCombobox
+              clubs={data?.availableClubs ?? []}
               value={currentClubName}
-              onChange={(e) => setCurrentClubName(e.target.value)}
-              className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-            >
-              <option value="">Todos os clubes atuais</option>
-              {(data?.availableClubs ?? []).map((club) => (
-                <option key={club} value={club}>
-                  {club}
-                </option>
-              ))}
-            </select>
+              onChange={setCurrentClubName}
+            />
           </div>
 
           {/* 3. Position */}
