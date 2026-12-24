@@ -29,14 +29,35 @@ public record PositionDiagnosisProfile(
             double solidThreshold,
             double regularThreshold,
             int decimals,
-            String suffix
+            String suffix,
+            boolean lowerIsBetter
     ) {
+        public MetricSpec(
+                String key,
+                String label,
+                double solidThreshold,
+                double regularThreshold,
+                int decimals,
+                String suffix
+        ) {
+            this(key, label, solidThreshold, regularThreshold, decimals, suffix, false);
+        }
+
         public MetricTier classifyTier(Double value, boolean meetsSampleMinutes) {
             if (value == null) {
                 return MetricTier.UNAVAILABLE;
             }
             if (!meetsSampleMinutes) {
                 return MetricTier.INSUFFICIENT_SAMPLE;
+            }
+            if (lowerIsBetter) {
+                if (value <= solidThreshold) {
+                    return MetricTier.SOLID;
+                }
+                if (value <= regularThreshold) {
+                    return MetricTier.REGULAR;
+                }
+                return MetricTier.BELOW;
             }
             if (value >= solidThreshold) {
                 return MetricTier.SOLID;
@@ -77,8 +98,8 @@ public record PositionDiagnosisProfile(
                 List.of(
                         new MetricSpec("avgRating", "Nota Média", 6.90, 6.50, 2, ""),
                         new MetricSpec("savesPer90", "Defesas / 90", 3.20, 2.20, 2, ""),
-                        new MetricSpec("passAccuracy", "Acerto de Passe", 72.0, 62.0, 1, "%"),
-                        new MetricSpec("duelsWonPct", "Duelos Ganhos", 65.0, 50.0, 1, "%")
+                        new MetricSpec("goalsConcededPer90", "Gols Sofridos / 90", 0.90, 1.25, 2, "", true),
+                        new MetricSpec("passAccuracy", "Acerto de Passe", 72.0, 62.0, 1, "%")
                 )
         ));
 

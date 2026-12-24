@@ -100,6 +100,7 @@ class PlayerSeasonSummary:
     duels_won_pct: float | None = None
     dribbles_per_90: float | None = None
     saves_per_90: float | None = None
+    goals_conceded_per_90: float | None = None
     data_confidence: str = "OFFICIAL"
     data_source: str | None = None
     source_note: str | None = None

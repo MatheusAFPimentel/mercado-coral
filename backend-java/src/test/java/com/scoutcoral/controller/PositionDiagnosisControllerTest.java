@@ -36,7 +36,7 @@ class PositionDiagnosisControllerTest {
     private ObjectMapper objectMapper;
 
     private static final Map<Position, List<String>> EXPECTED_KPI_KEYS = Map.of(
-            Position.GOL, List.of("avgRating", "savesPer90", "passAccuracy", "duelsWonPct"),
+            Position.GOL, List.of("avgRating", "savesPer90", "goalsConcededPer90", "passAccuracy"),
             Position.ZAG, List.of("avgRating", "duelsWonPct", "defActionsPer90", "passAccuracy"),
             Position.LAT, List.of("avgRating", "defActionsPer90", "keyPassesPer90", "duelsWonPct"),
             Position.VOL, List.of("avgRating", "duelsWonPct", "defActionsPer90", "passAccuracy"),

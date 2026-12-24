@@ -440,6 +440,7 @@ def extract_modern_kpis(selected_stat: dict[str, Any], total_minutes: int) -> di
         "duels_won_pct": duels_won_pct,
         "dribbles_per_90": _safe_per_90(dribbles_raw.get("success"), total_minutes),
         "saves_per_90": _safe_per_90(goals_raw.get("saves"), total_minutes),
+        "goals_conceded_per_90": _safe_per_90(goals_raw.get("conceded"), total_minutes),
     }
 
 
@@ -620,6 +621,7 @@ def normalize_api_football_payloads(
             duels_won_pct=modern_kpis["duels_won_pct"],
             dribbles_per_90=modern_kpis["dribbles_per_90"],
             saves_per_90=modern_kpis["saves_per_90"],
+            goals_conceded_per_90=modern_kpis["goals_conceded_per_90"],
             data_confidence=OFFICIAL_CONFIDENCE,
             data_source=API_FOOTBALL_SOURCE,
             source_note=source_note,
@@ -824,6 +826,7 @@ def match_santa_cruz_roster_from_payloads(
             duels_won_pct=modern_kpis["duels_won_pct"],
             dribbles_per_90=modern_kpis["dribbles_per_90"],
             saves_per_90=modern_kpis["saves_per_90"],
+            goals_conceded_per_90=modern_kpis["goals_conceded_per_90"],
             data_confidence=OFFICIAL_CONFIDENCE,
             data_source=API_FOOTBALL_SOURCE,
             source_note=SANTA_CRUZ_STATS_NOTE,

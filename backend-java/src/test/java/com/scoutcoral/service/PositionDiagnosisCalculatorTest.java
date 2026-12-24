@@ -35,7 +35,7 @@ class PositionDiagnosisCalculatorTest {
     @Test
     void allSevenPositionProfilesShouldMatchSpec024TargetsAndFourKpiKeys() {
         Map<Position, List<String>> expectedKeys = Map.of(
-                Position.GOL, List.of("avgRating", "savesPer90", "passAccuracy", "duelsWonPct"),
+                Position.GOL, List.of("avgRating", "savesPer90", "goalsConcededPer90", "passAccuracy"),
                 Position.ZAG, List.of("avgRating", "duelsWonPct", "defActionsPer90", "passAccuracy"),
                 Position.LAT, List.of("avgRating", "defActionsPer90", "keyPassesPer90", "duelsWonPct"),
                 Position.VOL, List.of("avgRating", "duelsWonPct", "defActionsPer90", "passAccuracy"),
@@ -192,7 +192,7 @@ class PositionDiagnosisCalculatorTest {
                 false, // hasOfficialStats == false
                 0, 0, 0, 0.0, 0, 0,
                 0.0, 0.0, // goalsPer90 = 0.0, assistsPer90 = 0.0 must NEVER leak as 0.00!
-                0.0, 0.0, null, null, null, null, null, null, null, null, null,
+                0.0, 0.0, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, DataConfidence.NEWS_RUMOR, "Imprensa", null,
                 false, 0, null, null, null
         );
@@ -204,7 +204,7 @@ class PositionDiagnosisCalculatorTest {
                 false, // hasOfficialStats == false
                 0, 0, 0, 0.0, 0, 0,
                 0.0, 0.0, // goalsPer90 = 0.0, assistsPer90 = 0.0 must NEVER produce goalInvolvementsPer90 = 0.00!
-                0.0, 0.0, null, null, null, null, null, null, null, null, null,
+                0.0, 0.0, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, DataConfidence.NEWS_RUMOR, "BID Dez/2026", null,
                 true, 0, null, null, null
         );
@@ -237,7 +237,7 @@ class PositionDiagnosisCalculatorTest {
                 true, 15, 14, 1200, 55.0, 0, 1, 0.0, 0.08, 0.15, 65.0,
                 6.88, 0.2, 1.15, 80.0,
                 1.60, null, // tackles present, interceptions null
-                56.0, 0.8, null,
+                56.0, 0.8, null, null,
                 2025, 20, 1600, DataConfidence.OFFICIAL, "API-Football v3", null,
                 false, 0, null, null, null
         );
@@ -259,7 +259,7 @@ class PositionDiagnosisCalculatorTest {
                 true, 16, 15, 1300, 60.0, 3, null,
                 0.25, null, // goalsPer90 present, assistsPer90 null
                 0.10, 70.0,
-                7.02, 0.7, 1.90, 84.0, 0.8, 0.6, 52.0, 1.4, null,
+                7.02, 0.7, 1.90, 84.0, 0.8, 0.6, 52.0, 1.4, null, null,
                 2025, 22, 1800, DataConfidence.OFFICIAL, "API-Football v3", null,
                 false, 0, null, null, null
         );
@@ -276,8 +276,8 @@ class PositionDiagnosisCalculatorTest {
     @Test
     void newsRumorAloneMustNeverTriggerInsufficientDataWhenTechnicalMetricsAndContractsArePresent() {
         LocalDate contract2027 = LocalDate.of(2027, 11, 30);
-        SquadPlayerDto g1 = buildGol(1L, "Goleiro 1", 28, 2200, 85.0, 2800, 7.05, 3.4, 75.0, 68.0, contract2027, DataConfidence.NEWS_RUMOR);
-        SquadPlayerDto g2 = buildGol(2L, "Goleiro 2", 25, 650, 25.0, 1200, 6.75, 2.6, 68.0, 58.0, contract2027, DataConfidence.NEWS_RUMOR);
+        SquadPlayerDto g1 = buildGol(1L, "Goleiro 1", 28, 2200, 85.0, 2800, 7.05, 3.4, 75.0, 0.80, contract2027, DataConfidence.NEWS_RUMOR);
+        SquadPlayerDto g2 = buildGol(2L, "Goleiro 2", 25, 650, 25.0, 1200, 6.75, 2.6, 68.0, 1.10, contract2027, DataConfidence.NEWS_RUMOR);
         SquadPlayerDto g3 = buildGol(3L, "Goleiro 3", 21, 500, 18.0, 0, 6.55, 2.3, 64.0, 52.0, contract2027, DataConfidence.NEWS_RUMOR);
 
         PositionDiagnosisResponse res = calculator.calculate(
@@ -298,7 +298,7 @@ class PositionDiagnosisCalculatorTest {
                 contract2027, 10, false, AvailabilityStatus.ACTIVE, null,
                 "Brasileirão Série B", 2027,
                 true, 20, 19, 1700, 65.0, 1, 3, 0.05, 0.16, 0.15, 72.0,
-                6.90, 0.3, 1.25, 81.0, 1.9, 1.4, 57.0, 0.9, null,
+                6.90, 0.3, 1.25, 81.0, 1.9, 1.4, 57.0, 0.9, null, null,
                 2025, 28, 2300, DataConfidence.OFFICIAL, "API-Football v3", null,
                 false, 0, null, null, null
         );
@@ -309,7 +309,7 @@ class PositionDiagnosisCalculatorTest {
                 contract2027, 10, false, AvailabilityStatus.ACTIVE, null,
                 "Brasileirão Série B", 2027,
                 true, 9, 8, 747, 21.84, 0, 0, 0.0, 0.0, 0.12, 40.75,
-                null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null,
                 2025, 10, 837, DataConfidence.NEWS_RUMOR, "Imprensa esportiva", null,
                 false, 0, null, null, null
         );
@@ -329,6 +329,22 @@ class PositionDiagnosisCalculatorTest {
         assertThat(res.versatileCoverPlayers()).hasSize(1);
         assertThat(res.versatileCoverPlayers().get(0).name()).isEqualTo("Ricardo Graça");
         assertThat(res.versatileCoverPlayers().get(0).primaryPosition()).isEqualTo(Position.ZAG);
+    }
+
+    @Test
+    void goalkeeperGoalsConcededPer90UsesLowerIsBetterThresholds() {
+        LocalDate contract2027 = LocalDate.of(2027, 11, 30);
+        SquadPlayerDto gSolid = buildGol(80L, "Goleiro Sólido", 28, 1800, 80.0, 2200, 7.00, 3.3, 74.0, 0.75, contract2027, DataConfidence.OFFICIAL);
+        SquadPlayerDto gRegular = buildGol(81L, "Goleiro Regular", 26, 900, 50.0, 1400, 6.65, 2.5, 65.0, 1.10, contract2027, DataConfidence.OFFICIAL);
+        SquadPlayerDto gBelow = buildGol(82L, "Goleiro Abaixo", 24, 600, 30.0, 900, 6.30, 1.9, 60.0, 1.50, contract2027, DataConfidence.OFFICIAL);
+
+        PositionDiagnosisResponse res = calculator.calculate(
+                SANTA_CRUZ, Position.GOL, List.of(gSolid, gRegular, gBelow), List.of(), null
+        );
+
+        assertThat(metricByKey(findByName(res, "Goleiro Sólido"), "goalsConcededPer90").tier()).isEqualTo(MetricTier.SOLID);
+        assertThat(metricByKey(findByName(res, "Goleiro Regular"), "goalsConcededPer90").tier()).isEqualTo(MetricTier.REGULAR);
+        assertThat(metricByKey(findByName(res, "Goleiro Abaixo"), "goalsConcededPer90").tier()).isEqualTo(MetricTier.BELOW);
     }
 
     private static DiagnosedPlayerDto findByName(PositionDiagnosisResponse res, String name) {
@@ -399,6 +415,7 @@ class PositionDiagnosisCalculatorTest {
                 duelsWonPct,
                 0.05,
                 null,
+                null,
                 2025,
                 prevSeasonMinutes2025 != null && prevSeasonMinutes2025 > 0 ? Math.max(1, prevSeasonMinutes2025 / 90) : 0,
                 prevSeasonMinutes2025,
@@ -423,7 +440,7 @@ class PositionDiagnosisCalculatorTest {
             Double avgRating,
             Double savesPer90,
             Double passAccuracy,
-            Double duelsWonPct,
+            Double goalsConcededPer90,
             LocalDate contractUntil,
             DataConfidence confidence
     ) {
@@ -460,9 +477,10 @@ class PositionDiagnosisCalculatorTest {
                 passAccuracy,
                 null,
                 null,
-                duelsWonPct,
+                null,
                 null,
                 savesPer90,
+                goalsConcededPer90,
                 2025,
                 prevSeasonMinutes2025 > 0 ? Math.max(1, prevSeasonMinutes2025 / 90) : 0,
                 prevSeasonMinutes2025,
@@ -495,6 +513,7 @@ class PositionDiagnosisCalculatorTest {
                 "Brasileirão Série B",
                 2027,
                 false,
+                null,
                 null,
                 null,
                 null,

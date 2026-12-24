@@ -159,6 +159,7 @@ public final class PlayerMetricsMapper {
                 hasOfficialStats ? toDouble(summary.getDuelsWonPct()) : null,
                 hasOfficialStats ? toDouble(summary.getDribblesPer90()) : null,
                 hasOfficialStats ? toDouble(summary.getSavesPer90()) : null,
+                hasOfficialStats ? toDouble(summary.getGoalsConcededPer90()) : null,
                 hasOfficialStats ? summary.getPrevSeasonYear() : null,
                 hasOfficialStats ? summary.getPrevSeasonMatches() : null,
                 hasOfficialStats ? summary.getPrevSeasonMinutes() : null,

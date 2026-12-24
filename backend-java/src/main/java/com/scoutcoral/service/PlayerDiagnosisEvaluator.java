@@ -177,6 +177,7 @@ public class PlayerDiagnosisEvaluator {
             case "keyPassesPer90" -> p.keyPassesPer90();
             case "dribblesPer90" -> p.dribblesPer90();
             case "shotsOnTargetPer90" -> p.shotsOnTargetPer90();
+            case "goalsConcededPer90" -> p.goalsConcededPer90();
             case "goalsPer90" -> p.goalsPer90();
             case "assistsPer90" -> p.assistsPer90();
             case "defActionsPer90" -> computeDefActionsPer90(true, p.tacklesPer90(), p.interceptionsPer90());

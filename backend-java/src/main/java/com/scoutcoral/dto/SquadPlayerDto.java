@@ -42,6 +42,7 @@ public record SquadPlayerDto(
         Double duelsWonPct,
         Double dribblesPer90,
         Double savesPer90,
+        Double goalsConcededPer90,
         Integer prevSeasonYear,
         Integer prevSeasonMatches,
         Integer prevSeasonMinutes,
