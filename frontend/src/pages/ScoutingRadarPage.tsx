@@ -27,6 +27,7 @@ import type {
   ClubNeed,
   MarketScope,
   Position,
+  RadarSearchPreset,
   RadarSortBy,
   RecommendedPlayer,
   ScoutingProfile,
@@ -59,6 +60,7 @@ interface Props {
   clubId: number;
   clubBudgetTier: number;
   initialPosition: Position | "";
+  initialPreset?: RadarSearchPreset | null;
   profile: ScoutingProfile;
   onProfileChange: (profile: ScoutingProfile) => void;
   configuredNeeds: ClubNeed[];
@@ -112,7 +114,10 @@ function formatSyncDate(isoDate?: string | null): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
-function readInitialRadarUrlFilters(initialPosition: Position | "") {
+function readInitialRadarUrlFilters(
+  initialPosition: Position | "",
+  initialPreset?: RadarSearchPreset | null
+) {
   try {
     const params = new URLSearchParams(window.location.search);
 
@@ -122,17 +127,27 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
 
     const rawPos = params.get("pos")?.trim().toUpperCase() as Position | undefined;
     const urlPos: Position | "" = rawPos && VALID_POSITIONS.has(rawPos) ? rawPos : "";
-    const position: Position | "" = initialPosition || urlPos;
+    const position: Position | "" = initialPreset?.position || initialPosition || urlPos;
 
     const rawAge = params.get("age");
     const parsedAge = rawAge !== null ? Number(rawAge) : NaN;
     const hasUrlAge = Number.isInteger(parsedAge) && parsedAge >= 20 && parsedAge <= 40;
-    const maxAge = hasUrlAge ? parsedAge : DEFAULT_MAX_AGE;
+    const maxAge =
+      initialPreset?.maxAge !== undefined
+        ? initialPreset.maxAge
+        : hasUrlAge
+          ? parsedAge
+          : DEFAULT_MAX_AGE;
 
     const rawMin = params.get("min");
     const parsedMin = rawMin !== null ? Number(rawMin) : NaN;
     const hasUrlMin = Number.isInteger(parsedMin) && parsedMin >= 0 && parsedMin <= 80;
-    const minMinutesPct = hasUrlMin ? parsedMin : DEFAULT_MIN_MINUTES;
+    const minMinutesPct =
+      initialPreset?.minMinutesPct !== undefined
+        ? initialPreset.minMinutesPct
+        : hasUrlMin
+          ? parsedMin
+          : DEFAULT_MIN_MINUTES;
 
     const rawRating = params.get("rating");
     const parsedRating = rawRating !== null ? Number(rawRating) : NaN;
@@ -170,7 +185,9 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
       rawProfile && VALID_PROFILES.has(rawProfile) ? rawProfile : null;
 
     return {
-      marketScope,
+      initialPosition,
+    initialPreset,
+    marketScope,
       position,
       minAge,
       maxAge,
@@ -183,16 +200,16 @@ function readInitialRadarUrlFilters(initialPosition: Position | "") {
       currentClubName,
       search,
       urlProfile,
-      hasUrlAge,
-      hasUrlMin,
+      hasUrlAge: hasUrlAge || initialPreset?.maxAge !== undefined,
+      hasUrlMin: hasUrlMin || initialPreset?.minMinutesPct !== undefined,
     };
   } catch {
     return {
       marketScope: "ALL" as MarketScope,
-      position: initialPosition || ("" as Position | ""),
+      position: initialPreset?.position || initialPosition || ("" as Position | ""),
       minAge: undefined as number | undefined,
-      maxAge: DEFAULT_MAX_AGE,
-      minMinutesPct: DEFAULT_MIN_MINUTES,
+      maxAge: initialPreset?.maxAge ?? DEFAULT_MAX_AGE,
+      minMinutesPct: initialPreset?.minMinutesPct ?? DEFAULT_MIN_MINUTES,
       minRating: 0,
       sortBy: "FIT_SCORE" as RadarSortBy,
       realisticOnly: true,
@@ -245,6 +262,7 @@ export function ScoutingRadarPage({
   clubId,
   clubBudgetTier,
   initialPosition,
+  initialPreset = null,
   profile,
   onProfileChange,
   configuredNeeds,
@@ -256,7 +274,7 @@ export function ScoutingRadarPage({
   const { isAuthenticated, openAuthModal } = useAuth();
   const initialUrlRef = useRef<ReturnType<typeof readInitialRadarUrlFilters> | null>(null);
   if (initialUrlRef.current === null) {
-    initialUrlRef.current = readInitialRadarUrlFilters(initialPosition);
+    initialUrlRef.current = readInitialRadarUrlFilters(initialPosition, initialPreset);
   }
   const initialUrl = initialUrlRef.current;
 
@@ -305,8 +323,23 @@ export function ScoutingRadarPage({
 
   const lastSyncKeyRef = useRef<string>("");
   useEffect(() => {
-    const syncKey = `${clubId}::${initialPosition}`;
+    const presetKey = initialPreset
+      ? `${initialPreset.position}:${initialPreset.maxAge ?? ""}:${initialPreset.minMinutesPct ?? ""}`
+      : "";
+    const syncKey = `${clubId}::${initialPosition}::${presetKey}`;
     if (lastSyncKeyRef.current === syncKey) {
+      return;
+    }
+
+    if (initialPreset) {
+      setPosition(initialPreset.position);
+      if (initialPreset.maxAge !== undefined) {
+        setMaxAge(initialPreset.maxAge);
+      }
+      if (initialPreset.minMinutesPct !== undefined) {
+        setMinMinutesPct(initialPreset.minMinutesPct);
+      }
+      lastSyncKeyRef.current = syncKey;
       return;
     }
 
@@ -326,7 +359,14 @@ export function ScoutingRadarPage({
     if (configuredNeeds.length > 0) {
       lastSyncKeyRef.current = syncKey;
     }
-  }, [clubId, initialPosition, configuredNeeds, initialUrl.hasUrlAge, initialUrl.hasUrlMin]);
+  }, [
+    clubId,
+    initialPosition,
+    initialPreset,
+    configuredNeeds,
+    initialUrl.hasUrlAge,
+    initialUrl.hasUrlMin,
+  ]);
 
   // Sync Radar filters with URL query parameters via history.replaceState (preserving tab & other params)
   useEffect(() => {
@@ -342,7 +382,7 @@ export function ScoutingRadarPage({
       if (profile !== "BALANCED") params.set("profile", profile);
       else params.delete("profile");
 
-      if (maxAge !== DEFAULT_MAX_AGE) params.set("age", String(maxAge));
+      if (maxAge !== DEFAULT_MAX_AGE || initialPreset?.maxAge !== undefined) params.set("age", String(maxAge));
       else params.delete("age");
 
       if (minMinutesPct !== DEFAULT_MIN_MINUTES) params.set("min", String(minMinutesPct));
@@ -382,6 +422,8 @@ export function ScoutingRadarPage({
       // Ignore history API errors in restricted environments
     }
   }, [
+    initialPosition,
+    initialPreset,
     marketScope,
     position,
     profile,
@@ -416,6 +458,8 @@ export function ScoutingRadarPage({
     minRating,
     sortBy,
     profile,
+    initialPosition,
+    initialPreset,
     marketScope,
     currentClubName,
     debouncedSearch,
@@ -511,6 +555,8 @@ export function ScoutingRadarPage({
     minRating,
     sortBy,
     profile,
+    initialPosition,
+    initialPreset,
     marketScope,
     currentClubName,
     debouncedSearch,

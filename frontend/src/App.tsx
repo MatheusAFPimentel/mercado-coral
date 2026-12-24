@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import type {
   ClubSummary,
   Position,
+  RadarSearchPreset,
   ScoutingProfile,
   ShortlistItem,
   ShortlistStatus,
@@ -215,6 +216,7 @@ function AppContent() {
   const [shortlist, setShortlist] = useState<ShortlistItem[]>([]);
   const [activeTab, setActiveTab] = useState<AppTab>(initialUrl.tab);
   const [radarPosition, setRadarPosition] = useState<Position | "">(initialUrl.radarPos);
+  const [radarPreset, setRadarPreset] = useState<RadarSearchPreset | null>(null);
   const [scoutingProfile, setScoutingProfile] = useState<ScoutingProfile>(initialUrl.profile);
   const [comparePlayerId, setComparePlayerId] = useState<number | null>(initialUrl.compareId);
   const [comparePosition, setComparePosition] = useState<Position | "">(initialUrl.comparePos);
@@ -605,7 +607,28 @@ function AppContent() {
               key={analysis.club.id}
               analysis={analysis}
               onExplorePosition={(pos) => {
+                setRadarPreset(null);
                 setRadarPosition(pos);
+                setActiveTab("radar");
+              }}
+              onExploreRadarWithPreset={(preset) => {
+                try {
+                  const params = new URLSearchParams(window.location.search);
+                  params.set("tab", "radar");
+                  params.set("pos", preset.position);
+                  if (preset.maxAge !== undefined) {
+                    params.set("age", String(preset.maxAge));
+                  }
+                  if (preset.minMinutesPct !== undefined) {
+                    params.set("min", String(preset.minMinutesPct));
+                  }
+                  const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+                  window.history.replaceState(null, "", nextUrl);
+                } catch {
+                  // Ignore history API errors in restricted contexts
+                }
+                setRadarPreset({ ...preset });
+                setRadarPosition(preset.position);
                 setActiveTab("radar");
               }}
               onNeedsChanged={refreshClubData}
@@ -624,6 +647,7 @@ function AppContent() {
               clubId={clubId}
               clubBudgetTier={analysis?.club.budgetTier ?? focusClub?.budgetTier ?? 2}
               initialPosition={radarPosition}
+              initialPreset={radarPreset}
               profile={scoutingProfile}
               onProfileChange={setScoutingProfile}
               configuredNeeds={analysis?.configuredNeeds ?? []}

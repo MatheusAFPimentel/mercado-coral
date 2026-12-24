@@ -22,7 +22,9 @@ import type {
   Position,
   PositionGap,
   Priority,
+  RadarSearchPreset,
   SquadAnalysisResponse,
+  SuggestedNeedPreset,
 } from "../types/scout";
 import { POSITION_LABELS } from "../types/scout";
 import {
@@ -45,6 +47,7 @@ import { SquadPitchView } from "../components/SquadPitchView";
 interface Props {
   analysis: SquadAnalysisResponse;
   onExplorePosition: (position: Position) => void;
+  onExploreRadarWithPreset: (preset: RadarSearchPreset) => void;
   onNeedsChanged: () => void;
   onNotify: (message: string) => void;
 }
@@ -64,6 +67,7 @@ const DEFAULT_FORM: ClubNeedPayload = {
 export function SquadAnalysisPage({
   analysis,
   onExplorePosition,
+  onExploreRadarWithPreset,
   onNeedsChanged,
   onNotify,
 }: Props) {
@@ -137,6 +141,42 @@ export function SquadAnalysisPage({
       notes: need.notes ?? "",
     });
     setFormError(null);
+    setFormOpen(true);
+  }
+
+  function openNeedFromDiagnosis(
+    preset: SuggestedNeedPreset,
+    existingFromDiagnosis: ClubNeed | null
+  ) {
+    if (!isAdmin) return;
+    const existing =
+      existingFromDiagnosis ??
+      analysis.configuredNeeds.find((n) => n.position === preset.position) ??
+      null;
+
+    if (existing) {
+      setEditingNeedId(existing.id);
+      setForm({
+        position: existing.position,
+        priority: existing.priority,
+        minMinutesPct: Number(existing.minMinutesPct),
+        maxAge: existing.maxAge,
+        maxSalaryTier: existing.maxSalaryTier,
+        notes: existing.notes ?? preset.notes,
+      });
+    } else {
+      setEditingNeedId(null);
+      setForm({
+        position: preset.position,
+        priority: preset.priority,
+        minMinutesPct: Math.round(preset.minMinutesPct),
+        maxAge: preset.maxAge,
+        maxSalaryTier: preset.maxSalaryTier,
+        notes: preset.notes,
+      });
+    }
+    setFormError(null);
+    setActiveSubTab("needs");
     setFormOpen(true);
   }
 
@@ -486,7 +526,10 @@ export function SquadAnalysisPage({
         >
           <SquadPitchView
             analysis={analysis}
+            isAdmin={isAdmin}
             onExplorePosition={onExplorePosition}
+            onExploreRadarWithPreset={onExploreRadarWithPreset}
+            onOpenNeedFromDiagnosis={openNeedFromDiagnosis}
           />
         </section>
       )}

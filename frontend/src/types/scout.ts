@@ -434,3 +434,175 @@ export interface OpportunityResponse {
   totalEvaluated: number;
   opportunities: OpportunityPlayer[];
 }
+
+export type DiagnosisIssueCode =
+  | "QUANTITATIVE_GAP"
+  | "QUALITATIVE_GAP"
+  | "DEPTH_GAP"
+  | "INSUFFICIENT_DATA";
+
+export type DiagnosisMetricTier =
+  | "SOLID"
+  | "REGULAR"
+  | "BELOW"
+  | "INSUFFICIENT_SAMPLE"
+  | "UNAVAILABLE";
+
+export type DiagnosisHierarchyRole =
+  | "STARTER"
+  | "STARTER_CANDIDATE_PREV_SEASON"
+  | "ROTATION"
+  | "RESERVE_OR_YOUTH";
+
+export interface DiagnosisIssue {
+  code: DiagnosisIssueCode;
+  label: string;
+  severity: Priority;
+  detail: string;
+}
+
+export interface QuantitativeCoverage {
+  idealCount: number;
+  totalPrimaryPlayers: number;
+  professionalCount: number;
+  youthCount: number;
+  versatileCoverCount: number;
+  hasGap: boolean;
+  summary: string;
+}
+
+export interface SportQuality {
+  minimumMinutesThreshold: number;
+  evaluablePlayersCount: number;
+  solidOrRegularStarterLevelCount: number;
+  weightedAvgRating: number | null;
+  avgDuelsWonPct: number | null;
+  avgDefActionsPer90: number | null;
+  avgPassAccuracy: number | null;
+  hasGap: boolean;
+  summary: string;
+}
+
+export interface DepthHierarchy {
+  requiredStarters: number;
+  requiredReadyDepth: number;
+  starterCount: number;
+  starterCandidatePrevSeasonCount: number;
+  rotationCount: number;
+  reserveOrYouthCount: number;
+  hasGap: boolean;
+  summary: string;
+}
+
+export interface AvailabilityRisk {
+  averageAge: number | null;
+  unknownContractCount: number;
+  expiringContractCount: number;
+  medicalAlertCount: number;
+  ageMonitorCount: number;
+  alerts: string[];
+  summary: string;
+}
+
+export interface DataReliability {
+  currentSeasonYear: number;
+  prevSeasonYear: number;
+  totalPlayers: number;
+  officialStatsCount: number;
+  validTechnicalSampleCount: number;
+  officialRosterSourceCount: number;
+  newsRumorRosterSourceCount: number;
+  allContractsUnknown: boolean;
+  hasInsufficientDataAlert: boolean;
+  missingDataItems: string[];
+  summary: string;
+}
+
+export interface DiagnosedPlayer {
+  playerId: number;
+  name: string;
+  photoUrl: string | null;
+  shirtNumber: number | null;
+  age: number | null;
+  preferredFoot: Foot | null;
+  heightCm: number | null;
+  secondaryPosition: Position | null;
+  youthPromoted: boolean;
+  hierarchyRole: DiagnosisHierarchyRole;
+  hierarchyLabel: string;
+  hierarchyReason: string;
+  hasOfficialStats: boolean;
+  hasValidTechnicalSample: boolean;
+  matchesPlayed: number | null;
+  matchesStarted: number | null;
+  totalMinutes: number | null;
+  minutesPct: number | null;
+  prevSeasonYear: number | null;
+  prevSeasonMatches: number | null;
+  prevSeasonMinutes: number | null;
+  avgRating: number | null;
+  avgRatingTier: DiagnosisMetricTier;
+  duelsWonPct: number | null;
+  duelsWonTier: DiagnosisMetricTier;
+  tacklesPer90: number | null;
+  interceptionsPer90: number | null;
+  defActionsPer90: number | null;
+  defActionsTier: DiagnosisMetricTier;
+  passAccuracy: number | null;
+  passAccuracyTier: DiagnosisMetricTier;
+  availabilityStatus: AvailabilityStatus;
+  contractUntil: string | null;
+  contractMonthsRemaining: number | null;
+  contractDisplayLabel: string;
+  injuryCountRecent: number;
+  lastInjuryDate: string | null;
+  lastInjuryReason: string | null;
+  medicalAlert: boolean;
+  ageLoadMonitor: boolean;
+  dataConfidence: DataConfidence;
+  dataSource: string | null;
+  sourceNote: string | null;
+}
+
+export interface VersatilePlayer {
+  playerId: number;
+  name: string;
+  primaryPosition: Position;
+  age: number | null;
+  preferredFoot: Foot | null;
+  totalMinutes: number | null;
+  minutesPct: number | null;
+}
+
+export interface SuggestedNeedPreset {
+  position: Position;
+  priority: Priority;
+  minMinutesPct: number;
+  maxAge: number;
+  maxSalaryTier: number;
+  notes: string;
+}
+
+export interface PositionDiagnosisResponse {
+  club: ClubSummary;
+  position: Position;
+  positionLabel: string;
+  overallSeverity: Priority;
+  headlineVerdict: string;
+  issues: DiagnosisIssue[];
+  quantitativeCoverage: QuantitativeCoverage;
+  sportQuality: SportQuality;
+  depthHierarchy: DepthHierarchy;
+  availabilityRisk: AvailabilityRisk;
+  dataReliability: DataReliability;
+  players: DiagnosedPlayer[];
+  versatileCoverPlayers: VersatilePlayer[];
+  suggestedNeed: SuggestedNeedPreset;
+  existingNeed: ClubNeed | null;
+}
+
+export interface RadarSearchPreset {
+  position: Position;
+  maxAge?: number;
+  minMinutesPct?: number;
+}

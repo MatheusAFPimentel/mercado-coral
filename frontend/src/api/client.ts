@@ -13,6 +13,7 @@ import type {
   OpportunityTier,
   PlayerComparisonResponse,
   Position,
+  PositionDiagnosisResponse,
   RadarSortBy,
   RegisterPayload,
   ScoutingProfile,
@@ -168,6 +169,11 @@ export const scoutApi = {
 
   getSquadAnalysis: (clubId: number, signal?: AbortSignal) =>
     request<SquadAnalysisResponse>(`/clubs/${clubId}/squad-analysis`, { signal }),
+
+  getPositionDiagnosis: (clubId: number, position: Position, signal?: AbortSignal) =>
+    request<PositionDiagnosisResponse>(`/clubs/${clubId}/positions/${position}/diagnosis`, {
+      signal,
+    }),
 
   createClubNeed: (clubId: number, payload: ClubNeedPayload) =>
     request<ClubNeed>(`/clubs/${clubId}/needs`, {

@@ -1,9 +1,12 @@
 package com.scoutcoral.controller;
 
+import com.scoutcoral.domain.Position;
 import com.scoutcoral.dto.ClubNeedCreateRequest;
 import com.scoutcoral.dto.ClubNeedDto;
 import com.scoutcoral.dto.ClubSummaryDto;
+import com.scoutcoral.dto.PositionDiagnosisResponse;
 import com.scoutcoral.dto.SquadAnalysisResponse;
+import com.scoutcoral.service.PositionDiagnosisService;
 import com.scoutcoral.service.ShortlistService;
 import com.scoutcoral.service.SquadAnalysisService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,10 +26,16 @@ import java.util.List;
 public class ClubController {
 
     private final SquadAnalysisService squadAnalysisService;
+    private final PositionDiagnosisService positionDiagnosisService;
     private final ShortlistService shortlistService;
 
-    public ClubController(SquadAnalysisService squadAnalysisService, ShortlistService shortlistService) {
+    public ClubController(
+            SquadAnalysisService squadAnalysisService,
+            PositionDiagnosisService positionDiagnosisService,
+            ShortlistService shortlistService
+    ) {
         this.squadAnalysisService = squadAnalysisService;
+        this.positionDiagnosisService = positionDiagnosisService;
         this.shortlistService = shortlistService;
     }
 
@@ -46,6 +55,15 @@ public class ClubController {
     @Operation(summary = "Raio-X do elenco do clube com detecção automática de carências por posição")
     public SquadAnalysisResponse analyzeSquad(@PathVariable @Positive Long clubId) {
         return squadAnalysisService.analyzeClubSquad(clubId);
+    }
+
+    @GetMapping("/{clubId}/positions/{position}/diagnosis")
+    @Operation(summary = "Diagnóstico estruturado em 5 dimensões para uma posição (Entrega 1: exclusivamente ZAG)")
+    public PositionDiagnosisResponse diagnosePosition(
+            @PathVariable @Positive Long clubId,
+            @PathVariable Position position
+    ) {
+        return positionDiagnosisService.diagnosePosition(clubId, position);
     }
 
     @PostMapping("/{clubId}/needs")

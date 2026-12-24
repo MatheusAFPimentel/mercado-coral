@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Users, X } from "lucide-react";
 import type {
+  ClubNeed,
   Position,
   Priority,
+  RadarSearchPreset,
   SquadAnalysisResponse,
   SquadPlayer,
+  SuggestedNeedPreset,
 } from "../types/scout";
 import { FOOT_LABELS, POSITION_LABELS } from "../types/scout";
 import {
@@ -14,10 +17,17 @@ import {
   PriorityBadge,
   YouthPromotedBadge,
 } from "./UiPrimitives";
+import { ZagDiagnosisPanel } from "./ZagDiagnosisPanel";
 
 interface Props {
   analysis: SquadAnalysisResponse;
+  isAdmin: boolean;
   onExplorePosition: (position: Position) => void;
+  onExploreRadarWithPreset: (preset: RadarSearchPreset) => void;
+  onOpenNeedFromDiagnosis: (
+    preset: SuggestedNeedPreset,
+    existingNeed: ClubNeed | null
+  ) => void;
 }
 
 type FormationId = "4-3-3" | "4-2-3-1" | "4-4-2" | "3-5-2" | "3-4-3";
@@ -590,7 +600,13 @@ function allocateSquadToFormation(
   return result;
 }
 
-export function SquadPitchView({ analysis, onExplorePosition }: Props) {
+export function SquadPitchView({
+  analysis,
+  isAdmin,
+  onExplorePosition,
+  onExploreRadarWithPreset,
+  onOpenNeedFromDiagnosis,
+}: Props) {
   const [formation, setFormation] = useState<FormationId>("4-3-3");
   const [focusedPosition, setFocusedPosition] = useState<Position | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
@@ -979,8 +995,8 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
             </span>
           </div>
 
-          {/* Master-Detail Panel */}
-          {focusedPosition && (
+          {/* Master-Detail Panel for other 6 positions (ZAG renders full-width below the grid) */}
+          {focusedPosition && focusedPosition !== "ZAG" && (
             <div
               role="region"
               aria-label={`Atletas do elenco na posição ${POSITION_LABELS[focusedPosition]}`}
@@ -1379,6 +1395,22 @@ export function SquadPitchView({ analysis, onExplorePosition }: Props) {
             </div>
           </div>
         </div>
+
+        {/* Full-Width ZAG Diagnosis Panel (SPEC-023) */}
+        {focusedPosition === "ZAG" && (
+          <div className="lg:col-span-12">
+            <ZagDiagnosisPanel
+              clubId={analysis.club.id}
+              isAdmin={isAdmin}
+              onClose={() => {
+                setFocusedPosition(null);
+                setSelectedSlotId(null);
+              }}
+              onOpenNeedPreset={onOpenNeedFromDiagnosis}
+              onSearchRadarWithPreset={onExploreRadarWithPreset}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

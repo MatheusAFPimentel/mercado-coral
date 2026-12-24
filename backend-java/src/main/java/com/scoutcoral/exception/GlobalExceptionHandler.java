@@ -45,6 +45,15 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(UnsupportedPositionDiagnosisException.class)
+    public ProblemDetail handleUnsupportedPositionDiagnosis(UnsupportedPositionDiagnosisException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Posição não suportada");
+        problem.setType(URI.create("https://scoutcoral.dev/errors/unsupported-position"));
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(ConflictException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
