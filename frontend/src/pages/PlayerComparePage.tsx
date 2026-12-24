@@ -28,16 +28,20 @@ import {
   SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
+import { buildPlayerShareText } from "../utils/shareSummary";
 import { RadarPolygonChart } from "../components/RadarPolygonChart";
 import {
   AvailabilityBadge,
   Card,
+  CopyShareButton,
   DataConfidenceBadge,
   DeltaPill,
   FitScoreBadge,
   formatIsoDatePtBr,
   isValidVideoUrl,
   MedicalRiskBadge,
+  ViewDepthToggle,
+  type ViewDepth,
   MetricLabel,
   MinutesBar,
   PlayerAvatar,
@@ -111,6 +115,7 @@ export function PlayerComparePage({
   const [status, setStatus] = useState<ShortlistStatus>("WATCHING");
   const [notes, setNotes] = useState<string>("");
   const [savedFeedback, setSavedFeedback] = useState<boolean>(false);
+  const [detailLevel, setDetailLevel] = useState<ViewDepth>("summary");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const feedbackTimerRef = useRef<number | null>(null);
@@ -292,7 +297,7 @@ export function PlayerComparePage({
             </div>
             <div>
               <div className="text-base font-bold text-slate-900">
-                ScoutCoral — Dossiê Executivo de Contratação
+                ScoutCoral — Ficha Completa para Debate
               </div>
               <div className="text-xs text-slate-600">
                 Clube-alvo: <strong>{targetClub.name}</strong> ({targetClub.state}) · Perfil:{" "}
@@ -311,7 +316,7 @@ export function PlayerComparePage({
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
-            Comparativo &amp; Dossiê — {candidate.name}
+            Ficha &amp; Comparativo — {candidate.name}
           </h1>
           <p className="mt-0.5 text-xs text-slate-600">
             Avaliação frente ao elenco do {targetClub.name} ({evaluatedPosition})
@@ -319,6 +324,7 @@ export function PlayerComparePage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ViewDepthToggle value={detailLevel} onChange={setDetailLevel} />
           <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
             Perfil:
             <select
@@ -345,13 +351,18 @@ export function PlayerComparePage({
               Assistir vídeo ↗
             </a>
           )}
+          <CopyShareButton
+            getText={() =>
+              buildPlayerShareText(candidate, targetClub.name, window.location.href)
+            }
+          />
           <button
             type="button"
             onClick={() => window.print()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B0D10] px-3.5 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
           >
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-            Exportar Dossiê (PDF)
+            Salvar Resumo (PDF)
           </button>
         </div>
       </div>
@@ -536,6 +547,7 @@ export function PlayerComparePage({
       </Card>
 
       {/* Modern Position KPIs (Série B 2026) + Radar Polygon (0–99) */}
+      <div className={detailLevel === "full" ? "space-y-5" : "hidden print:block space-y-5"}>
       <Card className="print-avoid-break p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -707,11 +719,12 @@ export function PlayerComparePage({
           )}
         </Card>
       )}
+      </div>
 
       {/* Executive Verdict for the Board (3 Columns — Screen & Print) */}
       <Card className="print-avoid-break p-4 sm:p-5">
         <h3 className="text-sm font-semibold text-slate-900">
-          Veredito Executivo para a Diretoria
+          Resumo da Análise: Cabe no Santa?
         </h3>
         <div className="mt-3 grid gap-3 md:grid-cols-3 print:grid-cols-3">
           {/* Column 1: Por que contratar */}

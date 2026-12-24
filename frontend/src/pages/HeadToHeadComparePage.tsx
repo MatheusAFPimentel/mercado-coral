@@ -22,9 +22,11 @@ import {
   SCOUTING_PROFILE_META,
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
+import { buildHeadToHeadShareText } from "../utils/shareSummary";
 import { RadarPolygonChart } from "../components/RadarPolygonChart";
 import {
   Card,
+  CopyShareButton,
   DataConfidenceBadge,
   FitScoreBadge,
   MarketRealismBadge,
@@ -32,6 +34,8 @@ import {
   MinutesBar,
   PlayerAvatar,
   SquadRoleBadge,
+  ViewDepthToggle,
+  type ViewDepth,
 } from "../components/UiPrimitives";
 
 interface Props {
@@ -241,7 +245,7 @@ function FinalistCard({
             onClick={() => onOpenSingleCompare(candidate.playerId)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 transition hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
           >
-            Abrir dossiê completo de {candidate.name}
+            Ver Raio-X completo de {candidate.name}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -287,6 +291,7 @@ export function HeadToHeadComparePage({
   onOpenSingleCompare,
 }: Props) {
   const [data, setData] = useState<HeadToHeadComparisonResponse | null>(null);
+  const [detailLevel, setDetailLevel] = useState<ViewDepth>("summary");
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -350,7 +355,7 @@ export function HeadToHeadComparePage({
   if (loading || !data) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-slate-600">Carregando comparador executivo A × B...</p>
+        <p className="text-sm text-slate-600">Carregando duelo de números A × B...</p>
       </div>
     );
   }
@@ -521,7 +526,7 @@ export function HeadToHeadComparePage({
             </div>
             <div>
               <div className="text-base font-bold text-slate-900">
-                ScoutCoral — Comparativo Executivo A × B
+                ScoutCoral — Duelo de Números A × B
               </div>
               <div className="text-xs text-slate-600">
                 Clube-alvo: <strong>{targetClub.name}</strong> ({targetClub.state}) · Perfil:{" "}
@@ -553,6 +558,7 @@ export function HeadToHeadComparePage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ViewDepthToggle value={detailLevel} onChange={setDetailLevel} />
           <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
             Perfil:
             <select
@@ -568,6 +574,9 @@ export function HeadToHeadComparePage({
               ))}
             </select>
           </label>
+          <CopyShareButton
+            getText={() => buildHeadToHeadShareText(data, window.location.href)}
+          />
           <button
             type="button"
             onClick={() => window.print()}
@@ -588,7 +597,7 @@ export function HeadToHeadComparePage({
             </div>
             <div className="min-w-0">
               <h2 className="text-xs font-bold uppercase tracking-wider text-red-800">
-                Veredito Executivo
+                Quem leva a melhor?
               </h2>
               <p className="mt-1 text-sm leading-relaxed font-medium text-slate-900">
                 {executiveVerdict}
@@ -736,7 +745,13 @@ export function HeadToHeadComparePage({
       })()}
 
       {/* Comparative KPI Table (3-Way when same position + incumbent exists) */}
-      <Card className="print-avoid-break overflow-hidden">
+      <Card
+        className={
+          detailLevel === "full"
+            ? "print-avoid-break overflow-hidden"
+            : "hidden print:block print-avoid-break overflow-hidden"
+        }
+      >
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             Tabela Comparativa de Indicadores

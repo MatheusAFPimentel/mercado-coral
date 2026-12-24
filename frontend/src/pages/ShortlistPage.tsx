@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   ArrowRight,
   Bookmark,
@@ -77,6 +77,7 @@ export function ShortlistPage({
   const [videoDrafts, setVideoDrafts] = useState<Record<number, string>>({});
   const [videoErrors, setVideoErrors] = useState<Record<number, string>>({});
   const [selectedForH2H, setSelectedForH2H] = useState<number[]>([]);
+  const [expandedExtras, setExpandedExtras] = useState<Record<number, boolean>>({});
   // AppSec: unchecked by default so private notes & salary ranges never leak to PDF accidentally
   const [includePrivateInPdf, setIncludePrivateInPdf] = useState<boolean>(false);
 
@@ -85,10 +86,10 @@ export function ShortlistPage({
       <div className="space-y-5">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Shortlist de Mercado — {clubName}
+            Meus Alvos — {clubName}
           </h1>
           <p className="mt-0.5 text-sm text-slate-600">
-            Sua lista privada de alvos monitorados para o {clubName}.
+            Sua lista pessoal de alvos e especulações para debater sobre o {clubName}.
           </p>
         </div>
 
@@ -97,12 +98,11 @@ export function ShortlistPage({
             <Lock className="h-6 w-6" aria-hidden="true" />
           </div>
           <h2 className="mt-4 text-base font-bold text-slate-900">
-            Crie sua shortlist pessoal do {clubName}
+            Salve sua lista de alvos do {clubName}
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-            No modo <strong>Building in Public</strong>, cada torcedor ou analista tem sua própria
-            shortlist privada com status, estágio da conversa e faixas salariais consultadas. Entre
-            ou crie uma conta gratuita para começar.
+            Toda a consulta do Raio-X e do Radar é aberta. Entre gratuitamente apenas se quiser
+            guardar seus alvos, links de vídeo e opiniões para debater com a torcida.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
@@ -238,15 +238,15 @@ export function ShortlistPage({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
-              Shortlist de Mercado — {clubName}
+              Meus Alvos — {clubName}
             </h1>
             <span className="inline-flex items-center gap-1 rounded-full bg-sky-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-600/15">
               <UserCheck className="h-3 w-3" aria-hidden="true" />
-              Informado pelo Usuário
+              Minha Lista
             </span>
           </div>
           <p className="mt-0.5 text-sm text-slate-600">
-            Alvos monitorados, faixa salarial consultada e estágio de conversa isolados na sua conta.
+            Alvos salvos, vídeos e opiniões pessoais isolados na sua conta.
           </p>
         </div>
 
@@ -258,7 +258,7 @@ export function ShortlistPage({
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B0D10] px-3.5 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              Exportar Caderno de Janela (PDF)
+              Baixar Minha Lista (PDF)
             </button>
             <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
               <input
@@ -397,30 +397,17 @@ export function ShortlistPage({
                   </th>
                   <th scope="col" className="px-3 py-3">
                     <div className="flex flex-col gap-0.5">
-                      <span>Estágio da conversa</span>
-                      <span className="text-[10px] font-medium normal-case text-sky-700">
-                        Informado pelo Usuário
+                      <span>Link de vídeo</span>
+                      <span className="text-[10px] font-medium normal-case text-slate-400">
+                        YouTube / lances
                       </span>
                     </div>
                   </th>
                   <th scope="col" className="px-3 py-3">
-                    <div className="flex flex-col gap-0.5">
-                      <span>Faixa salarial consultada</span>
-                      <span className="text-[10px] font-medium normal-case text-sky-700">
-                        Informado pelo Usuário
-                      </span>
-                    </div>
+                    Opinião
                   </th>
                   <th scope="col" className="px-3 py-3">
-                    <div className="flex flex-col gap-0.5">
-                      <span>Link de vídeo (YouTube / Wyscout)</span>
-                      <span className="text-[10px] font-medium normal-case text-sky-700">
-                        Informado pelo Usuário
-                      </span>
-                    </div>
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Parecer
+                    Anotações extras
                   </th>
                   <th scope="col" className="px-3 py-3 text-right">
                     Ações
@@ -449,10 +436,15 @@ export function ShortlistPage({
                     ? item.videoUrl.trim()
                     : null;
                   const currentStage = item.negotiationStage || "Não iniciado";
+                  const isExtrasOpen = Boolean(expandedExtras[item.id]);
+                  const hasExtrasFilled = Boolean(
+                    (item.negotiationStage && item.negotiationStage !== "Não iniciado") ||
+                      (item.consultedSalaryRange && item.consultedSalaryRange.trim().length > 0)
+                  );
 
                   return (
+                    <Fragment key={item.id}>
                     <tr
-                      key={item.id}
                       className={isSelected ? "bg-red-50/40" : "hover:bg-slate-50/70"}
                     >
                       <td className="px-3 py-3 text-center">
@@ -493,71 +485,6 @@ export function ShortlistPage({
                             )
                           )}
                         </select>
-                      </td>
-                      <td className="px-3 py-3">
-                        <select
-                          aria-label={`Estágio da conversa de ${item.playerName}`}
-                          disabled={updatingId === item.id}
-                          value={currentStage}
-                          onChange={(e) =>
-                            onUpdatePrivateFields(item, {
-                              negotiationStage: e.target.value,
-                            })
-                          }
-                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
-                        >
-                          {NEGOTIATION_STAGES.map((stage) => (
-                            <option key={stage} value={stage}>
-                              {stage}
-                            </option>
-                          ))}
-                          {item.negotiationStage &&
-                            !(NEGOTIATION_STAGES as readonly string[]).includes(
-                              item.negotiationStage
-                            ) && (
-                              <option value={item.negotiationStage}>
-                                {item.negotiationStage}
-                              </option>
-                            )}
-                        </select>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="text"
-                            maxLength={120}
-                            disabled={updatingId === item.id}
-                            aria-label={`Faixa salarial consultada de ${item.playerName}`}
-                            placeholder="Ex.: R$ 45k–60k"
-                            value={draftSalary}
-                            onChange={(e) =>
-                              setSalaryDrafts((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.value,
-                              }))
-                            }
-                            onBlur={() => handleCommitSalaryRange(item)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.currentTarget.blur();
-                              }
-                            }}
-                            className="w-36 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
-                          />
-                          {isSalaryDirty && (
-                            <button
-                              type="button"
-                              disabled={updatingId === item.id}
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => handleCommitSalaryRange(item)}
-                              aria-label={`Salvar faixa salarial de ${item.playerName}`}
-                              title="Salvar faixa salarial"
-                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white transition hover:bg-emerald-700 cursor-pointer"
-                            >
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
                       </td>
                       <td className="px-3 py-3">
                         <div className="space-y-1.5">
@@ -631,6 +558,28 @@ export function ShortlistPage({
                           {item.analystNotes || "—"}
                         </span>
                       </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          aria-expanded={isExtrasOpen}
+                          aria-controls={`shortlist-extras-${item.id}`}
+                          onClick={() =>
+                            setExpandedExtras((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+                        >
+                          <span>{isExtrasOpen ? "Ocultar" : "Abrir"}</span>
+                          {hasExtrasFilled && (
+                            <span
+                              title="Possui anotações extras salvas"
+                              className="h-1.5 w-1.5 rounded-full bg-[#D91E2A]"
+                            />
+                          )}
+                        </button>
+                      </td>
                       <td className="px-3 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <button
@@ -675,6 +624,82 @@ export function ShortlistPage({
                         </div>
                       </td>
                     </tr>
+                    {isExtrasOpen && (
+                      <tr id={`shortlist-extras-${item.id}`} className="bg-slate-50/70">
+                        <td colSpan={9} className="px-4 py-3">
+                          <div className="flex flex-wrap items-end gap-4">
+                            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600">
+                              <span>Estágio da conversa</span>
+                              <select
+                                aria-label={`Estágio da conversa de ${item.playerName}`}
+                                disabled={updatingId === item.id}
+                                value={currentStage}
+                                onChange={(e) =>
+                                  onUpdatePrivateFields(item, {
+                                    negotiationStage: e.target.value,
+                                  })
+                                }
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
+                              >
+                                {NEGOTIATION_STAGES.map((stage) => (
+                                  <option key={stage} value={stage}>
+                                    {stage}
+                                  </option>
+                                ))}
+                                {item.negotiationStage &&
+                                  !(NEGOTIATION_STAGES as readonly string[]).includes(
+                                    item.negotiationStage
+                                  ) && (
+                                    <option value={item.negotiationStage}>
+                                      {item.negotiationStage}
+                                    </option>
+                                  )}
+                              </select>
+                            </label>
+                            <div className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600">
+                              <span>Faixa salarial consultada</span>
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  maxLength={120}
+                                  disabled={updatingId === item.id}
+                                  aria-label={`Faixa salarial consultada de ${item.playerName}`}
+                                  placeholder="Ex.: R$ 45k–60k"
+                                  value={draftSalary}
+                                  onChange={(e) =>
+                                    setSalaryDrafts((prev) => ({
+                                      ...prev,
+                                      [item.id]: e.target.value,
+                                    }))
+                                  }
+                                  onBlur={() => handleCommitSalaryRange(item)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className="w-40 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-normal text-slate-800 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50"
+                                />
+                                {isSalaryDirty && (
+                                  <button
+                                    type="button"
+                                    disabled={updatingId === item.id}
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => handleCommitSalaryRange(item)}
+                                    aria-label={`Salvar faixa salarial de ${item.playerName}`}
+                                    title="Salvar faixa salarial"
+                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white transition hover:bg-emerald-700 cursor-pointer"
+                                  >
+                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -683,8 +708,8 @@ export function ShortlistPage({
         )}
       </Card>
 
-      {/* Print-only Executive Window Notebook (Caderno de Janela) */}
-      <section aria-label="Caderno de Janela para impressão" className="print-only space-y-4">
+      {/* Print-only Lista de Alvos */}
+      <section aria-label="Lista de Alvos para impressão" className="print-only space-y-4">
         <div className="border-b-2 border-red-600 pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -693,13 +718,13 @@ export function ShortlistPage({
               </div>
               <div>
                 <div className="text-base font-bold text-slate-900">
-                  ScoutCoral — Caderno de Janela ({clubName})
+                  ScoutCoral — Minha Lista de Alvos ({clubName})
                 </div>
                 <div className="text-xs text-slate-600">
-                  Resumo executivo de alvos monitorados ({filteredItems.length} atletas)
+                  Resumo dos alvos salvos para debate ({filteredItems.length} atletas)
                   {includePrivateInPdf
-                    ? " · Contém dados privados informados pelo usuário"
-                    : " · Versão executiva (notas e valores privados ocultos)"}
+                    ? " · Contém anotações pessoais do usuário"
+                    : " · Versão pública (anotações privadas ocultas)"}
                 </div>
               </div>
             </div>

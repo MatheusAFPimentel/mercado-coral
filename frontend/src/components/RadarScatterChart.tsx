@@ -866,7 +866,7 @@ export function RadarScatterChart({
             </div>
           ) : (
             <div className="py-10 text-center text-xs text-slate-500">
-              Selecione um ponto no gráfico para visualizar o resumo executivo do atleta.
+              Selecione um ponto no gráfico para visualizar o resumo rápido do jogador.
             </div>
           )}
         </Card>

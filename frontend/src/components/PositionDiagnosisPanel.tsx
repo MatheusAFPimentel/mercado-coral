@@ -33,8 +33,10 @@ import {
   POSITION_PLURAL_LABELS,
 } from "../types/scout";
 import { formatDecimalPtBr } from "../utils/modernKpis";
+import { buildPositionDiagnosisShareText } from "../utils/shareSummary";
 import { CareerHistoryStrip } from "./CareerHistoryStrip";
 import {
+  CopyShareButton,
   DataConfidenceBadge,
   MedicalRiskBadge,
   PlayerAvatar,
@@ -329,7 +331,7 @@ function DiagnosedPlayerRow({
               className="inline-flex items-center gap-1 rounded-full bg-amber-50/80 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-inset ring-amber-600/15"
             >
               <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
-              34+ · monitorar carga
+              34+ · atenção ao fôlego
             </span>
           )}
         </div>
@@ -698,6 +700,11 @@ export function PositionDiagnosisPanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <CopyShareButton
+                getText={() =>
+                  buildPositionDiagnosisShareText(data, window.location.href)
+                }
+              />
               {isAdmin && (
                 <button
                   type="button"

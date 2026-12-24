@@ -334,7 +334,7 @@ public class SectorNarrativeBuilder {
                     ? "0 alertas de DM"
                     : medicalAlerts + (medicalAlerts == 1 ? " alerta de DM" : " alertas de DM"));
             if (ageMonitors > 0) {
-                summaryParts.add(ageMonitors + " com 34+ anos (monitorar carga)");
+                summaryParts.add(ageMonitors + " com 34+ anos (atenção ao fôlego)");
             }
             summaryParts.add(unknownContracts > 0
                     ? unknownContracts + "/" + players.size() + " sem contrato informado"

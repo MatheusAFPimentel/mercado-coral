@@ -30,7 +30,7 @@ export function NotFoundPage({ invalidPath, onGoHome }: Props) {
                   ScoutCoral
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Inteligência de Mercado · Santa Cruz FC
+                  Raio-X Independente · Santa Cruz FC
                 </p>
               </div>
             </div>

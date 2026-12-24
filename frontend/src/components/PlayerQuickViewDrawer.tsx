@@ -509,7 +509,7 @@ export function PlayerQuickViewDrawer({
               }}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
-              <span>Abrir Dossiê Completo</span>
+              <span>Ver Raio-X Completo</span>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </button>
 

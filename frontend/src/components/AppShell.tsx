@@ -64,9 +64,9 @@ const STEPS: StepItem[] = [
   {
     id: "shortlist",
     step: 3,
-    desktopLabel: "Shortlist",
-    mobileLabel: "Shortlist",
-    subtitle: "Acompanhar alvos",
+    desktopLabel: "Meus Alvos",
+    mobileLabel: "Alvos",
+    subtitle: "Salvar e debater",
     icon: Bookmark,
   },
 ];
@@ -126,7 +126,7 @@ export function AppShell({
                   ScoutCoral
                 </span>
                 <p className="mt-1 truncate text-xs text-slate-400">
-                  Inteligência de Mercado
+                  Raio-X Independente
                 </p>
               </div>
             </div>
@@ -254,11 +254,11 @@ export function AppShell({
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#0B0D10] transition hover:bg-slate-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <LogIn className="h-3.5 w-3.5 text-[#D91E2A]" aria-hidden="true" />
-                Entrar / Criar conta
+                Entrar (salvar alvos)
               </button>
             )}
             <p className="mt-3 text-center text-[10px] leading-snug text-slate-400">
-              Building in Public · Dados reais, zero métricas inventadas.
+              Projeto independente da torcida · Dados públicos, não oficial.
             </p>
             <div className="mt-1.5 text-center">
               <button
