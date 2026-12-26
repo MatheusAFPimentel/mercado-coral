@@ -194,6 +194,11 @@ public class SectorNarrativeBuilder {
         int candidatesPrev = (int) players.stream()
                 .filter(p -> p.hierarchyRole() == HierarchyRole.STARTER_CANDIDATE_PREV_SEASON)
                 .count();
+        int provenMultiSeasonExtras = (int) players.stream()
+                .filter(p -> p.hierarchyRole() != HierarchyRole.STARTER
+                        && p.hierarchyRole() != HierarchyRole.STARTER_CANDIDATE_PREV_SEASON
+                        && hasProvenMultiSeasonHistory(profile, p))
+                .count();
         int rotation = (int) players.stream()
                 .filter(p -> p.hierarchyRole() == HierarchyRole.ROTATION)
                 .count();
@@ -203,9 +208,13 @@ public class SectorNarrativeBuilder {
 
         int requiredStarters = profile.requiredStarters();
         int requiredReadyDepth = profile.minStarterPlusRotationPro();
-        int readyProDepth = starters + candidatesPrev + rotation;
+        int effectiveStarters = starters + candidatesPrev + provenMultiSeasonExtras;
+        int readyProDepth = (int) players.stream()
+                .filter(p -> p.hierarchyRole() != HierarchyRole.RESERVE_OR_YOUTH
+                        || hasProvenMultiSeasonHistory(profile, p))
+                .count();
 
-        boolean hasGap = starters < requiredStarters || readyProDepth < requiredReadyDepth;
+        boolean hasGap = effectiveStarters < requiredStarters || readyProDepth < requiredReadyDepth;
 
         String summary;
         if (players.isEmpty()) {
@@ -221,12 +230,12 @@ public class SectorNarrativeBuilder {
             String breakdown = String.join(" · ", parts);
 
             if (requiredStarters == 2) {
-                if (starters < requiredStarters && readyProDepth < requiredReadyDepth) {
+                if (effectiveStarters < requiredStarters && readyProDepth < requiredReadyDepth) {
                     summary = requiredReadyDepth >= 3
-                            ? breakdown + " — falta 2º titular comprovado em 2026 e 3ª opção pronta de rotação."
-                            : breakdown + " — falta fechar os 2 titulares comprovados em 2026 e rotação pronta.";
-                } else if (starters < requiredStarters) {
-                    summary = breakdown + " — falta fechar os 2 titulares com rendimento comprovado em 2026.";
+                            ? breakdown + " — falta 2º titular comprovado (2026 ou histórico) e 3ª opção pronta de rotação."
+                            : breakdown + " — falta fechar os 2 titulares comprovados (2026 ou histórico) e rotação pronta.";
+                } else if (effectiveStarters < requiredStarters) {
+                    summary = breakdown + " — falta fechar os 2 titulares com rendimento comprovado.";
                 } else if (readyProDepth < requiredReadyDepth) {
                     summary = String.format(
                             PT_BR,
@@ -234,19 +243,21 @@ public class SectorNarrativeBuilder {
                             breakdown,
                             requiredReadyDepth
                     );
+                } else if (starters < requiredStarters) {
+                    summary = breakdown + " — titularidade sustentada por lastro recente (2022–2025); validar ritmo em 2026.";
                 } else {
                     summary = breakdown + " — hierarquia atendida com titulares e reposição imediata.";
                 }
             } else {
-                if (starters < requiredStarters && readyProDepth < requiredReadyDepth) {
+                if (effectiveStarters < requiredStarters && readyProDepth < requiredReadyDepth) {
                     summary = String.format(
                             PT_BR,
-                            "%s — falta titular comprovado em 2026 e meta de %d opções prontas no setor.",
+                            "%s — falta titular comprovado e meta de %d opções prontas no setor.",
                             breakdown,
                             requiredReadyDepth
                     );
-                } else if (starters < requiredStarters) {
-                    summary = breakdown + " — falta titular com rendimento comprovado em 2026 para assumir a vaga.";
+                } else if (effectiveStarters < requiredStarters) {
+                    summary = breakdown + " — falta titular com rendimento comprovado para assumir a vaga.";
                 } else if (readyProDepth < requiredReadyDepth) {
                     summary = String.format(
                             PT_BR,

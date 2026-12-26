@@ -118,11 +118,11 @@ class ScoutingApiIntegrationTest {
         MvcResult squadRes = mockMvc.perform(get("/api/v1/clubs/{id}/squad-analysis", santaClubId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.club.shortName").value("STA"))
-                .andExpect(jsonPath("$.squadSize").value(24))
+                .andExpect(jsonPath("$.squadSize").value(25))
                 .andExpect(jsonPath("$.averageAge").isNumber())
                 .andExpect(jsonPath("$.averageRating").isNumber())
                 .andExpect(jsonPath("$.averageRating", allOf(greaterThan(0.0), lessThanOrEqualTo(10.0))))
-                .andExpect(jsonPath("$.officialStatsCount").value(17))
+                .andExpect(jsonPath("$.officialStatsCount").value(18))
                 .andExpect(jsonPath("$.readyXiCount", allOf(greaterThanOrEqualTo(0), lessThanOrEqualTo(11))))
                 .andExpect(jsonPath("$.youthCount").value(6))
                 .andExpect(jsonPath("$.medicalAlertCount", greaterThanOrEqualTo(0)))
@@ -131,14 +131,14 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].reliablePlayers", contains(2)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].gapSeverity", contains("MEDIUM")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].reliablePlayers", contains(2)))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("MEDIUM")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'MEI')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.configuredNeeds", hasSize(greaterThanOrEqualTo(2))))
                 .andReturn();
 
         JsonNode root = objectMapper.readTree(squadRes.getResponse().getContentAsString());
         JsonNode players = root.get("players");
-        assertThat(players).hasSize(24);
+        assertThat(players).hasSize(25);
 
         int officialRosterCount = 0;
         int newsRumorRosterCount = 0;
@@ -199,8 +199,8 @@ class ScoutingApiIntegrationTest {
             }
         }
         assertThat(officialRosterCount).isEqualTo(1);
-        assertThat(newsRumorRosterCount).isEqualTo(23);
-        assertThat(withOfficialStats).isEqualTo(17);
+        assertThat(newsRumorRosterCount).isEqualTo(24);
+        assertThat(withOfficialStats).isEqualTo(18);
         assertThat(withoutStats).isEqualTo(7);
         assertThat(youthPromotedCount).isEqualTo(6);
 
@@ -1789,8 +1789,8 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.youthCount").value(6))
                 .andExpect(jsonPath("$.medicalAlertCount", greaterThanOrEqualTo(0)))
-                .andExpect(jsonPath("$.readyXiCount").value(4))
-                .andExpect(jsonPath("$.averageRating").value(6.66))
+                .andExpect(jsonPath("$.readyXiCount").value(5))
+                .andExpect(jsonPath("$.averageRating").value(6.74))
                 .andExpect(jsonPath("$.averageRatingSampleCount", greaterThan(0)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'ZAG')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'ZAG')].reliablePlayers", contains(1)))
