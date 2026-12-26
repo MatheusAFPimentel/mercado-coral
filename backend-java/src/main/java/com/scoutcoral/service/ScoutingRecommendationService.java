@@ -1199,6 +1199,7 @@ public class ScoutingRecommendationService {
                 .thenComparing(byFit);
         return switch (effective) {
             case FIT_SCORE -> byMarketPriorityThenFit;
+            case FIT_SCORE_PURE -> byFit;
             case AVG_RATING -> Comparator.comparing(RecommendedPlayerDto::avgRating, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(byMarketPriorityThenFit);
             case MINUTES -> Comparator.comparing(RecommendedPlayerDto::totalMinutes, Comparator.nullsLast(Comparator.reverseOrder()))

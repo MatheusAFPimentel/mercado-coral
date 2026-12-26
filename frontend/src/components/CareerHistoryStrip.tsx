@@ -20,10 +20,13 @@ export function CareerHistoryStrip({ history, position, compact = false }: Caree
 
   return (
     <div className="rounded-lg bg-slate-50/80 p-2.5 ring-1 ring-black/[0.05]">
-      <div className="mb-1.5 flex items-center justify-between gap-2">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
           <Calendar className="h-3 w-3 text-slate-400" aria-hidden="true" />
-          Histórico recente ({history.length} {history.length === 1 ? "temporada" : "temporadas"})
+          Histórico ({history.length} {history.length === 1 ? "temporada" : "temporadas"} · todas as competições do ano)
+        </span>
+        <span className="text-[10px] text-slate-400">
+          Soma anual (pode incluir copa/estadual)
         </span>
       </div>
 

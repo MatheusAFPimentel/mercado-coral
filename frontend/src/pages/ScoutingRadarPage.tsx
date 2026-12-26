@@ -92,6 +92,7 @@ const VALID_MARKET_SCOPES = new Set<MarketScope>([
 const VALID_POSITIONS = new Set<Position>(["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"]);
 const VALID_SORT_BY = new Set<RadarSortBy>([
   "FIT_SCORE",
+  "FIT_SCORE_PURE",
   "AVG_RATING",
   "MINUTES",
   "GOAL_CONTRIBUTIONS",
@@ -860,7 +861,8 @@ export function ScoutingRadarPage({
               onChange={(e) => setSortBy(e.target.value as RadarSortBy)}
               className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
-              <option value="FIT_SCORE">Ord.: FitScore</option>
+              <option value="FIT_SCORE">Ord.: Relevância (liga + Fit)</option>
+              <option value="FIT_SCORE_PURE">Ord.: FitScore puro</option>
               <option value="AVG_RATING">Ord.: Maior Nota</option>
               <option value="MINUTES">Ord.: Minutagem</option>
               <option value="GOAL_CONTRIBUTIONS">Ord.: G + A</option>
@@ -1045,15 +1047,30 @@ export function ScoutingRadarPage({
 
       {/* Results Count + Lista | Gráfico Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600 tabular-nums">
-          {loading
-            ? "Calculando FitScore..."
-            : data
-              ? `Mostrando ${items.length} de ${
-                  typeof data.totalMatched === "number" ? data.totalMatched : items.length
-                } atletas encontrados · Perfil: ${SCOUTING_PROFILE_META[data.profile].label}`
-              : ""}
-        </p>
+        <div className="space-y-0.5">
+          <p className="text-sm text-slate-600 tabular-nums">
+            {loading
+              ? "Calculando FitScore..."
+              : data
+                ? `Mostrando ${items.length} de ${
+                    typeof data.totalMatched === "number" ? data.totalMatched : items.length
+                  } atletas encontrados · Perfil: ${SCOUTING_PROFILE_META[data.profile].label}`
+                : ""}
+          </p>
+          {sortBy === "FIT_SCORE" && (
+            <p className="text-[11px] text-slate-500">
+              Ordenado por peso da liga (Série B → Série A → Série C → Estaduais/Sul-Americana) e FitScore · use{" "}
+              <button
+                type="button"
+                onClick={() => setSortBy("FIT_SCORE_PURE")}
+                className="font-semibold text-[#D91E2A] underline-offset-2 hover:underline cursor-pointer"
+              >
+                FitScore puro
+              </button>{" "}
+              para ranking geral sem filtro de liga.
+            </p>
+          )}
+        </div>
 
         <div
           role="group"
