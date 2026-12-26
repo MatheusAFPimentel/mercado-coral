@@ -291,19 +291,32 @@ function DiagnosedPlayerRow({
       )}
 
       {/* 4 Position-Specific Technical Metrics from Backend (null -> —; attenuated when sample < 450') */}
-      <div
-        className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${
-          isShortSample ? "opacity-65" : ""
-        }`}
-      >
-        {player.metrics.map((metric) => (
-          <MetricCell
-            key={metric.key}
-            label={metric.label}
-            valueText={formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
-            tier={metric.tier}
-          />
-        ))}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <span>
+            Desempenho em {statsSeasonYear}
+            {player.hasOfficialStats && player.matchesPlayed !== null
+              ? ` (por 90' · ${player.matchesPlayed} ${player.matchesPlayed === 1 ? "jogo" : "jogos"})`
+              : " (por 90')"}
+          </span>
+          <span className="font-normal normal-case text-slate-400">
+            Recorte individual da temporada
+          </span>
+        </div>
+        <div
+          className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${
+            isShortSample ? "opacity-65" : ""
+          }`}
+        >
+          {player.metrics.map((metric) => (
+            <MetricCell
+              key={metric.key}
+              label={metric.label}
+              valueText={formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
+              tier={metric.tier}
+            />
+          ))}
+        </div>
       </div>
 
       {/* 5-Season Career History (2022–2026) */}
