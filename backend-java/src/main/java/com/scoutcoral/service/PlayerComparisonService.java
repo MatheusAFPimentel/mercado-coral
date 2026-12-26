@@ -122,6 +122,10 @@ public class PlayerComparisonService {
         );
         ScoutingProfile effectiveProfile = profile != null ? profile : ScoutingProfile.BALANCED;
 
+        ScoutingRecommendationService.HistoricalBacking backing = recommendationService
+                .buildHistoricalBackingMap(Set.of(candidatePlayerId))
+                .getOrDefault(candidatePlayerId, ScoutingRecommendationService.HistoricalBacking.EMPTY);
+
         RecommendedPlayerDto candidateDto = recommendationService.evaluateCandidate(
                 candidateStint,
                 candidateSummary,
@@ -132,7 +136,9 @@ public class PlayerComparisonService {
                 targetClubTier,
                 sectorContext,
                 status,
-                today
+                today,
+                backing.provenSeasons(),
+                backing.avgRating()
         );
 
         List<SquadPlayerDto> incumbents = incumbentStints.stream()

@@ -74,8 +74,50 @@ public class FitScoreCalculator {
             Integer goals,
             Integer assists,
             String competitionName,
-            Integer seasonYear
+            Integer seasonYear,
+            int provenHistoricalSeasons,
+            Double historicalAvgRating
     ) {
+        public FitScoreInput(
+                Position position,
+                Integer age,
+                int maxAge,
+                boolean hasOfficialStats,
+                Double minutesPct,
+                Integer totalMinutes,
+                Double goalsPer90,
+                Double assistsPer90,
+                Double cardsPer90,
+                Double consistencyScore,
+                ModernKpis modernKpis,
+                AvailabilityStatus availabilityStatus,
+                LocalDate contractUntil,
+                Integer salaryTierEstimate,
+                int maxSalaryTier,
+                int candidateCompTier,
+                int targetClubTier,
+                ScoutingProfile profile,
+                boolean isSecondaryPositionMatch,
+                Double sectorAvgAge,
+                boolean sectorHasLeftFooted,
+                Foot preferredFoot,
+                Double deltaProduction,
+                Integer matchesPlayed,
+                Integer matchesStarted,
+                Integer goals,
+                Integer assists,
+                String competitionName,
+                Integer seasonYear
+        ) {
+            this(position, age, maxAge, hasOfficialStats, minutesPct, totalMinutes,
+                    goalsPer90, assistsPer90, cardsPer90, consistencyScore, modernKpis,
+                    availabilityStatus, contractUntil, salaryTierEstimate, maxSalaryTier,
+                    candidateCompTier, targetClubTier, profile, isSecondaryPositionMatch,
+                    sectorAvgAge, sectorHasLeftFooted, preferredFoot, deltaProduction,
+                    matchesPlayed, matchesStarted, goals, assists, competitionName, seasonYear,
+                    0, null);
+        }
+
         public FitScoreInput(
                 Position position,
                 Integer age,
@@ -155,11 +197,23 @@ public class FitScoreCalculator {
 
         double minutesScore;
         double productionScore;
+        boolean hasMultiSeasonBacking = in.provenHistoricalSeasons() >= 2;
+        double histFloor = (in.historicalAvgRating() != null && in.historicalAvgRating() >= 6.80) ? 0.62 : 0.55;
 
         if (!in.hasOfficialStats()) {
-            minutesScore = 0.0;
-            productionScore = 0.0;
-            riskAlerts.add("Sem estatísticas oficiais sincronizadas — aguardar ingestão API-Football.");
+            if (hasMultiSeasonBacking) {
+                minutesScore = round2(histFloor * minutesMaxWeight);
+                productionScore = round2(histFloor * productionMaxWeight);
+                strengths.add("Lastro comprovado em " + in.provenHistoricalSeasons()
+                        + " temporadas recentes (2022–2025"
+                        + (in.historicalAvgRating() != null ? " · nota média " + fmt2(in.historicalAvgRating()) : "")
+                        + ")");
+                riskAlerts.add("Sem estatísticas oficiais em 2026 — FitScore sustentado pelo histórico 2022–2025.");
+            } else {
+                minutesScore = 0.0;
+                productionScore = 0.0;
+                riskAlerts.add("Sem estatísticas oficiais sincronizadas — aguardar ingestão API-Football.");
+            }
         } else {
             double minutesPctVal = in.minutesPct() != null ? in.minutesPct() : 0.0;
             int totalMinutesVal = in.totalMinutes() != null ? in.totalMinutes() : 0;
@@ -170,6 +224,9 @@ public class FitScoreCalculator {
 
             boolean fromHigherTier = in.candidateCompTier() < in.targetClubTier();
             double minutesRatio = scoreMinutesRatio(minutesPctVal, fromHigherTier, totalMinutesVal);
+            if (hasMultiSeasonBacking && minutesRatio < histFloor) {
+                minutesRatio = histFloor;
+            }
             minutesScore = round2(minutesRatio * minutesMaxWeight);
 
             double baseProd25 = calculateBaseProductionScore(in.position(), g90, a90, c90, consistency, kpis);
@@ -177,7 +234,9 @@ public class FitScoreCalculator {
             double sampleConfidence = 1.0;
             if (totalMinutesVal < minReliableSample) {
                 sampleConfidence = Math.min(1.0, Math.max(0, totalMinutesVal) / (double) minReliableSample);
-                riskAlerts.add("Poucos minutos na temporada (< " + minReliableSample + " min) — números por 90 min podem enganar.");
+                if (!hasMultiSeasonBacking) {
+                    riskAlerts.add("Poucos minutos na temporada (< " + minReliableSample + " min) — números por 90 min podem enganar.");
+                }
             }
 
             double tierFactor = (profile == ScoutingProfile.VALUE_MARKET && in.candidateCompTier() < in.targetClubTier())
@@ -188,6 +247,15 @@ public class FitScoreCalculator {
             }
 
             double adjustedProdRatio = clamp((baseProd25 * sampleConfidence * tierFactor) / 25.0, 0.0, 1.0);
+            if (hasMultiSeasonBacking && adjustedProdRatio < histFloor) {
+                adjustedProdRatio = histFloor;
+            }
+            if (hasMultiSeasonBacking) {
+                strengths.add("Lastro comprovado em " + in.provenHistoricalSeasons()
+                        + " temporadas recentes (2022–2025"
+                        + (in.historicalAvgRating() != null ? " · nota média " + fmt2(in.historicalAvgRating()) : "")
+                        + ")");
+            }
             productionScore = round2(adjustedProdRatio * productionMaxWeight);
         }
 

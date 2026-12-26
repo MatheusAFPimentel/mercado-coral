@@ -5,6 +5,7 @@ import com.scoutcoral.domain.DataConfidence;
 import com.scoutcoral.domain.Foot;
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.Priority;
+import com.scoutcoral.dto.CareerSeasonDto;
 import com.scoutcoral.dto.ClubSummaryDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse;
 import com.scoutcoral.dto.PositionDiagnosisResponse.*;
@@ -345,6 +346,28 @@ class PositionDiagnosisCalculatorTest {
         assertThat(metricByKey(findByName(res, "Goleiro Sólido"), "goalsConcededPer90").tier()).isEqualTo(MetricTier.SOLID);
         assertThat(metricByKey(findByName(res, "Goleiro Regular"), "goalsConcededPer90").tier()).isEqualTo(MetricTier.REGULAR);
         assertThat(metricByKey(findByName(res, "Goleiro Abaixo"), "goalsConcededPer90").tier()).isEqualTo(MetricTier.BELOW);
+    }
+
+    @Test
+    void provenMultiSeasonHistoryPreventsFalseQualitativeGapWhen2026IsShortOrIncomplete() {
+        LocalDate contract2027 = LocalDate.of(2027, 11, 30);
+        SquadPlayerDto matheusLike = buildGol(90L, "Goleiro Com Lastro", 31, 628, 20.0, 5072, null, 2.01, 85.0, 1.43, contract2027, DataConfidence.OFFICIAL);
+
+        List<CareerSeasonDto> history = List.of(
+                new CareerSeasonDto(2025, "CRB", "Serie B", 55, 5072, 0, 0, 7.52),
+                new CareerSeasonDto(2024, "CRB", "Serie B", 56, 4860, 0, 0, 7.09),
+                new CareerSeasonDto(2023, "Botafogo SP", "Serie B", 85, 6652, 0, 0, 7.16),
+                new CareerSeasonDto(2022, "Londrina", "Serie B", 10, 833, 0, 0, 7.30)
+        );
+
+        PositionDiagnosisResponse res = calculator.calculate(
+                SANTA_CRUZ, Position.GOL, List.of(matheusLike), List.of(), null,
+                Map.of(90L, history)
+        );
+
+        assertThat(res.sportQuality().hasGap()).isFalse();
+        assertThat(res.sportQuality().solidOrRegularStarterLevelCount()).isEqualTo(1);
+        assertThat(res.issues().stream().noneMatch(i -> i.code() == DiagnosisIssueCode.QUALITATIVE_GAP)).isTrue();
     }
 
     private static DiagnosedPlayerDto findByName(PositionDiagnosisResponse res, String name) {

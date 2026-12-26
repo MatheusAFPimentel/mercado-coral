@@ -2,6 +2,7 @@ package com.scoutcoral.service;
 
 import com.scoutcoral.domain.Position;
 import com.scoutcoral.domain.Priority;
+import com.scoutcoral.dto.CareerSeasonDto;
 import com.scoutcoral.dto.ClubNeedDto;
 import com.scoutcoral.dto.ClubSummaryDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse;
@@ -10,6 +11,7 @@ import com.scoutcoral.dto.SquadPlayerDto;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -45,13 +47,27 @@ public class PositionDiagnosisCalculator {
             List<SquadPlayerDto> secondaryPlayers,
             ClubNeedDto existingNeed
     ) {
+        return calculate(club, position, primaryPlayers, secondaryPlayers, existingNeed, Map.of());
+    }
+
+    public PositionDiagnosisResponse calculate(
+            ClubSummaryDto club,
+            Position position,
+            List<SquadPlayerDto> primaryPlayers,
+            List<SquadPlayerDto> secondaryPlayers,
+            ClubNeedDto existingNeed,
+            Map<Long, List<CareerSeasonDto>> careerHistoryByPlayer
+    ) {
         Objects.requireNonNull(club, "club must not be null");
         Objects.requireNonNull(position, "position must not be null");
 
         PositionDiagnosisProfile profile = PositionDiagnosisProfile.forPosition(position);
 
         List<VersatilePlayerDto> versatileCover = playerEvaluator.evaluateVersatileCover(position, secondaryPlayers);
-        List<DiagnosedPlayerDto> diagnosedPlayers = playerEvaluator.evaluatePlayers(profile, primaryPlayers);
+        Map<Long, List<CareerSeasonDto>> historyMap = careerHistoryByPlayer != null ? careerHistoryByPlayer : Map.of();
+        List<DiagnosedPlayerDto> diagnosedPlayers = playerEvaluator.evaluatePlayers(profile, primaryPlayers).stream()
+                .map(p -> p.withCareerHistory(historyMap.getOrDefault(p.playerId(), List.of())))
+                .toList();
 
         QuantitativeCoverageDto quantitative = narrativeBuilder.buildQuantitativeCoverage(
                 profile,

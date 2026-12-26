@@ -514,12 +514,21 @@ public class ScoutingRecommendationService {
         int targetClubTier = resolveTargetClubTier(targetClub, clubSquadStints);
         Map<Position, SectorContext> sectorCache = new EnumMap<>(Position.class);
 
+        Set<Long> matchedPlayerIds = positionMatches.stream()
+                .map(s -> s.getPlayer().getId())
+                .collect(Collectors.toSet());
+        Map<Long, HistoricalBacking> backingByPlayer = buildHistoricalBackingMap(matchedPlayerIds);
+
         List<RecommendedPlayerDto> preTransferMatched = positionMatches.stream()
                 .map(stint -> {
                     Position evalPos = position != null ? position : stint.getPlayer().getPrimaryPosition();
                     SectorContext sector = sectorCache.computeIfAbsent(
                             evalPos,
                             p -> buildSectorContext(p, clubSquadStints, summaryIndex, null, today)
+                    );
+                    HistoricalBacking backing = backingByPlayer.getOrDefault(
+                            stint.getPlayer().getId(),
+                            HistoricalBacking.EMPTY
                     );
                     return evaluateCandidate(
                             stint,
@@ -533,7 +542,9 @@ public class ScoutingRecommendationService {
                             targetClubTier,
                             sector,
                             shortlistByPlayer.get(stint.getPlayer().getId()),
-                            today
+                            today,
+                            backing.provenSeasons(),
+                            backing.avgRating()
                     );
                 })
                 .filter(dto -> {
@@ -708,6 +719,38 @@ public class ScoutingRecommendationService {
         );
     }
 
+    record HistoricalBacking(int provenSeasons, Double avgRating) {
+        static final HistoricalBacking EMPTY = new HistoricalBacking(0, null);
+    }
+
+    Map<Long, HistoricalBacking> buildHistoricalBackingMap(Set<Long> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<PlayerCareerSeason>> byPlayer = careerSeasonRepository
+                .findByPlayerIdInOrderBySeasonYearDesc(playerIds).stream()
+                .collect(Collectors.groupingBy(cs -> cs.getPlayer().getId()));
+        Map<Long, HistoricalBacking> result = new HashMap<>();
+        byPlayer.forEach((pid, seasons) -> {
+            int provenCount = 0;
+            double weightedSum = 0.0;
+            long weightMinutes = 0L;
+            for (PlayerCareerSeason cs : seasons) {
+                if (cs.getSeasonYear() >= 2022 && cs.getSeasonYear() <= 2025
+                        && cs.getTotalMinutes() >= 900
+                        && cs.getAvgRating() != null
+                        && cs.getAvgRating().doubleValue() >= 6.50) {
+                    provenCount++;
+                    weightedSum += cs.getAvgRating().doubleValue() * cs.getTotalMinutes();
+                    weightMinutes += cs.getTotalMinutes();
+                }
+            }
+            Double avg = weightMinutes > 0 ? FitScoreCalculator.round2(weightedSum / weightMinutes) : null;
+            result.put(pid, new HistoricalBacking(provenCount, avg));
+        });
+        return result;
+    }
+
     public RecommendedPlayerDto evaluateCandidate(
             PlayerStint stint,
             PlayerSeasonSummary summary,
@@ -719,6 +762,26 @@ public class ScoutingRecommendationService {
             SectorContext sectorContext,
             ShortlistStatus shortlistStatus,
             LocalDate today
+    ) {
+        return evaluateCandidate(
+                stint, summary, targetPosition, maxSalaryTier, maxAge, profile,
+                targetClubTier, sectorContext, shortlistStatus, today, 0, null
+        );
+    }
+
+    public RecommendedPlayerDto evaluateCandidate(
+            PlayerStint stint,
+            PlayerSeasonSummary summary,
+            Position targetPosition,
+            int maxSalaryTier,
+            int maxAge,
+            ScoutingProfile profile,
+            int targetClubTier,
+            SectorContext sectorContext,
+            ShortlistStatus shortlistStatus,
+            LocalDate today,
+            int provenHistoricalSeasons,
+            Double historicalAvgRating
     ) {
         Player player = stint.getPlayer();
         Integer age = PlayerMetricsMapper.computeAge(player.getBirthDate(), today);
@@ -786,7 +849,9 @@ public class ScoutingRecommendationService {
                                 && Integer.valueOf(2025).equals(summary.getPrevSeasonYear())
                                 && Integer.valueOf(2025).equals(stint.getSeason().getSeasonYear()))
                                 ? 2026
-                                : stint.getSeason().getSeasonYear()
+                                : stint.getSeason().getSeasonYear(),
+                        provenHistoricalSeasons,
+                        historicalAvgRating
                 )
         );
 

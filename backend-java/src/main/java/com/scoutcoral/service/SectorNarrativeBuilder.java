@@ -97,9 +97,16 @@ public class SectorNarrativeBuilder {
                 .filter(DiagnosedPlayerDto::hasValidTechnicalSample)
                 .toList();
 
-        int solidOrRegularStarterLevelCount = (int) evaluable.stream()
+        int current2026StarterLevelCount = (int) evaluable.stream()
                 .filter(p -> deliversStarterOrSolidRegularQuality(profile, p))
                 .count();
+
+        int provenHistoryCount = (int) players.stream()
+                .filter(p -> !evaluable.contains(p) || !deliversStarterOrSolidRegularQuality(profile, p))
+                .filter(p -> hasProvenMultiSeasonHistory(profile, p))
+                .count();
+
+        int solidOrRegularStarterLevelCount = current2026StarterLevelCount + provenHistoryCount;
 
         Double weightedRating = computeMinutesWeightedAverageRating(evaluable);
 
@@ -122,7 +129,8 @@ public class SectorNarrativeBuilder {
 
         boolean averageBelowReference = !evaluable.isEmpty()
                 && weightedRating != null
-                && weightedRating < profile.ratingSpec().regularThreshold();
+                && weightedRating < profile.ratingSpec().regularThreshold()
+                && provenHistoryCount == 0;
 
         boolean hasGap = solidOrRegularStarterLevelCount < profile.requiredStarters() || averageBelowReference;
 
@@ -133,7 +141,7 @@ public class SectorNarrativeBuilder {
                     "Sem %s cadastrados para avaliação técnica em 2026.",
                     profile.pluralLabel()
             );
-        } else if (evaluable.isEmpty()) {
+        } else if (evaluable.isEmpty() && provenHistoryCount == 0) {
             summary = String.format(
                     PT_BR,
                     "Nenhum %s possui amostra técnica válida em 2026 (>= 450 min com métricas preenchidas).",
@@ -142,10 +150,18 @@ public class SectorNarrativeBuilder {
         } else if (hasGap) {
             summary = String.format(
                     PT_BR,
-                    "Apenas %d de %d %s tem pacote técnico comprovado (>= 450 min em 2026) em nível titular/regular sólido de Série B.",
+                    "Apenas %d de %d %s tem pacote técnico comprovado (>= 450 min em 2026 ou lastro sólido 2022–2025) em nível de Série B.",
                     solidOrRegularStarterLevelCount,
                     players.size(),
                     profile.pluralLabel()
+            );
+        } else if (provenHistoryCount > 0 && current2026StarterLevelCount < profile.requiredStarters()) {
+            summary = String.format(
+                    PT_BR,
+                    "%d %s com qualidade comprovada no histórico recente (2022–2025, ≥ 900' e nota ≥ %.2f), pendente de validação de ritmo/amostra em 2026.",
+                    solidOrRegularStarterLevelCount,
+                    solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
+                    profile.ratingSpec().regularThreshold()
             );
         } else {
             summary = String.format(
@@ -662,6 +678,22 @@ public class SectorNarrativeBuilder {
         return (p.avgRating() != null && p.avgRating() >= ratingSpec.solidThreshold() && solidOrRegular >= 2)
                 || (solidOrRegular >= 3 && belowCount <= 1)
                 || (p.avgRating() != null && p.avgRating() >= (ratingSpec.regularThreshold() + 0.15) && solidOrRegular >= 2 && belowCount == 0);
+    }
+
+    static boolean hasProvenMultiSeasonHistory(
+            PositionDiagnosisProfile profile,
+            DiagnosedPlayerDto p
+    ) {
+        if (p.youthPromoted() || p.careerHistory() == null || p.careerHistory().isEmpty()) {
+            return false;
+        }
+        double ratingFloor = profile.ratingSpec().regularThreshold();
+        long provenSeasons = p.careerHistory().stream()
+                .filter(cs -> cs.seasonYear() >= 2022 && cs.seasonYear() <= 2025)
+                .filter(cs -> cs.totalMinutes() >= 900)
+                .filter(cs -> cs.avgRating() != null && cs.avgRating() >= ratingFloor)
+                .count();
+        return provenSeasons >= 2;
     }
 
     private static Double computeMinutesWeightedAverageRating(List<DiagnosedPlayerDto> evaluable) {

@@ -128,26 +128,13 @@ public class PositionDiagnosisService {
                         ), Collectors.toList())
                 ));
 
-        List<DiagnosedPlayerDto> enrichedPlayers = raw.players().stream()
-                .map(p -> p.withCareerHistory(historyByPlayer.getOrDefault(p.playerId(), List.of())))
-                .toList();
-
-        return new PositionDiagnosisResponse(
-                raw.club(),
-                raw.position(),
-                raw.positionLabel(),
-                raw.overallSeverity(),
-                raw.headlineVerdict(),
-                raw.issues(),
-                raw.quantitativeCoverage(),
-                raw.sportQuality(),
-                raw.depthHierarchy(),
-                raw.availabilityRisk(),
-                raw.dataReliability(),
-                enrichedPlayers,
-                raw.versatileCoverPlayers(),
-                raw.suggestedNeed(),
-                raw.existingNeed()
+        return positionDiagnosisCalculator.calculate(
+                PlayerMetricsMapper.toClubSummary(club),
+                position,
+                primaryPlayers,
+                secondaryPlayers,
+                existingNeed,
+                historyByPlayer
         );
     }
 }
