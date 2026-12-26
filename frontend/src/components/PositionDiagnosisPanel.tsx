@@ -33,11 +33,13 @@ import {
   POSITION_PLURAL_LABELS,
 } from "../types/scout";
 import { formatDecimalPtBr } from "../utils/modernKpis";
+import { exportPositionDiagnosisCardPng } from "../utils/cardExporter";
 import { buildPositionDiagnosisShareText } from "../utils/shareSummary";
 import { CareerHistoryStrip } from "./CareerHistoryStrip";
 import {
   CopyShareButton,
   DataConfidenceBadge,
+  ExportCardPngButton,
   MedicalRiskBadge,
   PlayerAvatar,
   PriorityBadge,
@@ -168,6 +170,7 @@ function DiagnosedPlayerRow({
   minimumMinutesThreshold: number;
 }) {
   const hierarchyClass = HIERARCHY_BADGE_STYLES[player.hierarchyRole];
+  const statsSeasonYear = player.sourceNote?.includes("2025") ? 2025 : 2026;
   const min2026Text =
     player.hasOfficialStats && player.totalMinutes !== null
       ? `${player.totalMinutes.toLocaleString("pt-BR")}'${
@@ -183,6 +186,7 @@ function DiagnosedPlayerRow({
       : "—";
 
   const isShortSample =
+    statsSeasonYear === 2026 &&
     player.hasOfficialStats &&
     (player.totalMinutes === null || player.totalMinutes < minimumMinutesThreshold);
 
@@ -242,7 +246,7 @@ function DiagnosedPlayerRow({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700 tabular-nums">
         <span className="flex flex-wrap items-center gap-1.5">
           <span>
-            <strong className="font-semibold text-slate-900">Minutagem 2026:</strong> {min2026Text}
+            <strong className="font-semibold text-slate-900">Minutagem {statsSeasonYear}:</strong> {min2026Text}
             {player.matchesPlayed !== null ? ` · ${player.matchesPlayed}J` : ""}
           </span>
           {player.competitionName && (
@@ -704,6 +708,9 @@ export function PositionDiagnosisPanel({
                 getText={() =>
                   buildPositionDiagnosisShareText(data, window.location.href)
                 }
+              />
+              <ExportCardPngButton
+                onExport={(fmt) => exportPositionDiagnosisCardPng(data, fmt)}
               />
               {isAdmin && (
                 <button

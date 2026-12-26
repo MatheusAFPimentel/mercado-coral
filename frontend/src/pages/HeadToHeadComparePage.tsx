@@ -22,12 +22,14 @@ import {
   SCOUTING_PROFILE_META,
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
+import { exportHeadToHeadCardPng } from "../utils/cardExporter";
 import { buildHeadToHeadShareText } from "../utils/shareSummary";
 import { RadarPolygonChart } from "../components/RadarPolygonChart";
 import {
   Card,
   CopyShareButton,
   DataConfidenceBadge,
+  ExportCardPngButton,
   FitScoreBadge,
   MarketRealismBadge,
   MetricLabel,
@@ -577,6 +579,9 @@ export function HeadToHeadComparePage({
           <CopyShareButton
             getText={() => buildHeadToHeadShareText(data, window.location.href)}
           />
+          <ExportCardPngButton
+            onExport={(fmt) => exportHeadToHeadCardPng(data, fmt)}
+          />
           <button
             type="button"
             onClick={() => window.print()}
@@ -680,8 +685,12 @@ export function HeadToHeadComparePage({
                 <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <span>Percentis por Indicador</span>
                   <div className="flex items-center gap-3">
-                    <span className="text-red-700">A ({candA.name.split(" ")[0]})</span>
-                    <span className="text-blue-700">B ({candB.name.split(" ")[0]})</span>
+                    <span className="text-red-700">
+                      A ({candA.name.split(" ")[0].endsWith(".") ? candA.name.split(" ").slice(0, 2).join(" ") : candA.name.split(" ")[0]})
+                    </span>
+                    <span className="text-blue-700">
+                      B ({candB.name.split(" ")[0].endsWith(".") ? candB.name.split(" ").slice(0, 2).join(" ") : candB.name.split(" ")[0]})
+                    </span>
                   </div>
                 </div>
 

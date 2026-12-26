@@ -127,7 +127,7 @@ public class PlayerComparisonService {
                 candidateSummary,
                 evaluatedPosition,
                 Math.min(5, targetClub.getBudgetTier() + 1),
-                29,
+                30,
                 effectiveProfile,
                 targetClubTier,
                 sectorContext,

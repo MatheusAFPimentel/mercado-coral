@@ -28,6 +28,7 @@ import {
   SHORTLIST_STATUS_LABELS,
 } from "../types/scout";
 import { formatDecimalPtBr, getDossierModernKpis } from "../utils/modernKpis";
+import { exportPlayerCardPng } from "../utils/cardExporter";
 import { buildPlayerShareText } from "../utils/shareSummary";
 import { RadarPolygonChart } from "../components/RadarPolygonChart";
 import {
@@ -36,6 +37,7 @@ import {
   CopyShareButton,
   DataConfidenceBadge,
   DeltaPill,
+  ExportCardPngButton,
   FitScoreBadge,
   formatIsoDatePtBr,
   isValidVideoUrl,
@@ -355,6 +357,9 @@ export function PlayerComparePage({
             getText={() =>
               buildPlayerShareText(candidate, targetClub.name, window.location.href)
             }
+          />
+          <ExportCardPngButton
+            onExport={(fmt) => exportPlayerCardPng(candidate, targetClub.name, fmt)}
           />
           <button
             type="button"
@@ -825,7 +830,7 @@ export function PlayerComparePage({
             {evaluatedPosition})
           </h3>
           <p className="text-xs text-slate-600">
-            Médias a cada 90 minutos jogados na temporada 2027
+            Médias a cada 90 minutos jogados na temporada {candidate.seasonYear ?? 2026}
             {benchmark
               ? ` · Diferenças na linha do alvo comparadas com ${benchmark.name} (titular de referência).`
               : "."}
@@ -1105,7 +1110,7 @@ export function PlayerComparePage({
         </h3>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <label className="block text-xs font-medium text-slate-700">
-            Status na Shortlist
+            Status em Meus Alvos
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as ShortlistStatus)}
@@ -1143,7 +1148,7 @@ export function PlayerComparePage({
 
         {savedFeedback && (
           <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Parecer salvo na shortlist do{" "}
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Opinião salva em Meus Alvos do{" "}
             {targetClub.name}.
           </p>
         )}

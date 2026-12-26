@@ -16,7 +16,7 @@ public class SquadAnalysisService {
 
     public static final String FOCUS_CLUB_EXTERNAL_ID = "club-sta";
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
-    private static final int PROVEN_PREV_SEASON_MINUTES_THRESHOLD = 1500;
+    private static final int PROVEN_PREV_SEASON_MINUTES_THRESHOLD = 1800;
     private static final double STARTER_RATE_THRESHOLD = 0.70;
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
 
@@ -199,7 +199,7 @@ public class SquadAnalysisService {
         int reliable = reliableCurrent + provenHistoryWithLow2026;
 
         int requiredStarters = isTwoStarterPosition(position) ? 2 : 1;
-        int balancedThreshold = isCentralSpinePosition(position) ? 3 : requiredStarters + 1;
+        int balancedThreshold = PositionDiagnosisProfile.forPosition(position).minStarterPlusRotationPro();
 
         OptionalDouble avgMinOpt = playersWithStats.stream()
                 .map(SquadPlayerDto::minutesPct)

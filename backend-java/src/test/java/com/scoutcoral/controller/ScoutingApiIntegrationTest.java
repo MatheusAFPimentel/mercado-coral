@@ -130,7 +130,7 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].gapSeverity", contains("LOW")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'GOL')].reliablePlayers", contains(2)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].gapSeverity", contains("MEDIUM")))
-                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].reliablePlayers", contains(3)))
+                .andExpect(jsonPath("$.positionGaps[?(@.position == 'LAT')].reliablePlayers", contains(2)))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'VOL')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.positionGaps[?(@.position == 'MEI')].gapSeverity", contains("HIGH")))
                 .andExpect(jsonPath("$.configuredNeeds", hasSize(greaterThanOrEqualTo(2))))

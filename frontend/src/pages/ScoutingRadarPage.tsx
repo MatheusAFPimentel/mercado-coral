@@ -733,9 +733,6 @@ export function ScoutingRadarPage({
                 type="button"
                 onClick={() => {
                   setMarketScope(scope.id);
-                  if (scope.id === "SERIE_A_LOAN" && minMinutesPct > 10) {
-                    setMinMinutesPct(10);
-                  }
                 }}
                 aria-pressed={active}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${

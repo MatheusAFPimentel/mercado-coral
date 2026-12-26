@@ -163,8 +163,16 @@ def sql_str(val: str | None) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--radar-offset", type=int, default=0, help="Radar offset to start from")
     parser.add_argument("--radar-limit", type=int, default=200, help="Max radar players to backfill")
     parser.add_argument("--workers", type=int, default=8, help="Concurrent HTTP workers")
+    parser.add_argument("--skip-sta", action="store_true", help="Skip Santa Cruz squad players")
+    parser.add_argument(
+        "--output-migration",
+        type=str,
+        default="V25__backfill_5y_career_history_and_fix_ratings.sql",
+        help="Output migration filename",
+    )
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[2]
@@ -172,10 +180,10 @@ def main() -> None:
     migration_dir = root / "backend-java" / "src" / "main" / "resources" / "db" / "migration"
     sta_players, radar_players = collect_players(migration_dir)
 
-    selected_radar = list(radar_players.items())[: args.radar_limit]
-    targets: list[tuple[str, int, bool]] = [
-        (ext, pid, True) for ext, pid in sorted(sta_players.items())
-    ] + [(ext, pid, False) for ext, pid in selected_radar]
+    selected_radar = list(radar_players.items())[args.radar_offset : args.radar_offset + args.radar_limit]
+    targets: list[tuple[str, int, bool]] = (
+        [] if args.skip_sta else [(ext, pid, True) for ext, pid in sorted(sta_players.items())]
+    ) + [(ext, pid, False) for ext, pid in selected_radar]
 
     print(f"Santa Cruz players: {len(sta_players)}, Radar players selected: {len(selected_radar)}")
     tasks: list[tuple[str, int, bool, int]] = [
@@ -201,7 +209,7 @@ def main() -> None:
 
     results.sort(key=lambda x: (x[0], -x[2]["season_year"]))
 
-    out_path = migration_dir / "V25__backfill_5y_career_history_and_fix_ratings.sql"
+    out_path = migration_dir / args.output_migration
     lines = [
         "-- Backfill 5-season career history (2022-2026) from API-Football v3",
         "-- and fix minute-weighted 2026 avg_rating on Santa Cruz FC squad.",

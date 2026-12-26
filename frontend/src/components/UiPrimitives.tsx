@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, HelpCircle, Share2 } from "lucide-react";
+import { Check, HelpCircle, ImageDown, Share2 } from "lucide-react";
 import { copyTextToClipboard } from "../utils/shareSummary";
+import type { CardFormat } from "../utils/cardExporter";
 import type {
   AvailabilityStatus,
   DataConfidence,
@@ -399,6 +400,53 @@ export function CopyShareButton({
         </>
       )}
     </button>
+  );
+}
+
+export function ExportCardPngButton({
+  onExport,
+}: {
+  onExport: (format: CardFormat) => Promise<void>;
+}) {
+  const [busyFormat, setBusyFormat] = useState<CardFormat | null>(null);
+
+  async function handleExport(format: CardFormat) {
+    if (busyFormat) return;
+    setBusyFormat(format);
+    try {
+      await onExport(format);
+    } finally {
+      setBusyFormat(null);
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label="Baixar card para redes sociais"
+      className="no-print inline-flex items-center rounded-xl bg-white ring-1 ring-black/[0.12] overflow-hidden"
+    >
+      <button
+        type="button"
+        disabled={busyFormat !== null}
+        onClick={() => handleExport("1:1")}
+        title="Baixar Card 1:1 (X / Feed Instagram)"
+        className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-[#0B0D10] transition hover:bg-slate-50 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+      >
+        <ImageDown className="h-3.5 w-3.5 text-[#D91E2A]" aria-hidden="true" />
+        <span>{busyFormat === "1:1" ? "Gerando..." : "Card 1:1"}</span>
+      </button>
+      <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+      <button
+        type="button"
+        disabled={busyFormat !== null}
+        onClick={() => handleExport("9:16")}
+        title="Baixar Card 9:16 (Stories / Reels / TikTok)"
+        className="px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-[#0B0D10] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+      >
+        {busyFormat === "9:16" ? "..." : "9:16"}
+      </button>
+    </div>
   );
 }
 

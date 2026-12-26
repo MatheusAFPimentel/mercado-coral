@@ -28,6 +28,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     document.body.appendChild(textarea);
     textarea.select();
     const copied = document.execCommand("copy");
+    window.getSelection()?.removeAllRanges();
     document.body.removeChild(textarea);
     return copied;
   } catch {

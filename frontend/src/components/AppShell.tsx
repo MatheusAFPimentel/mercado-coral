@@ -210,7 +210,7 @@ export function AppShell({
                     </span>
                     <span
                       className={`mt-0.5 block text-xs ${
-                        active ? "text-slate-600" : "text-slate-400 group-hover:text-slate-300"
+                        active ? "text-slate-700" : "text-slate-400 group-hover:text-slate-300"
                       }`}
                     >
                       {item.subtitle}

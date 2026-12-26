@@ -522,12 +522,12 @@ export function PlayerQuickViewDrawer({
               {player.shortlistStatus ? (
                 <>
                   <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-                  <span>Atualizar Shortlist</span>
+                  <span>Atualizar em Meus Alvos</span>
                 </>
               ) : (
                 <>
                   <BookmarkPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Salvar na Shortlist</span>
+                  <span>Salvar em Meus Alvos</span>
                 </>
               )}
             </button>

@@ -528,7 +528,7 @@ public class ScoutingRecommendationService {
                             )),
                             evalPos,
                             effectiveMaxSalary,
-                            effectiveMaxAge,
+                            30,
                             effectiveProfile,
                             targetClubTier,
                             sector,

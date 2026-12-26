@@ -536,7 +536,7 @@ public class FitScoreCalculator {
 
     private double scoreAgeRatio(int age, int maxAge, ScoutingProfile profile) {
         if (profile == ScoutingProfile.YOUTH_UPSIDE) {
-            if (age <= 23) {
+            if (age <= 23 && age <= maxAge) {
                 return 1.0;
             }
             if (age <= maxAge) {
@@ -1017,7 +1017,7 @@ public class FitScoreCalculator {
     }
 
     private static String fmt2(double val) {
-        return String.format(Locale.US, "%.2f", val);
+        return String.format(PT_BR, "%.2f", val);
     }
 
     private static double clamp(double val, double min, double max) {
