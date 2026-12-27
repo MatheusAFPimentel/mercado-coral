@@ -580,8 +580,8 @@ export function ShortlistPage({
                           )}
                         </button>
                       </td>
-                      <td className="px-3 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="px-3 py-3 text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => onComparePlayer(item.playerId)}

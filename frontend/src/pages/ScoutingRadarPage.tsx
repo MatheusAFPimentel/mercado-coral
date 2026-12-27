@@ -563,8 +563,8 @@ export function ScoutingRadarPage({
     setPosition("");
     setCurrentClubName("");
     setMinAge(undefined);
-    setMaxAge(40);
-    setMinMinutesPct(0);
+    setMaxAge(30);
+    setMinMinutesPct(30);
     setMinRating(0);
     setSortBy("FIT_SCORE");
     setRealisticOnly(true);
@@ -778,7 +778,7 @@ export function ScoutingRadarPage({
               aria-hidden="true"
             />
             <input
-              type="search"
+              type="text"
               aria-label="Buscar jogador por nome"
               maxLength={80}
               value={searchInput}

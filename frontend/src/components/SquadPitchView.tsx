@@ -608,6 +608,11 @@ export function SquadPitchView({
     [allocatedSlots]
   );
 
+  const selectedSlotData = useMemo(
+    () => (selectedSlotId ? allocatedSlots.find((s) => s.slot.id === selectedSlotId) ?? null : null),
+    [allocatedSlots, selectedSlotId]
+  );
+
   function handleSelectFormation(nextFormation: FormationId) {
     setFormation(nextFormation);
     setSelectedSlotId(null);
@@ -815,7 +820,7 @@ export function SquadPitchView({
                     onClick={() => handleSlotClick(slot)}
                     aria-expanded={isSelected}
                     title={`${starter.name} (${starter.primaryPosition}) · Titular: ${starterJustification}${hasMedicalAlert ? ` · DM: ${starter.injuryCountRecent} registros` : ""}`}
-                    className={`flex flex-col items-center rounded-xl bg-[#0B0D10]/85 px-2 py-1.5 text-center backdrop-blur-xs shadow-sm transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                    className={`flex flex-col items-center rounded-xl bg-[#0B0D10]/85 px-1.5 py-1 sm:px-2 sm:py-1.5 text-center backdrop-blur-xs shadow-sm transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       isSelected
                         ? "bg-[#0B0D10] ring-2 ring-white shadow-md"
                         : isHighGapSlot
@@ -823,15 +828,17 @@ export function SquadPitchView({
                           : "ring-1 ring-white/25 hover:ring-white/60 hover:bg-[#0B0D10]"
                     }`}
                   >
-                    <div className="flex items-center gap-1">
-                      <PlayerAvatar
-                        photoUrl={starter.photoUrl}
-                        name={starter.name}
-                        size="xs"
-                        dark
-                      />
+                    <div className="flex items-center gap-0.5 sm:gap-1">
+                      <span className="hidden sm:inline-flex">
+                        <PlayerAvatar
+                          photoUrl={starter.photoUrl}
+                          name={starter.name}
+                          size="xs"
+                          dark
+                        />
+                      </span>
                       <span
-                        className={`rounded px-1 py-0.5 text-[9px] font-bold uppercase leading-none ${
+                        className={`rounded px-1 py-0.5 text-[8px] sm:text-[9px] font-bold uppercase leading-none ${
                           isHighGapSlot
                             ? "bg-white text-[#D91E2A]"
                             : "bg-white/15 text-white"
@@ -841,7 +848,7 @@ export function SquadPitchView({
                       </span>
                       {chipBadge && (
                         <span
-                          className={`rounded px-1 py-0.5 text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${chipBadge.toneClass}`}
+                          className={`rounded px-1 py-0.5 text-[8px] sm:text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${chipBadge.toneClass}`}
                         >
                           {chipBadge.text}
                         </span>
@@ -855,7 +862,7 @@ export function SquadPitchView({
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 max-w-[96px] truncate text-[11px] font-semibold leading-tight text-white sm:max-w-[116px]">
+                    <span className="mt-0.5 sm:mt-1 max-w-[66px] sm:max-w-[116px] truncate text-[10px] sm:text-[11px] font-semibold leading-tight text-white">
                       {shortDisplayName(starter.name)}
                     </span>
                   </button>
@@ -868,19 +875,73 @@ export function SquadPitchView({
                       title={`Reservas (${slot.position}): ${reserves
                         .map((r) => `${r.name} (${formatPlayerMinutesSummary(r)})`)
                         .join(" | ")}`}
-                      className={`mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums backdrop-blur-xs transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                      className={`mt-0.5 sm:mt-1 rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-semibold tabular-nums backdrop-blur-xs transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                         isSelected
                           ? "bg-white text-[#0B0D10] shadow-xs"
                           : "bg-[#0B0D10]/70 text-emerald-200 ring-1 ring-white/20 hover:bg-[#0B0D10]/90"
                       }`}
                     >
-                      +{reserves.length} {reserves.length === 1 ? "reserva" : "reservas"}
+                      +{reserves.length}{" "}
+                      <span className="hidden sm:inline">
+                        {reserves.length === 1 ? "reserva" : "reservas"}
+                      </span>
                     </button>
                   )}
                 </div>
               );
             })}
           </div>
+
+          {/* 3-Pillar Starter Justification Card on Pitch Player Click */}
+          {selectedSlotData?.starter && (() => {
+            const st = selectedSlotData.starter;
+            const br = computeStarterBreakdown(st);
+            const reserve = selectedSlotData.reserves[0] ?? null;
+            const resBr = reserve ? computeStarterBreakdown(reserve) : null;
+            return (
+              <div
+                aria-label="Justificativa da titularidade em 3 pilares"
+                className="animate-panel-in mt-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3 text-xs space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-[#0B0D10]">
+                    Por que {st.name} é titular ({selectedSlotData.slot.label})
+                  </span>
+                  <span className="rounded-full bg-[#0B0D10] px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                    Índice {br.total.toFixed(0)} · {br.slotSecurityLabel}
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg bg-white p-2 ring-1 ring-black/[0.05]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Na bola (55%)
+                    </div>
+                    <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+                      {br.techPts.toFixed(1)} pts · Nota {st.avgRating != null ? st.avgRating.toFixed(2).replace(".", ",") : "—"}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white p-2 ring-1 ring-black/[0.05]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Ritmo &amp; lastro (35%)
+                    </div>
+                    <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+                      {br.volumePts.toFixed(1)} pts · {formatPlayerMinutesSummary(st)}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white p-2 ring-1 ring-black/[0.05]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Disputa na vaga
+                    </div>
+                    <div className="mt-0.5 font-semibold text-slate-800">
+                      {reserve && resBr
+                        ? `Supera ${shortDisplayName(reserve.name)} (${br.total.toFixed(0)} × ${resBr.total.toFixed(0)})`
+                        : br.slotVerdict}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Pitch Footer */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">

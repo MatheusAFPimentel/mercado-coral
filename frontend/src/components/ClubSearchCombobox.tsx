@@ -46,47 +46,35 @@ export function ClubSearchCombobox({ clubs, value, onChange }: ClubSearchCombobo
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="flex items-center">
+      <div className="relative flex items-center">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-label="Filtrar por clube atual"
-          className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold ring-1 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+          className={`flex w-full items-center justify-between gap-2 rounded-xl py-2 pl-3 text-left text-xs font-semibold ring-1 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
             value
-              ? "bg-red-50/70 text-[#B91C26] ring-red-600/25"
-              : "bg-slate-50/80 text-[#0B0D10] ring-black/[0.08] hover:bg-white"
+              ? "bg-red-50/70 pr-12 text-[#B91C26] ring-red-600/25"
+              : "bg-slate-50/80 pr-3 text-[#0B0D10] ring-black/[0.08] hover:bg-white"
           }`}
         >
           <span className="truncate">{value || "Clube atual: Todos"}</span>
-          <span className="flex shrink-0 items-center gap-1">
-            {value && (
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="Limpar filtro de clube"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onChange("");
-                  setOpen(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onChange("");
-                    setOpen(false);
-                  }
-                }}
-                className="rounded p-0.5 text-red-700 hover:bg-red-100"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </span>
-            )}
-            <ChevronDown className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-          </span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
         </button>
+        {value && (
+          <button
+            type="button"
+            aria-label="Limpar filtro de clube"
+            onClick={() => {
+              onChange("");
+              setOpen(false);
+            }}
+            className="absolute right-7 rounded p-0.5 text-red-700 hover:bg-red-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D91E2A]"
+          >
+            <X className="h-3 w-3" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {open && (

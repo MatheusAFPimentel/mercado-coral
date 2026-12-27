@@ -84,6 +84,11 @@ export function AuthModal({ onSuccess }: Props) {
       return;
     }
 
+    if (modalMode === "login" && !trimmedEmail && password.length === 0) {
+      setError("Informe seu e-mail e senha.");
+      return;
+    }
+
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("Informe um e-mail válido.");
       return;

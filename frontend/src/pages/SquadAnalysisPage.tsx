@@ -290,7 +290,8 @@ export function SquadAnalysisPage({
             {analysis.squadSize}
           </p>
           <p className="mt-1 text-xs font-medium tabular-nums text-slate-600">
-            {proCount} profissionais · {youthCount} da base
+            {proCount} prof. · {youthCount} base
+            {analysis.averageAge != null ? ` · Média ${formatDecimalPtBr(analysis.averageAge, 1)} anos` : ""}
           </p>
         </Card>
 
@@ -456,9 +457,9 @@ export function SquadAnalysisPage({
                       </div>
                       <div>
                         <div className="text-[11px] text-slate-600">Idade Méd.</div>
-                        <div className="text-sm font-bold text-slate-900">
+                        <div className="text-sm font-bold text-slate-900 tabular-nums">
                           {gap.averageAge !== null && gap.averageAge > 0
-                            ? gap.averageAge.toFixed(1)
+                            ? formatDecimalPtBr(gap.averageAge, 1)
                             : "—"}
                         </div>
                       </div>
@@ -509,10 +510,10 @@ export function SquadAnalysisPage({
           id="squad-panel-players"
           role="tabpanel"
           aria-labelledby="squad-tab-players"
-          className="space-y-3"
+          className="min-w-0 space-y-3"
         >
           <DataSourceLegend />
-          <Card className="overflow-hidden">
+          <Card className="min-w-0 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
