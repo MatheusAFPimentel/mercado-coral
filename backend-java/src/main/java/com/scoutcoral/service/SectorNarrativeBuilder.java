@@ -259,9 +259,12 @@ public class SectorNarrativeBuilder {
                 } else if (effectiveStarters < requiredStarters) {
                     summary = breakdown + " — falta titular com rendimento comprovado para assumir a vaga.";
                 } else if (readyProDepth < requiredReadyDepth) {
+                    String statusPhrase = starters >= requiredStarters
+                            ? "titular definido, mas falta atingir %d opções prontas de rotação."
+                            : "titular projetado pelo lastro, mas falta atingir %d opções prontas de rotação.";
                     summary = String.format(
                             PT_BR,
-                            "%s — titular definido, mas falta atingir %d opções prontas de rotação.",
+                            "%s — " + statusPhrase,
                             breakdown,
                             requiredReadyDepth
                     );

@@ -222,8 +222,15 @@ public class PlayerDiagnosisEvaluator {
         int prevMin = p.hasOfficialStats() && p.prevSeasonMinutes() != null ? p.prevSeasonMinutes() : 0;
         int prevYear = p.hasOfficialStats() && p.prevSeasonYear() != null ? p.prevSeasonYear() : PREV_SEASON_YEAR;
 
+        boolean strong2026StarterRate = p.matchesPlayed() != null
+                && p.matchesPlayed() >= 10
+                && p.matchesStarted() != null
+                && ((double) p.matchesStarted() / p.matchesPlayed()) >= 0.70;
+        boolean meetsStarterMinutesPct = pct2026 >= STARTER_MIN_MINUTES_PCT_2026
+                || (pct2026 >= 45.0 && (strong2026StarterRate || prevMin >= STARTER_CANDIDATE_PREV_SEASON_MINUTES));
+
         if (min2026 >= STARTER_MIN_MINUTES_2026
-                && pct2026 >= STARTER_MIN_MINUTES_PCT_2026
+                && meetsStarterMinutesPct
                 && meetsStarterTech) {
             return new HierarchyClassification(
                     HierarchyRole.STARTER,
@@ -238,16 +245,25 @@ public class PlayerDiagnosisEvaluator {
         }
 
         if (prevMin >= STARTER_CANDIDATE_PREV_SEASON_MINUTES) {
-            return new HierarchyClassification(
-                    HierarchyRole.STARTER_CANDIDATE_PREV_SEASON,
-                    "Candidato a Titular (lastro " + prevYear + ")",
-                    String.format(
+            String reason = min2026 >= MIN_VALID_SAMPLE_MINUTES
+                    ? String.format(
+                            PT_BR,
+                            "Minutagem parcial em 2026 (%,d min), com lastro alto em %d (%,d min).",
+                            min2026,
+                            prevYear,
+                            prevMin
+                    )
+                    : String.format(
                             PT_BR,
                             "Amostra curta em 2026 (%,d min), mas lastro alto em %d (%,d min).",
                             min2026,
                             prevYear,
                             prevMin
-                    )
+                    );
+            return new HierarchyClassification(
+                    HierarchyRole.STARTER_CANDIDATE_PREV_SEASON,
+                    "Candidato a Titular (lastro " + prevYear + ")",
+                    reason
             );
         }
 
