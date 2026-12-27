@@ -3,6 +3,7 @@ package com.scoutcoral.service;
 import com.scoutcoral.domain.AvailabilityStatus;
 import com.scoutcoral.domain.DataConfidence;
 import com.scoutcoral.domain.Priority;
+import com.scoutcoral.dto.CareerSeasonDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse.*;
 import com.scoutcoral.service.PositionDiagnosisProfile.MetricSpec;
 import org.springframework.stereotype.Component;
@@ -109,13 +110,18 @@ public class SectorNarrativeBuilder {
         int solidOrRegularStarterLevelCount = current2026StarterLevelCount + provenHistoryCount;
 
         Double weightedRating = computeMinutesWeightedAverageRating(evaluable);
+        Double historicalRating = evaluable.isEmpty() ? computeHistoricalWeightedAverageRating(players) : null;
+        Double effectiveRating = weightedRating != null ? weightedRating : historicalRating;
 
         List<DiagnosisMetricDto> sectorMetrics = profile.metrics().stream()
                 .map(spec -> {
                     Double avgVal = "avgRating".equals(spec.key())
-                            ? weightedRating
+                            ? effectiveRating
                             : averageMetricAcrossPlayers(evaluable, spec.key(), spec.decimals());
-                    MetricTier tier = spec.classifyTier(avgVal, !evaluable.isEmpty());
+                    boolean hasSampleForMetric = "avgRating".equals(spec.key())
+                            ? (!evaluable.isEmpty() || historicalRating != null)
+                            : !evaluable.isEmpty();
+                    MetricTier tier = spec.classifyTier(avgVal, hasSampleForMetric);
                     return new DiagnosisMetricDto(
                             spec.key(),
                             spec.label(),
@@ -177,7 +183,7 @@ public class SectorNarrativeBuilder {
                 MIN_VALID_SAMPLE_MINUTES,
                 evaluable.size(),
                 solidOrRegularStarterLevelCount,
-                weightedRating,
+                effectiveRating,
                 sectorMetrics,
                 hasGap,
                 summary
@@ -410,8 +416,9 @@ public class SectorNarrativeBuilder {
         int withoutValidTech = total - validTechnicalSampleCount;
         boolean halfOrMoreMissingTech = total > 0 && (withoutValidTech * 2 >= total);
 
-        // NEWS_RUMOR is purely informational and NEVER triggers INSUFFICIENT_DATA on its own.
-        boolean hasInsufficientDataAlert = halfOrMoreMissingTech || allContractsUnknown;
+        // Only flag INSUFFICIENT_DATA when >= 50% of players lack technical sample (2026 >= 450' + metrics).
+        // Contract end dates are unavailable for 100% of public rosters and are already surfaced in sections 4 & 5.
+        boolean hasInsufficientDataAlert = halfOrMoreMissingTech;
 
         List<String> missingItems = new ArrayList<>();
         for (DiagnosedPlayerDto p : players) {
@@ -666,9 +673,6 @@ public class SectorNarrativeBuilder {
                     profile.pluralLabel()
             ));
         }
-        if (rel.allContractsUnknown()) {
-            causes.add("vigência contratual não informada nos ativos");
-        }
         return "Lacunas de apuração: " + String.join("; ", causes) + ".";
     }
 
@@ -708,6 +712,28 @@ public class SectorNarrativeBuilder {
                 .filter(cs -> cs.avgRating() != null && cs.avgRating() >= ratingFloor)
                 .count();
         return provenSeasons >= 2;
+    }
+
+    private static Double computeHistoricalWeightedAverageRating(List<DiagnosedPlayerDto> players) {
+        double weightedSum = 0.0;
+        long totalWeight = 0L;
+        for (DiagnosedPlayerDto p : players) {
+            if (p.youthPromoted() || p.careerHistory() == null) {
+                continue;
+            }
+            for (CareerSeasonDto cs : p.careerHistory()) {
+                if (cs.seasonYear() >= 2022 && cs.seasonYear() <= 2025
+                        && cs.totalMinutes() >= MIN_VALID_SAMPLE_MINUTES
+                        && cs.avgRating() != null) {
+                    weightedSum += cs.avgRating() * cs.totalMinutes();
+                    totalWeight += cs.totalMinutes();
+                }
+            }
+        }
+        if (totalWeight == 0L) {
+            return null;
+        }
+        return Math.round((weightedSum / totalWeight) * 100.0) / 100.0;
     }
 
     private static Double computeMinutesWeightedAverageRating(List<DiagnosedPlayerDto> evaluable) {

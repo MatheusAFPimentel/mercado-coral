@@ -543,22 +543,46 @@ export function PositionDiagnosisPanel({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <ShieldAlert className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  2. Qualidade Esportiva (2026)
+                  {data.sportQuality.evaluablePlayersCount > 0
+                    ? "2. Qualidade Esportiva (2026)"
+                    : "2. Qualidade Esportiva (2026 + histórico)"}
                 </span>
                 <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
-                  Amostra &ge; {data.sportQuality.minimumMinutesThreshold}&apos;
+                  {data.sportQuality.evaluablePlayersCount > 0
+                    ? <>Amostra &ge; {data.sportQuality.minimumMinutesThreshold}&apos;</>
+                    : <>Amostra 2026 &lt; {data.sportQuality.minimumMinutesThreshold}&apos;</>}
                 </span>
               </div>
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-800 tabular-nums">
-                {data.sportQuality.metrics.map((metric) => (
-                  <span key={metric.key}>
-                    {metric.label}:{" "}
-                    <strong>
-                      {formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
-                    </strong>
-                  </span>
-                ))}
-              </div>
+              {data.sportQuality.evaluablePlayersCount > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-800 tabular-nums">
+                  {data.sportQuality.metrics.map((metric) => (
+                    <span key={metric.key}>
+                      {metric.label}:{" "}
+                      <strong>
+                        {formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
+                      </strong>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-1 text-xs text-slate-700 tabular-nums">
+                  {data.sportQuality.weightedAvgRating !== null ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                      <span>
+                        Nota Média (histórico 2022–2025):{" "}
+                        <strong>{formatDecimalPtBr(data.sportQuality.weightedAvgRating, 2)}</strong>
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Métricas por 90&apos; de 2026 sem amostra &ge; {data.sportQuality.minimumMinutesThreshold}&apos;
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      Sem amostra mínima (&ge; {data.sportQuality.minimumMinutesThreshold}&apos;) em 2026 neste setor — consulte o histórico 2022–2025 nos cards abaixo.
+                    </p>
+                  )}
+                </div>
+              )}
               <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                 {data.sportQuality.summary}
               </p>

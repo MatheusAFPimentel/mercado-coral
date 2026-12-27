@@ -18,6 +18,21 @@ export function CareerHistoryStrip({ history, position, compact = false }: Caree
     );
   }
 
+  const totalMatches = history.reduce((acc, row) => acc + row.matchesPlayed, 0);
+  const totalMinutes = history.reduce((acc, row) => acc + row.totalMinutes, 0);
+  const totalGoals = history.reduce((acc, row) => acc + row.goals, 0);
+  const totalAssists = history.reduce((acc, row) => acc + row.assists, 0);
+  const ratedWeight = history.reduce(
+    (acc, row) => (row.avgRating !== null && row.totalMinutes > 0 ? acc + row.totalMinutes : acc),
+    0
+  );
+  const weightedRatingSum = history.reduce(
+    (acc, row) =>
+      row.avgRating !== null && row.totalMinutes > 0 ? acc + row.avgRating * row.totalMinutes : acc,
+    0
+  );
+  const overallRating = ratedWeight > 0 ? weightedRatingSum / ratedWeight : null;
+
   return (
     <div className="rounded-lg bg-slate-50/80 p-2.5 ring-1 ring-black/[0.05]">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -65,6 +80,26 @@ export function CareerHistoryStrip({ history, position, compact = false }: Caree
               </tr>
             ))}
           </tbody>
+          {history.length > 1 && (
+            <tfoot>
+              <tr className="border-t border-slate-200/90 bg-slate-100/70 font-semibold text-slate-900">
+                <td className="py-1.5 pr-2">Total</td>
+                <td className="py-1.5 pr-2 text-slate-600 font-medium">
+                  {history.length} temporadas (acumulado)
+                </td>
+                <td className="py-1.5 pr-2 text-right">{totalMatches}</td>
+                <td className="py-1.5 pr-2 text-right">{totalMinutes.toLocaleString("pt-BR")}&apos;</td>
+                {!hideGoalContributions && (
+                  <td className="py-1.5 pr-2 text-right">
+                    {totalGoals} / {totalAssists}
+                  </td>
+                )}
+                <td className="py-1.5 text-right">
+                  {overallRating !== null ? formatDecimalPtBr(overallRating, 2) : "—"}
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </div>
