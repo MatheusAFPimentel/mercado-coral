@@ -50,7 +50,7 @@ export function CareerHistoryStrip({ history, position, compact = false }: Caree
           <thead>
             <tr className="border-b border-slate-200/80 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               <th className="pb-1 pr-2">Ano</th>
-              <th className="pb-1 pr-2">Abrangência</th>
+              <th className="pb-1 pr-2">Competições</th>
               <th className="pb-1 pr-2 text-right">Jogos</th>
               <th className="pb-1 pr-2 text-right">Min</th>
               {!hideGoalContributions && <th className="pb-1 pr-2 text-right">G / A</th>}
@@ -61,8 +61,8 @@ export function CareerHistoryStrip({ history, position, compact = false }: Caree
             {history.map((row) => (
               <tr key={row.seasonYear} className="text-slate-700">
                 <td className="py-1 pr-2 font-semibold text-slate-900">{row.seasonYear}</td>
-                <td className="py-1 pr-2 text-slate-500">
-                  Todas as competições
+                <td className="py-1 pr-2 max-w-[230px] leading-snug text-slate-600" title={row.competitionName ?? "Todas as competições"}>
+                  {row.competitionName ?? "Todas as competições"}
                 </td>
                 <td className="py-1 pr-2 text-right">{row.matchesPlayed}</td>
                 <td className="py-1 pr-2 text-right">{row.totalMinutes.toLocaleString("pt-BR")}&apos;</td>
@@ -82,7 +82,7 @@ export function CareerHistoryStrip({ history, position, compact = false }: Caree
               <tr className="border-t border-slate-200/90 bg-slate-100/70 font-semibold text-slate-900">
                 <td className="py-1.5 pr-2">Total</td>
                 <td className="py-1.5 pr-2 text-slate-600 font-medium">
-                  {history.length} temporadas (todas as comp.)
+                  {history.length} temporadas (soma anual)
                 </td>
                 <td className="py-1.5 pr-2 text-right">{totalMatches}</td>
                 <td className="py-1.5 pr-2 text-right">{totalMinutes.toLocaleString("pt-BR")}&apos;</td>
