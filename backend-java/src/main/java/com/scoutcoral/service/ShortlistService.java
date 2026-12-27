@@ -151,10 +151,9 @@ public class ShortlistService {
     public ShortlistItemDto upsertShortlist(Long userId, ShortlistUpsertRequest request) {
         User owner = userRepository.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("Sessão inválida."));
-        ClubNeed clubNeed = clubNeedRepository.findById(request.clubNeedId())
-                .orElseThrow(() -> new ResourceNotFoundException("Carência não encontrada com id: " + request.clubNeedId()));
         Player player = playerRepository.findById(request.playerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Jogador não encontrado com id: " + request.playerId()));
+        ClubNeed clubNeed = resolveClubNeedForUpsert(request, player);
 
         if (stintRepository.existsByPlayerIdAndClubIdAndSeasonIsCurrentTrue(
                 player.getId(), clubNeed.getClub().getId()
@@ -162,23 +161,28 @@ public class ShortlistService {
             throw new BusinessRuleException("Não é possível adicionar um atleta do próprio elenco na shortlist de mercado.");
         }
 
-        String validatedVideoUrl = normalizeAndValidateVideoUrl(request.videoUrl());
-
         double computedFitScore = computeFitScoreForNeed(clubNeed, player);
 
         ScoutingShortlist entry = shortlistRepository
                 .findByUserIdAndClubNeedIdAndPlayerId(userId, clubNeed.getId(), player.getId())
                 .orElseGet(ScoutingShortlist::new);
 
+        boolean isExisting = entry.getId() != null;
         entry.setUser(owner);
         entry.setClubNeed(clubNeed);
         entry.setPlayer(player);
         entry.setFitScore(BigDecimal.valueOf(computedFitScore));
         entry.setStatus(request.status());
         entry.setAnalystNotes(request.analystNotes());
-        entry.setConsultedSalaryRange(blankToNull(request.consultedSalaryRange()));
-        entry.setNegotiationStage(blankToNull(request.negotiationStage()));
-        entry.setVideoUrl(validatedVideoUrl);
+        if (!isExisting || request.consultedSalaryRange() != null) {
+            entry.setConsultedSalaryRange(blankToNull(request.consultedSalaryRange()));
+        }
+        if (!isExisting || request.negotiationStage() != null) {
+            entry.setNegotiationStage(blankToNull(request.negotiationStage()));
+        }
+        if (!isExisting || request.videoUrl() != null) {
+            entry.setVideoUrl(normalizeAndValidateVideoUrl(request.videoUrl()));
+        }
         entry.setUpdatedAt(LocalDateTime.now());
 
         ScoutingShortlist saved = shortlistRepository.save(entry);
@@ -199,6 +203,39 @@ public class ShortlistService {
                 saved.getUpdatedAt(),
                 saved.getVideoUrl()
         );
+    }
+
+    private ClubNeed resolveClubNeedForUpsert(ShortlistUpsertRequest request, Player player) {
+        if (request.clubNeedId() != null) {
+            return clubNeedRepository.findById(request.clubNeedId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Carência não encontrada com id: " + request.clubNeedId()));
+        }
+        if (request.clubId() == null) {
+            throw new BusinessRuleException("Informe clubNeedId ou clubId para salvar na shortlist.");
+        }
+        Club club = clubRepository.findById(request.clubId())
+                .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + request.clubId()));
+        Position targetPosition = player.getPrimaryPosition();
+        return clubNeedRepository.findByClubIdOrdered(club.getId()).stream()
+                .filter(n -> n.getPosition() == targetPosition)
+                .findFirst()
+                .orElseGet(() -> {
+                    Season currentSeason = seasonRepository.findCurrentSeasonsWithCompetition().stream()
+                            .findFirst()
+                            .orElseThrow(() -> new ResourceNotFoundException("Nenhuma temporada ativa encontrada."));
+                    ClubNeed created = new ClubNeed();
+                    created.setClub(club);
+                    created.setSeason(currentSeason);
+                    created.setPosition(targetPosition);
+                    created.setPriority(Priority.MEDIUM);
+                    created.setMinMinutesPct(BigDecimal.valueOf(40));
+                    created.setMaxAge(30);
+                    int budgetTier = club.getBudgetTier() != null ? Math.max(1, Math.min(5, club.getBudgetTier())) : 3;
+                    created.setMaxSalaryTier(budgetTier);
+                    created.setNotes("Alvo de " + targetPosition.name() + " salvo via Radar/Dossiê.");
+                    created.setCreatedAt(LocalDateTime.now());
+                    return clubNeedRepository.save(created);
+                });
     }
 
     private String normalizeAndValidateVideoUrl(String value) {

@@ -256,7 +256,7 @@ function formatInlineDelta(
 
 export function ScoutingRadarPage({
   clubId,
-  clubBudgetTier,
+  clubBudgetTier: _clubBudgetTier,
   initialPosition,
   initialPreset = null,
   profile,
@@ -622,23 +622,11 @@ export function ScoutingRadarPage({
     setSavingId(candidate.playerId);
     setError(null);
     try {
-      let need =
-        configuredNeeds.find((n) => n.position === candidate.primaryPosition) ??
-        configuredNeeds[0];
-
-      if (!need) {
-        need = await scoutApi.createClubNeed(clubId, {
-          position: candidate.primaryPosition,
-          priority: "MEDIUM",
-          minMinutesPct: Math.max(0, Math.min(100, minMinutesPct)),
-          maxAge: Math.max(16, Math.min(45, maxAge)),
-          maxSalaryTier: Math.max(1, Math.min(5, clubBudgetTier || 3)),
-          notes: `Carência criada automaticamente ao salvar ${candidate.name} na shortlist.`,
-        });
-      }
+      const matchingNeed = configuredNeeds.find((n) => n.position === candidate.primaryPosition);
 
       const saved = await scoutApi.upsertShortlist({
-        clubNeedId: need.id,
+        clubNeedId: matchingNeed?.id,
+        clubId,
         playerId: candidate.playerId,
         status: candidate.shortlistStatus ?? "WATCHING",
         analystNotes: `FitScore ${candidate.fitScore.toFixed(1)} · ${candidate.breakdown.explanation}`,

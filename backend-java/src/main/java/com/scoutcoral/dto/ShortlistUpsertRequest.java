@@ -7,9 +7,11 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public record ShortlistUpsertRequest(
-        @NotNull(message = "clubNeedId é obrigatório")
         @Positive(message = "clubNeedId deve ser positivo")
         Long clubNeedId,
+
+        @Positive(message = "clubId deve ser positivo")
+        Long clubId,
 
         @NotNull(message = "playerId é obrigatório")
         @Positive(message = "playerId deve ser positivo")

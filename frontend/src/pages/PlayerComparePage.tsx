@@ -165,23 +165,13 @@ export function PlayerComparePage({
     setSaving(true);
     setError(null);
     try {
-      let need =
-        configuredNeeds.find((n) => n.position === comparison.candidate.primaryPosition) ??
-        configuredNeeds[0];
-
-      if (!need) {
-        need = await scoutApi.createClubNeed(clubId, {
-          position: comparison.candidate.primaryPosition,
-          priority: "MEDIUM",
-          minMinutesPct: 40,
-          maxAge: 30,
-          maxSalaryTier: Math.max(1, Math.min(5, comparison.targetClub.budgetTier)),
-          notes: `Carência criada automaticamente ao avaliar ${comparison.candidate.name}.`,
-        });
-      }
+      const matchingNeed = configuredNeeds.find(
+        (n) => n.position === comparison.candidate.primaryPosition
+      );
 
       await scoutApi.upsertShortlist({
-        clubNeedId: need.id,
+        clubNeedId: matchingNeed?.id,
+        clubId,
         playerId: comparison.candidate.playerId,
         status,
         analystNotes: notes.trim() || comparison.candidate.breakdown.explanation,

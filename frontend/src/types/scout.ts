@@ -404,7 +404,8 @@ export interface ShortlistItem {
 }
 
 export interface ShortlistUpsertRequest {
-  clubNeedId: number;
+  clubNeedId?: number;
+  clubId?: number;
   playerId: number;
   status: ShortlistStatus;
   analystNotes?: string;

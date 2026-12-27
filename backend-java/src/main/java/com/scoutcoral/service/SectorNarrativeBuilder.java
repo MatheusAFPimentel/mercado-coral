@@ -169,6 +169,15 @@ public class SectorNarrativeBuilder {
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
                     profile.ratingSpec().regularThreshold()
             );
+        } else if (provenHistoryCount > 0) {
+            summary = String.format(
+                    PT_BR,
+                    "%d %s com nível titular/regular sólido (%d em 2026 >= 450' + %d pelo histórico 2022–2025).",
+                    solidOrRegularStarterLevelCount,
+                    solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
+                    current2026StarterLevelCount,
+                    provenHistoryCount
+            );
         } else {
             summary = String.format(
                     PT_BR,
@@ -243,10 +252,14 @@ public class SectorNarrativeBuilder {
                 } else if (effectiveStarters < requiredStarters) {
                     summary = breakdown + " — falta fechar os 2 titulares com rendimento comprovado.";
                 } else if (readyProDepth < requiredReadyDepth) {
+                    String starterStatus = starters >= requiredStarters
+                            ? "titulares definidos"
+                            : "1 titular em 2026 + 1 respaldado pelo histórico";
                     summary = String.format(
                             PT_BR,
-                            "%s — titulares definidos, mas falta %dª opção pronta de rotação.",
+                            "%s — %s, mas falta %dª opção pronta de rotação.",
                             breakdown,
+                            starterStatus,
                             requiredReadyDepth
                     );
                 } else if (starters < requiredStarters) {
@@ -274,6 +287,8 @@ public class SectorNarrativeBuilder {
                             breakdown,
                             requiredReadyDepth
                     );
+                } else if (starters < requiredStarters) {
+                    summary = breakdown + " — titularidade sustentada por lastro recente (2022–2025); validar ritmo em 2026.";
                 } else {
                     summary = breakdown + " — hierarquia atendida com titular e reposição imediata.";
                 }

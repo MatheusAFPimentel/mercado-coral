@@ -170,10 +170,7 @@ function DiagnosedPlayerRow({
   minimumMinutesThreshold: number;
 }) {
   const hierarchyClass = HIERARCHY_BADGE_STYLES[player.hierarchyRole];
-  const has2026InHistory = player.careerHistory?.some((h) => h.seasonYear === 2026) ?? false;
-  const latestHistoryYear = player.careerHistory?.[0]?.seasonYear;
-  const statsSeasonYear =
-    !has2026InHistory && latestHistoryYear === 2025 ? 2025 : 2026;
+  const statsSeasonYear = 2026;
   const min2026Text =
     player.hasOfficialStats && player.totalMinutes !== null
       ? `${player.totalMinutes.toLocaleString("pt-BR")}'${
