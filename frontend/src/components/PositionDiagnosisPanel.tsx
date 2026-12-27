@@ -294,13 +294,13 @@ function DiagnosedPlayerRow({
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
           <span>
-            Desempenho em {statsSeasonYear}
+            {player.competitionName ? `${player.competitionName} ${statsSeasonYear}` : `Desempenho em ${statsSeasonYear}`}
             {player.hasOfficialStats && player.matchesPlayed !== null
               ? ` (por 90' · ${player.matchesPlayed} ${player.matchesPlayed === 1 ? "jogo" : "jogos"})`
               : " (por 90')"}
           </span>
           <span className="font-normal normal-case text-slate-400">
-            Recorte individual da temporada
+            Recorte apenas desta competição
           </span>
         </div>
         <div
@@ -311,7 +311,11 @@ function DiagnosedPlayerRow({
           {player.metrics.map((metric) => (
             <MetricCell
               key={metric.key}
-              label={metric.label}
+              label={
+                metric.key === "avgRating"
+                  ? `${metric.label} ('${String(statsSeasonYear).slice(-2)})`
+                  : metric.label
+              }
               valueText={formatNullableMetric(metric.value, metric.decimals, metric.suffix)}
               tier={metric.tier}
             />
