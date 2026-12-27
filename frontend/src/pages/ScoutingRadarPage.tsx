@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  ArrowLeftRight,
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
@@ -17,8 +16,6 @@ import {
   RotateCcw,
   Scale,
   Search,
-  ShieldCheck,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
@@ -292,9 +289,6 @@ export function ScoutingRadarPage({
   const [currentClubName, setCurrentClubName] = useState<string>(initialUrl.currentClubName);
   const [searchInput, setSearchInput] = useState<string>(initialUrl.search);
   const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrl.search);
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(
-    initialUrl.minRating > 0 || initialUrl.healthyOnly || initialUrl.minAge !== undefined
-  );
   const [viewMode, setViewMode] = useState<"list" | "chart">("list");
   const [selectedForH2H, setSelectedForH2H] = useState<
     Array<{ playerId: number; name: string }>
@@ -563,14 +557,6 @@ export function ScoutingRadarPage({
     hideRecentlyTransferred,
     healthyOnly,
   ]);
-
-  const activeAdvancedFiltersCount =
-    (minRating > 0 ? 1 : 0) +
-    (minAge !== undefined || maxAge < 40 ? 1 : 0) +
-    (minMinutesPct > 0 ? 1 : 0) +
-    (healthyOnly ? 1 : 0) +
-    (realisticOnly ? 1 : 0) +
-    (hideRecentlyTransferred ? 1 : 0);
 
   function handleResetFilters() {
     setMarketScope("ALL");
@@ -870,24 +856,8 @@ export function ScoutingRadarPage({
             </select>
           </div>
 
-          {/* 5. + Filtros & Limpar */}
+          {/* 5. Limpar */}
           <div className="flex items-center justify-end gap-1.5 md:col-span-1">
-            <button
-              type="button"
-              onClick={() => setShowAdvancedFilters((v) => !v)}
-              aria-expanded={showAdvancedFilters}
-              aria-controls="radar-advanced-filters"
-              title="Mais filtros (idade, minutagem, nota, DM)"
-              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
-                showAdvancedFilters
-                  ? "bg-[#0B0D10] text-white"
-                  : "bg-white text-slate-700 ring-1 ring-black/[0.08] hover:bg-slate-50 hover:text-[#0B0D10]"
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{activeAdvancedFiltersCount > 0 ? `${activeAdvancedFiltersCount}` : ""}</span>
-            </button>
-
             <button
               type="button"
               onClick={handleResetFilters}
@@ -899,141 +869,6 @@ export function ScoutingRadarPage({
             </button>
           </div>
         </div>
-
-        {/* Collapsible Advanced Filters Drawer */}
-        {showAdvancedFilters && (
-          <div
-            id="radar-advanced-filters"
-            className="animate-panel-in mt-3.5 space-y-3.5 border-t border-slate-100 pt-3.5"
-          >
-            {/* Quick Age Brackets + Sliders */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <span className="block text-xs font-medium text-slate-700">Faixa Etária</span>
-                <div className="mt-1.5 inline-flex w-full rounded-xl bg-slate-100 p-1">
-                  {[
-                    { label: "Todas", min: undefined, max: 40 },
-                    { label: "Sub-23", min: undefined, max: 23 },
-                    { label: "24–28", min: 24, max: 28 },
-                    { label: "29+", min: 29, max: 40 },
-                  ].map((b) => {
-                    const active = minAge === b.min && maxAge === b.max;
-                    return (
-                      <button
-                        key={b.label}
-                        type="button"
-                        onClick={() => {
-                          setMinAge(b.min);
-                          setMaxAge(b.max);
-                        }}
-                        className={`flex-1 rounded-lg py-1 text-[11px] font-semibold cursor-pointer ${
-                          active
-                            ? "bg-white text-[#0B0D10] shadow-xs"
-                            : "text-slate-600 hover:text-[#0B0D10]"
-                        }`}
-                      >
-                        {b.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <label className="block text-xs font-medium text-slate-700">
-                Nota Média Mínima
-                <select
-                  aria-label="Nota Média Mínima"
-                  value={minRating}
-                  onChange={(e) => setMinRating(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-medium text-[#0B0D10] ring-1 ring-black/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-                >
-                  <option value={0}>Qualquer nota</option>
-                  <option value={6.5}>≥ 6,5 (Regular+)</option>
-                  <option value={6.8}>≥ 6,8 (Acima da média)</option>
-                  <option value={7.0}>≥ 7,0 (Destaque)</option>
-                  <option value={7.2}>≥ 7,2 (Elite)</option>
-                </select>
-              </label>
-
-              <label className="block text-xs font-medium text-slate-700">
-                Idade Máxima (<span className="tabular-nums">{maxAge}</span> anos)
-                <input
-                  type="range"
-                  min={20}
-                  max={40}
-                  value={maxAge}
-                  onChange={(e) => {
-                    setMinAge(undefined);
-                    setMaxAge(Number(e.target.value));
-                  }}
-                  className="mt-3 w-full accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                />
-              </label>
-
-              <label className="block text-xs font-medium text-slate-700">
-                Minutagem Mínima (<span className="tabular-nums">{minMinutesPct}%</span>)
-                <input
-                  type="range"
-                  min={0}
-                  max={80}
-                  step={5}
-                  value={minMinutesPct}
-                  onChange={(e) => setMinMinutesPct(Number(e.target.value))}
-                  className="mt-3 w-full accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => setHealthyOnly((v) => !v)}
-                aria-pressed={healthyOnly}
-                title="Oculta atletas com 2 ou mais registros recentes de lesão no DM"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  healthyOnly
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                }`}
-              >
-                Sem alerta de DM
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setRealisticOnly((v) => !v)}
-                aria-pressed={realisticOnly}
-                title="Oculta atletas fora de uma folha de ~R$ 2 milhões/mês"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  realisticOnly
-                    ? "border-red-600 bg-red-50 text-red-800"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                }`}
-              >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {realisticOnly ? "Ocultando fora da folha (~R$ 2M)" : "Ocultar fora da folha (~R$ 2M)"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setHideRecentlyTransferred((v) => !v)}
-                aria-pressed={hideRecentlyTransferred}
-                title="Oculta atletas contratados por outro clube nos últimos 90 dias"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  hideRecentlyTransferred
-                    ? "border-red-600 bg-red-50 text-red-800"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                }`}
-              >
-                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {hideRecentlyTransferred ? "Ocultando recém-contratados" : "Ocultar recém-contratados"}
-                {typeof data?.intentCounts?.recentlyTransferred === "number"
-                  ? ` (${data.intentCounts.recentlyTransferred})`
-                  : ""}
-              </button>
-            </div>
-          </div>
-        )}
       </Card>
 
       {error && (
