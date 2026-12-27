@@ -47,10 +47,10 @@ const FORMATIONS: Record<FormationId, PitchSlotDef[]> = {
     { id: "mei-e", label: "MEI", position: "MEI", x: 26, y: 39 },
     { id: "vol-c", label: "VOL", position: "VOL", x: 50, y: 48 },
     { id: "mei-d", label: "MEI", position: "MEI", x: 74, y: 39 },
-    { id: "lat-e", label: "LE", position: "LAT", preferredSide: "LEFT", x: 14, y: 69 },
-    { id: "zag-e", label: "ZAG", position: "ZAG", x: 38, y: 73 },
-    { id: "zag-d", label: "ZAG", position: "ZAG", x: 62, y: 73 },
-    { id: "lat-d", label: "LD", position: "LAT", preferredSide: "RIGHT", x: 86, y: 69 },
+    { id: "lat-e", label: "LE", position: "LAT", preferredSide: "LEFT", x: 13, y: 69 },
+    { id: "zag-e", label: "ZAG", position: "ZAG", x: 37.5, y: 73 },
+    { id: "zag-d", label: "ZAG", position: "ZAG", x: 62.5, y: 73 },
+    { id: "lat-d", label: "LD", position: "LAT", preferredSide: "RIGHT", x: 87, y: 69 },
     { id: "gol-c", label: "GOL", position: "GOL", x: 50, y: 90 },
   ],
   "4-2-3-1": [
@@ -862,7 +862,7 @@ export function SquadPitchView({
                         </span>
                       )}
                     </div>
-                    <span className="mt-0.5 sm:mt-1 max-w-[66px] sm:max-w-[116px] truncate text-[10px] sm:text-[11px] font-semibold leading-tight text-white">
+                    <span className="mt-0.5 sm:mt-1 max-w-[58px] sm:max-w-[116px] truncate text-[10px] sm:text-[11px] font-semibold leading-tight text-white">
                       {shortDisplayName(starter.name)}
                     </span>
                   </button>
