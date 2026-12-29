@@ -23,7 +23,8 @@ import type {
   SquadAnalysisResponse,
 } from "../types/scout";
 
-const API_BASE = "/api/v1";
+const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, "");
+const API_BASE = rawApiBaseUrl ? `${rawApiBaseUrl}/api/v1` : "/api/v1";
 const AUTH_TOKEN_KEY = "scoutcoral_auth_token";
 
 let unauthorizedHandler: (() => void) | null = null;
