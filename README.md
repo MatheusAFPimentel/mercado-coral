@@ -1,4 +1,4 @@
-# ScoutCoral — Inteligência de Mercado & Recrutamento (MVP Santa Cruz)
+# MercadoCoral — Inteligência de Mercado & Recrutamento (MVP Santa Cruz)
 
 Plataforma de scouting e análise de carências de elenco focada em clubes fora do eixo de elite (MVP configurado para o **Santa Cruz FC** no recorte **Campeonato Pernambucano + Brasileirão Série B 2027**).
 
