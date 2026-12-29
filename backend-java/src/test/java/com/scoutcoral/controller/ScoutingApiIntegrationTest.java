@@ -721,6 +721,12 @@ class ScoutingApiIntegrationTest {
     void shouldUnifySerieASerieBAndSerieCInRadarRecommendationsByMarketScope() throws Exception {
         long santaClubId = getFocusClubId();
 
+        // 0. Healthcheck endpoint must be public and verify DB readiness
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.service").value("mercado-coral-api"));
+
         // 1. ALL (unified radar across Serie B 2026 + Serie A 2026 + Serie C 2025 -> > 1,100 evaluated)
         mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))

@@ -1,8 +1,8 @@
-# Plano de Subida em Produção (PRD) — ScoutCoral
+# Plano de Subida em Produção (PRD) — Mercado Coral
 
 ## Objetivo
-Preparar e executar a subida segura do **ScoutCoral** para produção (PRD) saindo do ambiente local (`H2` em memória + `localhost`) para uma arquitetura gerenciada:
-- **Banco de dados:** PostgreSQL 16 gerenciado (Supabase ou Neon) com validação das 31 migrations Flyway (`V1`–`V31`).
+Preparar e executar a subida segura do **Mercado Coral** para produção (PRD) saindo do ambiente local (`H2` em memória + `localhost`) para uma arquitetura gerenciada:
+- **Banco de dados:** PostgreSQL 16 gerenciado (Supabase ou Neon) com validação das 33 migrations Flyway (`V1`–`V33`).
 - **Backend API:** Spring Boot 3.4 (Java 21) via container Docker (`backend-java/Dockerfile`) em PaaS (Render ou Railway) usando o perfil `prod`.
 - **Frontend Web:** React + Vite publicado em CDN (Vercel ou Cloudflare Pages) com roteamento SPA, SEO/OpenGraph e LGPD configurados para o domínio real.
 - **Autenticação:** JWT forte (`>= 32 bytes`) + Google OAuth (`GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID`) + Rate Limiting ativo.
@@ -48,6 +48,16 @@ flowchart LR
 ---
 
 ## Plano de Verificação
-1. **Backend:** `mvn -q test` (84 testes) + validação de `V1`–`V31` contra PostgreSQL 16 real (`--spring.profiles.active=prod`).
+1. **Backend:** `mvn -q test` (84 testes) + validação de `V1`–`V33` contra PostgreSQL 16 real (`--spring.profiles.active=prod`).
 2. **Frontend:** `npm run build` (`tsc -b && vite build`).
 3. **E2E Staging/PRD:** validar Elenco, Radar, Alvos, Cadastro/Login (e Google se ativo), persistência após reinício do backend, `PageSpeed Insights`, `robots.txt` e `sitemap.xml`.
+
+---
+
+## Keep-Alive & Monitoramento Gratuito (UptimeRobot / cron-job.org)
+Como o Render Free hiberna após 15 minutos sem tráfego, o backend expõe um endpoint público ultra-leve (`GET /api/v1/health`, ~50 bytes, valida `SELECT 1` no PostgreSQL).
+
+- **Monitor externo recomendado (sem gastar minutos do GitHub Actions):**
+  - **UptimeRobot (Free):** Monitor tipo `HTTP(s)`, URL `https://scoutcoral-api.onrender.com/api/v1/health`, intervalo **5 min**, timeout **60s**, alerta por e-mail.
+  - **cron-job.org (Free):** `GET https://scoutcoral-api.onrender.com/api/v1/health`, intervalo **10 min** (`*/10 * * * *`), timeout **60s**.
+- **Monitor interno opcional:** `.github/workflows/keep-alive-api.yml` (executa a cada 10 min; em repositórios privados recomenda-se desativá-lo e usar apenas o UptimeRobot/cron-job.org para não consumir a cota de 2.000 min/mês).
