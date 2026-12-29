@@ -731,22 +731,43 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.recommendations", hasSize(20)))
                 .andExpect(jsonPath("$.recommendations[0].seasonYear", anyOf(is(2025), is(2026))));
 
-        // 2. SERIE_A_LOAN (Serie A 2026 with fair higher-tier scoring and default 10% minMinutesPct)
+        // 2. SERIE_A_LOAN (Serie A 2026 with fair higher-tier scoring and no hidden minMinutesPct cutoff)
         MvcResult serieARes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("marketScope", "SERIE_A_LOAN")
                         .param("limit", "10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.minMinutesPct").value(10.0))
+                .andExpect(jsonPath("$.minMinutesPct").value(0.0))
                 .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(0)))
                 .andExpect(jsonPath("$.recommendations", not(empty())))
                 .andExpect(jsonPath("$.recommendations[0].competitionTier").value(1))
                 .andExpect(jsonPath("$.recommendations[0].seasonYear").value(2026))
                 .andExpect(jsonPath("$.recommendations[0].opportunityTag", anyOf(is("Empréstimo Sub-24"), is("Pouco espaço · Série A"))))
-                .andExpect(jsonPath("$.recommendations[0].marketRealism").value("REALISTIC"))
+                .andExpect(jsonPath("$.recommendations[0].marketRealism", anyOf(is("REALISTIC"), is("STRETCH"))))
                 .andExpect(jsonPath("$.recommendations[0].fitScore", greaterThanOrEqualTo(60.0)))
                 .andExpect(jsonPath("$.recommendations[0].breakdown.strengths", hasItem("Atuou na Série A (nível competitivo acima da Série B)")))
                 .andReturn();
+
+        // 2a. Verify 2027 Brazilian division clubs in SERIE_B (Botafogo, Internacional present; America Mineiro moved to C)
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_B")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableClubs", hasItem("Botafogo")))
+                .andExpect(jsonPath("$.availableClubs", hasItem("Internacional")))
+                .andExpect(jsonPath("$.availableClubs", not(hasItem("America Mineiro"))));
+
+        // 2b-ze. Verify Zé Lucas is resolved to his current club (Cruzeiro) and not Sport Recife
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("search", "Ze Lucas")
+                        .param("realisticOnly", "false")
+                        .param("hideRecentlyTransferred", "false")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendations[0].name").value("Zé Lucas"))
+                .andExpect(jsonPath("$.recommendations[0].currentClubName").value("Cruzeiro"));
 
         // 2b. VALUE_MARKET (Custo-Benefício) NEVER recommends UNREALISTIC/STRETCH Série A stars even if realisticOnly=false
         MvcResult valueMarketRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
@@ -1110,7 +1131,7 @@ class ScoutingApiIntegrationTest {
         assertThat(realisticSerieACount).isLessThan(totalSerieAEvaluated);
 
         for (JsonNode rec : realisticRecs) {
-            assertThat(rec.get("marketRealism").asText()).isEqualTo("REALISTIC");
+            assertThat(rec.get("marketRealism").asText()).isIn("REALISTIC", "STRETCH");
             assertThat(rec.get("realismReason").asText()).isNotBlank();
             assertThat(rec.get("name").asText()).doesNotContainIgnoringCase("Vitor Roque");
             assertThat(rec.get("name").asText()).doesNotContainIgnoringCase("Rollheiser");

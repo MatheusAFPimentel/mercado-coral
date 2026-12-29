@@ -31,6 +31,8 @@ springdoc:
     operations-sorter: method
 
 app:
+  cache:
+    market-ttl-seconds: 0
   auth:
     google:
       # OAuth 2.0 Web Client ID (público, não é segredo). Vazio = login com Google desligado.

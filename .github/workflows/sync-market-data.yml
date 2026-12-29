@@ -1,0 +1,78 @@
+name: Sync Market & Squad Data (Auto)
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # Roda diariamente às 06:00 UTC (03:00 BRT)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Modo de sincronização"
+        required: true
+        default: "daily-light"
+        type: choice
+        options:
+          - daily-light
+          - full-market
+
+jobs:
+  sync-data:
+    name: Sincronização Automática (ETL -> PostgreSQL)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: etl-python
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$API_FOOTBALL_KEY" ]; then
+            echo "::error::Configure os Secrets DATABASE_URL e API_FOOTBALL_KEY em Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ETL package
+        run: pip install -e .
+
+      - name: Sync recent injuries (Série A e B)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+        run: |
+          python -m scout_etl.cli sync-injuries --league-id 71,72 --season 2026
+
+      - name: Sync full market rosters & stats (Mon/Wed/Fri or manual full-market)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          DOW=$(date -u +%u)
+          if [ "$INPUT_MODE" = "full-market" ] || { [ "$EVENT_NAME" = "schedule" ] && { [ "$DOW" = "1" ] || [ "$DOW" = "3" ] || [ "$DOW" = "5" ]; }; }; then
+            python -m scout_etl.cli sync-market --league-id 72 --season 2026 --tier 2
+            python -m scout_etl.cli sync-market --league-id 71 --season 2026 --tier 1
+          else
+            echo "Sincronização completa ignorada hoje (agenda automática: seg/qua/sex)."
+          fi
+
+      - name: Audit Santa Cruz squad against API-Football
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          SPORTMONKS_API_TOKEN: ${{ secrets.SPORTMONKS_API_TOKEN }}
+        run: |
+          python -m scout_etl.cli check-squad --provider api-football --season 2026 --database-url "$DATABASE_URL" >> "$GITHUB_STEP_SUMMARY" || true

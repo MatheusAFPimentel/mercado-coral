@@ -73,7 +73,9 @@ public class ClubController {
             @PathVariable @Positive Long clubId,
             @Valid @RequestBody ClubNeedCreateRequest request
     ) {
-        return shortlistService.createClubNeed(clubId, request);
+        ClubNeedDto created = shortlistService.createClubNeed(clubId, request);
+        squadAnalysisService.evictClubCache(clubId);
+        return created;
     }
 
     @PutMapping("/{clubId}/needs/{needId}")
@@ -83,7 +85,9 @@ public class ClubController {
             @PathVariable @Positive Long needId,
             @Valid @RequestBody ClubNeedCreateRequest request
     ) {
-        return shortlistService.updateClubNeed(clubId, needId, request);
+        ClubNeedDto updated = shortlistService.updateClubNeed(clubId, needId, request);
+        squadAnalysisService.evictClubCache(clubId);
+        return updated;
     }
 
     @DeleteMapping("/{clubId}/needs/{needId}")
@@ -94,5 +98,6 @@ public class ClubController {
             @PathVariable @Positive Long needId
     ) {
         shortlistService.deleteClubNeed(clubId, needId);
+        squadAnalysisService.evictClubCache(clubId);
     }
 }

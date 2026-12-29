@@ -4,15 +4,24 @@ import com.scoutcoral.domain.*;
 import com.scoutcoral.dto.*;
 import com.scoutcoral.exception.ResourceNotFoundException;
 import com.scoutcoral.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
 public class SquadAnalysisService {
+
+    private record CachedEntry<T>(T value, long expiresAtMillis) {
+        boolean isExpired(long nowMillis) {
+            return nowMillis >= expiresAtMillis;
+        }
+    }
 
     public static final String FOCUS_CLUB_EXTERNAL_ID = "club-sta";
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
@@ -24,6 +33,9 @@ public class SquadAnalysisService {
     private final PlayerStintRepository stintRepository;
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ClubNeedRepository clubNeedRepository;
+    private final long cacheTtlMillis;
+    private final Map<Long, CachedEntry<SquadAnalysisResponse>> squadCache = new ConcurrentHashMap<>();
+    private volatile CachedEntry<ClubSummaryDto> focusClubCache;
 
     public SquadAnalysisService(
             ClubRepository clubRepository,
@@ -31,10 +43,29 @@ public class SquadAnalysisService {
             PlayerSeasonSummaryRepository summaryRepository,
             ClubNeedRepository clubNeedRepository
     ) {
+        this(clubRepository, stintRepository, summaryRepository, clubNeedRepository, 0L);
+    }
+
+    @Autowired
+    public SquadAnalysisService(
+            ClubRepository clubRepository,
+            PlayerStintRepository stintRepository,
+            PlayerSeasonSummaryRepository summaryRepository,
+            ClubNeedRepository clubNeedRepository,
+            @Value("${app.cache.market-ttl-seconds:0}") long cacheTtlSeconds
+    ) {
         this.clubRepository = clubRepository;
         this.stintRepository = stintRepository;
         this.summaryRepository = summaryRepository;
         this.clubNeedRepository = clubNeedRepository;
+        this.cacheTtlMillis = Math.max(0L, cacheTtlSeconds) * 1000L;
+    }
+
+    public void evictClubCache(Long clubId) {
+        if (clubId != null) {
+            squadCache.remove(clubId);
+        }
+        focusClubCache = null;
     }
 
     @Transactional(readOnly = true)
@@ -46,13 +77,37 @@ public class SquadAnalysisService {
 
     @Transactional(readOnly = true)
     public ClubSummaryDto getFocusClub() {
+        long now = System.currentTimeMillis();
+        CachedEntry<ClubSummaryDto> cached = focusClubCache;
+        if (cacheTtlMillis > 0 && cached != null && !cached.isExpired(now)) {
+            return cached.value();
+        }
         Club focus = clubRepository.findByExternalId(FOCUS_CLUB_EXTERNAL_ID)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube foco (Santa Cruz FC) não encontrado."));
-        return PlayerMetricsMapper.toClubSummary(focus);
+        ClubSummaryDto dto = PlayerMetricsMapper.toClubSummary(focus);
+        if (cacheTtlMillis > 0) {
+            focusClubCache = new CachedEntry<>(dto, now + cacheTtlMillis);
+        }
+        return dto;
     }
 
     @Transactional(readOnly = true)
     public SquadAnalysisResponse analyzeClubSquad(Long clubId) {
+        long now = System.currentTimeMillis();
+        if (cacheTtlMillis > 0) {
+            CachedEntry<SquadAnalysisResponse> cached = squadCache.get(clubId);
+            if (cached != null && !cached.isExpired(now)) {
+                return cached.value();
+            }
+        }
+        SquadAnalysisResponse response = computeSquadAnalysis(clubId);
+        if (cacheTtlMillis > 0) {
+            squadCache.put(clubId, new CachedEntry<>(response, now + cacheTtlMillis));
+        }
+        return response;
+    }
+
+    private SquadAnalysisResponse computeSquadAnalysis(Long clubId) {
         Club club = clubRepository.findById(clubId)
                 .orElseThrow(() -> new ResourceNotFoundException("Clube não encontrado com id: " + clubId));
 

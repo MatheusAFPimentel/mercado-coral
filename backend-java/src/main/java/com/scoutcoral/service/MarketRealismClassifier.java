@@ -21,7 +21,6 @@ public final class MarketRealismClassifier {
     private static final List<String> SERIE_A_ELITE_CLUB_TOKENS = List.of(
             "palmeiras",
             "flamengo",
-            "botafogo",
             "atletico-mg",
             "atletico mg",
             "atletico mineiro",
@@ -30,7 +29,6 @@ public final class MarketRealismClassifier {
             "corinthians",
             "santos",
             "fluminense",
-            "internacional",
             "gremio",
             "bahia",
             "vasco",
@@ -82,10 +80,11 @@ public final class MarketRealismClassifier {
             int totalMinutes,
             Double avgRating
     ) {
-        boolean eliteClub = isSerieAEliteClub(clubName);
+        boolean eliteClub = (tierLevel == null || tierLevel != 2) && isSerieAEliteClub(clubName);
 
         // Clubes de elite da Série A (G12 + SAFs de folha alta) passam SEMPRE pela régua rigorosa,
         // mesmo quando o recorte estatístico vem de Estadual (Paulistão, Carioca, etc., tier 3).
+        // Clubes que disputam a Série B em 2027 (tierLevel == 2) são avaliados como Série B.
         if (!eliteClub && (tierLevel == null || tierLevel != 1)) {
             if (tierLevel != null && tierLevel >= 3) {
                 return new Classification(

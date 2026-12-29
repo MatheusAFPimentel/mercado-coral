@@ -129,23 +129,23 @@ function readInitialRadarUrlFilters(
 
     const rawAge = params.get("age");
     const parsedAge = rawAge !== null ? Number(rawAge) : NaN;
-    const hasUrlAge = Number.isInteger(parsedAge) && parsedAge >= 20 && parsedAge <= 40;
-    const maxAge =
+    const hasUrlAge = Number.isInteger(parsedAge) && parsedAge >= 20 && parsedAge <= 45;
+    const maxAge: number | undefined =
       initialPreset?.maxAge !== undefined
         ? initialPreset.maxAge
         : hasUrlAge
           ? parsedAge
-          : DEFAULT_MAX_AGE;
+          : undefined;
 
     const rawMin = params.get("min");
     const parsedMin = rawMin !== null ? Number(rawMin) : NaN;
     const hasUrlMin = Number.isInteger(parsedMin) && parsedMin >= 0 && parsedMin <= 80;
-    const minMinutesPct =
+    const minMinutesPct: number | undefined =
       initialPreset?.minMinutesPct !== undefined
         ? initialPreset.minMinutesPct
         : hasUrlMin
           ? parsedMin
-          : DEFAULT_MIN_MINUTES;
+          : undefined;
 
     const rawRating = params.get("rating");
     const parsedRating = rawRating !== null ? Number(rawRating) : NaN;
@@ -277,8 +277,8 @@ export function ScoutingRadarPage({
   const [marketScope, setMarketScope] = useState<MarketScope>(initialUrl.marketScope);
   const [position, setPosition] = useState<Position | "">(initialUrl.position);
   const [minAge, setMinAge] = useState<number | undefined>(initialUrl.minAge);
-  const [maxAge, setMaxAge] = useState<number>(initialUrl.maxAge);
-  const [minMinutesPct, setMinMinutesPct] = useState<number>(initialUrl.minMinutesPct);
+  const [maxAge, setMaxAge] = useState<number | undefined>(initialUrl.maxAge);
+  const [minMinutesPct, setMinMinutesPct] = useState<number | undefined>(initialUrl.minMinutesPct);
   const [minRating, setMinRating] = useState<number>(initialUrl.minRating);
   const [sortBy, setSortBy] = useState<RadarSortBy>(initialUrl.sortBy);
   const [realisticOnly, setRealisticOnly] = useState<boolean>(initialUrl.realisticOnly);
@@ -375,10 +375,10 @@ export function ScoutingRadarPage({
       if (profile !== "BALANCED") params.set("profile", profile);
       else params.delete("profile");
 
-      if (maxAge !== DEFAULT_MAX_AGE || initialPreset?.maxAge !== undefined) params.set("age", String(maxAge));
+      if (maxAge !== undefined) params.set("age", String(maxAge));
       else params.delete("age");
 
-      if (minMinutesPct !== DEFAULT_MIN_MINUTES) params.set("min", String(minMinutesPct));
+      if (minMinutesPct !== undefined) params.set("min", String(minMinutesPct));
       else params.delete("min");
 
       if (minRating > 0) params.set("rating", String(minRating));
@@ -563,8 +563,8 @@ export function ScoutingRadarPage({
     setPosition("");
     setCurrentClubName("");
     setMinAge(undefined);
-    setMaxAge(30);
-    setMinMinutesPct(30);
+    setMaxAge(undefined);
+    setMinMinutesPct(undefined);
     setMinRating(0);
     setSortBy("FIT_SCORE");
     setRealisticOnly(true);
@@ -931,7 +931,11 @@ export function ScoutingRadarPage({
 
       {/* Empty State */}
       {!loading && data && items.length === 0 && (
-        data.totalCandidatesEvaluated === 0 ? (
+        data.totalCandidatesEvaluated === 0 &&
+        !debouncedSearch &&
+        !currentClubName &&
+        !position &&
+        marketScope === "ALL" ? (
           <Card className="p-8 sm:p-10 text-center">
             <Database className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
             <h2 className="mt-3 text-base font-semibold text-slate-900">
@@ -949,8 +953,8 @@ export function ScoutingRadarPage({
               Nenhum candidato passou nos filtros atuais
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Tente reduzir a minutagem mínima, ampliar a idade máxima ou limpar os filtros para
-              visualizar mais opções.
+              Nenhum atleta encontrado para a combinação atual de liga, clube, posição ou busca.
+              Tente trocar a liga ou limpar os filtros para visualizar mais opções.
             </p>
             <button
               type="button"
