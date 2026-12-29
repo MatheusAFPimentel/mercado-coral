@@ -461,23 +461,61 @@ export function MetricLabel({
   className?: string;
   align?: "left" | "right";
 }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleOutside(e: MouseEvent | TouchEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [open]);
+
   return (
     <span
+      ref={rootRef}
       title={tooltip}
-      className={`inline-flex items-center gap-1 ${
+      className={`relative inline-flex items-center gap-1 ${
         align === "right" ? "justify-end" : ""
       } ${className}`}
     >
       <span className="truncate">{label}</span>
-      <span
-        tabIndex={0}
-        role="img"
-        aria-label={`${label}: ${tooltip}`}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((prev) => !prev);
+        }}
+        aria-label={`Explicação de ${label}`}
+        aria-expanded={open}
         title={tooltip}
-        className="no-print inline-flex shrink-0 items-center text-slate-400 transition hover:text-slate-600 focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-red-600 cursor-help"
+        className="no-print inline-flex shrink-0 items-center justify-center rounded-full p-0.5 text-slate-400 transition hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#D91E2A] cursor-pointer"
       >
-        <HelpCircle className="h-3 w-3" aria-hidden="true" />
-      </span>
+        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className={`no-print absolute top-full z-40 mt-1.5 w-60 max-w-[80vw] rounded-xl bg-[#0B0D10] px-3 py-2 text-left text-[11px] font-normal normal-case leading-relaxed text-slate-100 shadow-lg ring-1 ring-white/10 ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          {tooltip}
+        </span>
+      )}
     </span>
   );
 }

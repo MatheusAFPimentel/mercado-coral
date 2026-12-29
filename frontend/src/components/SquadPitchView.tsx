@@ -543,6 +543,7 @@ export function SquadPitchView({
   const [formation, setFormation] = useState<FormationId>("4-3-3");
   const [focusedPosition, setFocusedPosition] = useState<Position | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [mobilePanel, setMobilePanel] = useState<"pitch" | "matrix">("pitch");
 
   const allocatedSlots = useMemo(
     () => allocateSquadToFormation(analysis.players, formation),
@@ -560,40 +561,6 @@ export function SquadPitchView({
   const totalRecommended = useMemo(
     () => Object.values(RECOMMENDED_DEPTH).reduce((acc, v) => acc + v, 0),
     []
-  );
-
-  const centralAxisStatus = useMemo(() => {
-    const axis: Position[] = ["ZAG", "VOL", "ATA"];
-    const shielded = axis.filter((pos) => {
-      const gap = gapByPosition.get(pos);
-      return (gap?.reliablePlayers ?? 0) >= 3;
-    }).length;
-    return { shielded, total: axis.length };
-  }, [gapByPosition]);
-
-  const versatilityByPosition = useMemo(() => {
-    const map = new Map<Position, string[]>();
-    for (const p of analysis.players) {
-      if (p.secondaryPosition && p.secondaryPosition !== p.primaryPosition) {
-        const list = map.get(p.secondaryPosition) ?? [];
-        list.push(p.name);
-        map.set(p.secondaryPosition, list);
-      }
-    }
-    return map;
-  }, [analysis.players]);
-
-  const totalVersatilePlayers = useMemo(
-    () =>
-      analysis.players.filter(
-        (p) => p.secondaryPosition && p.secondaryPosition !== p.primaryPosition
-      ).length,
-    [analysis.players]
-  );
-
-  const youthCount = useMemo(
-    () => analysis.youthCount ?? analysis.players.filter((p) => p.youthPromoted).length,
-    [analysis.youthCount, analysis.players]
   );
 
   const deficitPositionsCount = useMemo(() => {
@@ -630,11 +597,78 @@ export function SquadPitchView({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Mobile Quick Switcher (Campinho vs Setores) + Quick Position Chips */}
+      <div className="space-y-2.5 lg:hidden">
+        <div
+          role="group"
+          aria-label="Alternar entre Campinho e Setores no celular"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1"
+        >
+          <button
+            type="button"
+            aria-pressed={mobilePanel === "pitch"}
+            onClick={() => setMobilePanel("pitch")}
+            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              mobilePanel === "pitch"
+                ? "bg-white text-[#0B0D10] shadow-xs"
+                : "text-slate-600 hover:text-[#0B0D10]"
+            }`}
+          >
+            Campinho ({formation})
+          </button>
+          <button
+            type="button"
+            aria-pressed={mobilePanel === "matrix"}
+            onClick={() => setMobilePanel("matrix")}
+            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              mobilePanel === "matrix"
+                ? "bg-white text-[#0B0D10] shadow-xs"
+                : "text-slate-600 hover:text-[#0B0D10]"
+            }`}
+          >
+            Setores ({analysis.squadSize}/{totalRecommended})
+          </button>
+        </div>
+
+        {/* Scrollable 7-Position Quick Chips for Direct Sector Diagnosis */}
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
+          {POSITION_ORDER.map((pos) => {
+            const gap = gapByPosition.get(pos);
+            const active = focusedPosition === pos;
+            const sev = gap?.gapSeverity ?? "LOW";
+            const dotClass =
+              sev === "HIGH"
+                ? "bg-[#D91E2A]"
+                : sev === "MEDIUM"
+                  ? "bg-amber-500"
+                  : "bg-emerald-600";
+            return (
+              <button
+                key={pos}
+                type="button"
+                onClick={() => handleDepthRowClick(pos)}
+                aria-pressed={active}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? "bg-[#0B0D10] text-white shadow-xs"
+                    : "bg-white text-slate-700 ring-1 ring-black/[0.08] hover:bg-slate-50"
+                }`}
+              >
+                <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
+                <span>{pos}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Main 12-Col Layout: Pitch (7) + Depth Matrix (5) */}
       <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
         {/* Left Column: Tactical Pitch + Master-Detail */}
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5 lg:col-span-7">
+        <div className={`rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5 lg:col-span-7 ${
+          mobilePanel === "pitch" ? "block" : "hidden lg:block"
+        }`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-[#0B0D10]">
@@ -897,35 +931,34 @@ export function SquadPitchView({
             const st = selectedSlotData.starter;
             const br = computeStarterBreakdown(st);
             const reserve = selectedSlotData.reserves[0] ?? null;
-            const resBr = reserve ? computeStarterBreakdown(reserve) : null;
             return (
               <div
-                aria-label="Justificativa da titularidade em 3 pilares"
+                aria-label="Justificativa da titularidade"
                 className="animate-panel-in mt-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3 text-xs space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-[#0B0D10]">
                     Por que {st.name} é titular ({selectedSlotData.slot.label})
                   </span>
-                  <span className="rounded-full bg-[#0B0D10] px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
-                    Índice {br.total.toFixed(0)} · {br.slotSecurityLabel}
+                  <span className="rounded-full bg-[#0B0D10] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {br.slotSecurityLabel}
                   </span>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-3">
                   <div className="rounded-lg bg-white p-2 ring-1 ring-black/[0.05]">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      Na bola (55%)
+                      Desempenho (Nota)
                     </div>
                     <div className="mt-0.5 font-bold tabular-nums text-slate-900">
-                      {br.techPts.toFixed(1)} pts · Nota {st.avgRating != null ? st.avgRating.toFixed(2).replace(".", ",") : "—"}
+                      {st.avgRating != null ? `Nota ${st.avgRating.toFixed(2).replace(".", ",")}` : "Sem nota oficial"}
                     </div>
                   </div>
                   <div className="rounded-lg bg-white p-2 ring-1 ring-black/[0.05]">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      Ritmo &amp; lastro (35%)
+                      Minutos em campo
                     </div>
                     <div className="mt-0.5 font-bold tabular-nums text-slate-900">
-                      {br.volumePts.toFixed(1)} pts · {formatPlayerMinutesSummary(st)}
+                      {formatPlayerMinutesSummary(st)}
                     </div>
                   </div>
                   <div className="rounded-lg bg-white p-2 ring-1 ring-black/[0.05]">
@@ -933,8 +966,8 @@ export function SquadPitchView({
                       Disputa na vaga
                     </div>
                     <div className="mt-0.5 font-semibold text-slate-800">
-                      {reserve && resBr
-                        ? `Supera ${shortDisplayName(reserve.name)} (${br.total.toFixed(0)} × ${resBr.total.toFixed(0)})`
+                      {reserve
+                        ? `À frente de ${shortDisplayName(reserve.name)}`
                         : br.slotVerdict}
                     </div>
                   </div>
@@ -959,7 +992,9 @@ export function SquadPitchView({
         </div>
 
         {/* Right Column: Positional Depth Matrix */}
-        <div className="space-y-5 lg:col-span-5">
+        <div className={`space-y-5 lg:col-span-5 ${
+          mobilePanel === "matrix" ? "block" : "hidden lg:block"
+        }`}>
           <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -980,54 +1015,21 @@ export function SquadPitchView({
               </div>
             </div>
 
-            {/* 4-Pillars Summary Strip */}
-            <div className="mt-3 space-y-2 rounded-xl bg-slate-50/90 px-3 py-2.5 text-xs text-slate-700 ring-1 ring-black/[0.04]">
-              <div>
-                {deficitPositionsCount > 0 ? (
-                  <span>
-                    <strong className="font-semibold text-red-700 tabular-nums">
-                      {deficitPositionsCount}{" "}
-                      {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
-                    </strong>{" "}
-                    do mínimo recomendado para a Série B.
-                  </span>
-                ) : (
-                  <span className="font-medium text-emerald-800">
-                    Todos os setores atingiram o mínimo quantitativo recomendado.
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span
-                  title="Zagueiro, volante e centroavante: setores de maior desgaste físico e cartões que precisam de pelo menos 3 opções confiáveis."
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset tabular-nums ${
-                    centralAxisStatus.shielded === centralAxisStatus.total
-                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                      : "bg-amber-50 text-amber-800 ring-amber-200"
-                  }`}
-                >
-                  Miolo (ZAG/VOL/ATA): {centralAxisStatus.shielded}/{centralAxisStatus.total} ok
+            {/* Clean Deficit Summary Strip */}
+            <div className="mt-3 rounded-xl bg-slate-50/90 px-3 py-2.5 text-xs text-slate-700 ring-1 ring-black/[0.04]">
+              {deficitPositionsCount > 0 ? (
+                <span>
+                  <strong className="font-semibold text-red-700 tabular-nums">
+                    {deficitPositionsCount}{" "}
+                    {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
+                  </strong>{" "}
+                  do mínimo recomendado para a Série B. Clique em um setor para abrir o diagnóstico.
                 </span>
-                {totalVersatilePlayers > 0 && (
-                  <span
-                    title="Atletas que atuam em mais de uma posição e ajudam a cobrir ausências."
-                    className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-slate-700 ring-1 ring-black/[0.08] tabular-nums"
-                  >
-                    Polivalentes: {totalVersatilePlayers}
-                  </span>
-                )}
-                <span
-                  title="Meta saudável na Série B: 4 a 6 jovens da Base Sub-20 na rotação do elenco."
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset tabular-nums ${
-                    youthCount >= 4
-                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                      : "bg-slate-100 text-slate-700 ring-slate-200"
-                  }`}
-                >
-                  Base Sub-20: {youthCount}/4–6
+              ) : (
+                <span className="font-medium text-emerald-800">
+                  Todos os setores atingiram o mínimo quantitativo recomendado. Clique em um setor para ver detalhes.
                 </span>
-              </div>
+              )}
             </div>
 
             {/* 7 Position Rows */}
@@ -1036,8 +1038,6 @@ export function SquadPitchView({
                 const gap = gapByPosition.get(pos);
                 const posPlayers = analysis.players.filter((p) => p.primaryPosition === pos);
                 const currentCount = gap?.totalPlayers ?? posPlayers.length;
-                const posYouthCount = posPlayers.filter((p) => p.youthPromoted).length;
-                const versatileCover = versatilityByPosition.get(pos) ?? [];
                 const recommended = RECOMMENDED_DEPTH[pos];
                 const missing = Math.max(0, recommended - currentCount);
 
@@ -1117,8 +1117,6 @@ export function SquadPitchView({
                         </div>
                         <span className="shrink-0 text-[11px] font-medium text-slate-600 tabular-nums">
                           {statusText}
-                          {posYouthCount > 0 ? ` · ${posYouthCount} base` : ""}
-                          {versatileCover.length > 0 ? ` · +${versatileCover.length} poliv.` : ""}
                         </span>
                       </div>
                     </button>

@@ -7,7 +7,6 @@ import {
   Check,
   Crosshair,
   Database,
-  Eye,
   GitCompare,
   Info,
   LayoutList,
@@ -16,6 +15,7 @@ import {
   RotateCcw,
   Scale,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
@@ -268,6 +268,7 @@ export function ScoutingRadarPage({
   onNotify,
 }: Props) {
   const { isAuthenticated, openAuthModal } = useAuth();
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const initialUrlRef = useRef<ReturnType<typeof readInitialRadarUrlFilters> | null>(null);
   if (initialUrlRef.current === null) {
     initialUrlRef.current = readInitialRadarUrlFilters(initialPosition, initialPreset);
@@ -693,6 +694,283 @@ export function ScoutingRadarPage({
         </button>
       </div>
 
+      {/* Mobile Compact Search + Filter Drawer Trigger (< md) */}
+      <div className="space-y-2.5 md:hidden">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              aria-label="Buscar jogador por nome"
+              maxLength={80}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Buscar jogador por nome..."
+              className="min-h-[42px] w-full rounded-xl bg-white py-2 pr-8 pl-9 text-xs font-medium text-[#0B0D10] ring-1 ring-black/[0.08] placeholder:text-slate-400 focus-visible:ring-[#D91E2A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+            />
+            {searchInput.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput("");
+                  setDebouncedSearch("");
+                }}
+                aria-label="Limpar busca por nome"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {(() => {
+            const activeCount =
+              (marketScope !== "ALL" ? 1 : 0) +
+              (position !== "" ? 1 : 0) +
+              (currentClubName !== "" ? 1 : 0) +
+              (profile !== "BALANCED" ? 1 : 0) +
+              (sortBy !== "FIT_SCORE" ? 1 : 0);
+            return (
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(true)}
+                aria-label="Abrir filtros do Radar"
+                className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[#0B0D10] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Filtros</span>
+                {activeCount > 0 && (
+                  <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#D91E2A] px-1 text-[10px] font-bold text-white tabular-nums">
+                    {activeCount}
+                  </span>
+                )}
+              </button>
+            );
+          })()}
+        </div>
+
+        {/* Active Filter Chips (Horizontal Scrollable) */}
+        {(marketScope !== "ALL" ||
+          position !== "" ||
+          currentClubName !== "" ||
+          profile !== "BALANCED" ||
+          sortBy !== "FIT_SCORE") && (
+          <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
+            {marketScope !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setMarketScope("ALL")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
+              >
+                <span>{MARKET_SCOPES.find((s) => s.id === marketScope)?.label ?? marketScope}</span>
+                <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
+              </button>
+            )}
+            {position !== "" && (
+              <button
+                type="button"
+                onClick={() => setPosition("")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
+              >
+                <span>{position}</span>
+                <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
+              </button>
+            )}
+            {currentClubName !== "" && (
+              <button
+                type="button"
+                onClick={() => setCurrentClubName("")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
+              >
+                <span className="max-w-[120px] truncate">{currentClubName}</span>
+                <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
+              </button>
+            )}
+            {profile !== "BALANCED" && (
+              <button
+                type="button"
+                onClick={() => onProfileChange("BALANCED")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-[#D91E2A] ring-1 ring-red-600/20"
+              >
+                <span>{SCOUTING_PROFILE_META[profile].shortLabel}</span>
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            {sortBy !== "FIT_SCORE" && (
+              <button
+                type="button"
+                onClick={() => setSortBy("FIT_SCORE")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
+              >
+                <span>Ord.: {sortBy}</span>
+                <X className="h-3 w-3 text-slate-400" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Filter Bottom Sheet Drawer */}
+      {mobileFiltersOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filtros do Radar de Mercado"
+          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[2px] md:hidden"
+          onClick={() => setMobileFiltersOpen(false)}
+        >
+          <div
+            className="animate-sheet-in w-full max-h-[88vh] overflow-y-auto rounded-t-2xl bg-white p-4 pb-safe shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#0B0D10]">Filtros do Radar</h2>
+                <p className="text-[11px] text-slate-500">
+                  Combine competição, perfil, clube e posição
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                aria-label="Fechar filtros"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Competição
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {MARKET_SCOPES.map((scope) => {
+                    const active = marketScope === scope.id;
+                    return (
+                      <button
+                        key={scope.id}
+                        type="button"
+                        onClick={() => setMarketScope(scope.id)}
+                        className={`rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? "bg-[#0B0D10] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {scope.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Perfil de busca (FitScore)
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {PROFILES.map((p) => {
+                    const meta = SCOUTING_PROFILE_META[p];
+                    const active = profile === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => onProfileChange(p)}
+                        className={`rounded-xl px-2 py-2 text-center text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? "bg-[#D91E2A] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {meta.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Posição
+                </label>
+                <select
+                  aria-label="Posição buscada"
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value as Position | "")}
+                  className="min-h-[42px] w-full rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
+                >
+                  <option value="">Todas posições</option>
+                  {(Object.keys(POSITION_LABELS) as Position[]).map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos} — {POSITION_LABELS[pos]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Clube atual
+                </label>
+                <ClubSearchCombobox
+                  clubs={data?.availableClubs ?? []}
+                  value={currentClubName}
+                  onChange={setCurrentClubName}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Ordenar por
+                </label>
+                <select
+                  aria-label="Ordenar resultados por"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as RadarSortBy)}
+                  className="min-h-[42px] w-full rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
+                >
+                  <option value="FIT_SCORE">Relevância (liga + Fit)</option>
+                  <option value="FIT_SCORE_PURE">FitScore puro</option>
+                  <option value="AVG_RATING">Maior Nota</option>
+                  <option value="MINUTES">Minutagem</option>
+                  <option value="GOAL_CONTRIBUTIONS">G + A</option>
+                  <option value="YOUNGEST">Mais Jovem</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  handleResetFilters();
+                  setMobileFiltersOpen(false);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Limpar
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#D91E2A] px-4 py-2 text-xs font-bold text-white hover:bg-[#B91C26] cursor-pointer"
+              >
+                Ver resultados
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Scope + Profile + Toolbar (md+) */}
+      <div className="hidden space-y-3 md:block">
       {/* Scope + Compact Profile Row (1 Clean Line) */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div
@@ -858,6 +1136,7 @@ export function ScoutingRadarPage({
           </div>
         </div>
       </Card>
+      </div>
 
       {error && (
         <div
@@ -980,7 +1259,7 @@ export function ScoutingRadarPage({
 
       {/* Clean Modern Scouting Cards (FotMob / SciSports / Linear) */}
       {viewMode === "list" && (
-      <div className="grid gap-3.5">
+      <div className="grid min-w-0 gap-3.5">
         {items.map((player, index) => {
           const matchedViaSecondary =
             Boolean(position) &&
@@ -997,25 +1276,22 @@ export function ScoutingRadarPage({
                 : null;
 
           const keyMetrics = getPositionCardMetrics(player).slice(0, 3);
-          const squadAdj = player.breakdown.squadFitAdjustment;
-          const hasSquadAdj = Math.abs(squadAdj) >= 0.05;
           const isSelectedH2H = selectedForH2H.some(
             (item) => item.playerId === player.playerId
           );
 
           const deltaMin = formatInlineDelta(player.deltaMinutesPct, "% min");
           const deltaAge = formatInlineDelta(player.deltaAge, " anos", true);
-          const deltaProd = formatInlineDelta(player.deltaProductionScore, " prod", false, 1);
-          const inlineDeltas = [deltaMin, deltaAge, deltaProd].filter(
+          const inlineDeltas = [deltaMin, deltaAge].filter(
             (d): d is { text: string; toneClass: string } => d !== null
           );
 
           return (
             <Card
               key={player.playerId}
-              className="p-4 sm:p-5 transition-[box-shadow,ring-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:ring-black/[0.11] hover:shadow-[0_4px_14px_rgba(0,0,0,0.04)]"
+              className="min-w-0 overflow-hidden p-4 sm:p-5 transition-[box-shadow,ring-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:ring-black/[0.11] hover:shadow-[0_4px_14px_rgba(0,0,0,0.04)]"
             >
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_285px_276px] lg:items-center">
+              <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_285px_276px] lg:items-center">
                 {/* Left Column: Rank + Circular Avatar + Name + Subtitle + 1-Line Verdict + Discreet Badges */}
                 <div className="flex min-w-0 items-start gap-3.5">
                   <div className="flex shrink-0 items-center gap-2 pt-0.5">
@@ -1048,7 +1324,13 @@ export function ScoutingRadarPage({
                         </button>
                       </h2>
                       <SquadRoleBadge role={player.squadRoleTag} />
-                      {player.opportunityTag ? (
+                      {(player.injuryCountRecent ?? 0) >= 2 ? (
+                        <MedicalRiskBadge
+                          injuryCountRecent={player.injuryCountRecent}
+                          lastInjuryReason={player.lastInjuryReason}
+                          lastInjuryDate={player.lastInjuryDate}
+                        />
+                      ) : player.opportunityTag ? (
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${getOpportunityTagClasses(
                             player.opportunityTag
@@ -1056,15 +1338,6 @@ export function ScoutingRadarPage({
                         >
                           {player.opportunityTag}
                         </span>
-                      ) : (
-                        <ShortlistBadge status={player.shortlistStatus} />
-                      )}
-                      {(player.injuryCountRecent ?? 0) >= 2 ? (
-                        <MedicalRiskBadge
-                          injuryCountRecent={player.injuryCountRecent}
-                          lastInjuryReason={player.lastInjuryReason}
-                          lastInjuryDate={player.lastInjuryDate}
-                        />
                       ) : player.recentlyTransferred ? (
                         <RecentlyTransferredBadge
                           recentlyTransferred={player.recentlyTransferred}
@@ -1076,7 +1349,9 @@ export function ScoutingRadarPage({
                         <span className="inline-flex items-center rounded-full bg-emerald-50/90 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
                           {contractPill}
                         </span>
-                      ) : null}
+                      ) : (
+                        <ShortlistBadge status={player.shortlistStatus} />
+                      )}
                     </div>
 
                     {/* Clean Metadata Subtitle */}
@@ -1111,12 +1386,12 @@ export function ScoutingRadarPage({
                 </div>
 
                 {/* Center Column: 3 Open Inline Key Metrics (no bordered boxes) */}
-                <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-2">
+                <div className="grid min-w-0 grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-2">
                   {keyMetrics.map((metric) => (
                     <div
                       key={metric.label}
                       title={metric.tooltip}
-                      className="flex flex-col justify-center px-2.5 first:pl-0 lg:first:pl-3"
+                      className="flex min-w-0 flex-col justify-center px-2 first:pl-0 sm:px-2.5 lg:first:pl-3"
                     >
                       <MetricLabel
                         label={metric.label}
@@ -1138,52 +1413,33 @@ export function ScoutingRadarPage({
                 </div>
 
                 {/* Right Column: Circular FitScore + 1 Primary CTA + 3 Compact Ghost Actions */}
-                <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-3">
-                  <div className="flex flex-col items-center gap-1">
+                <div className="flex min-w-0 items-center justify-between gap-2.5 border-t border-slate-100 pt-3 lg:border-t-0 lg:border-l lg:border-slate-100 lg:pt-0 lg:pl-3">
+                  <div className="flex flex-col items-center">
                     <FitScoreBadge
                       score={player.fitScore}
                       label="FIT"
                       tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
                     />
-                    {hasSquadAdj && (
-                      <span
-                        className={`text-[10px] font-semibold tabular-nums ${
-                          squadAdj > 0 ? "text-emerald-700" : "text-amber-700"
-                        }`}
-                      >
-                        {squadAdj > 0 ? "+" : ""}
-                        {squadAdj.toFixed(1)} elenco
-                      </span>
-                    )}
                   </div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <button
                       type="button"
                       onClick={() => onComparePlayer(player.playerId, position)}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0B0D10] px-3 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0B0D10] px-3 py-2 text-xs font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
                     >
                       <GitCompare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       Comparar
                     </button>
 
-                    <div className="flex items-center justify-between gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setQuickViewPlayerId(player.playerId)}
-                        title="Abrir resumo rápido"
-                        className="inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold text-slate-600 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] hover:bg-slate-100 hover:text-[#0B0D10] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
-                      >
-                        <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>Resumo</span>
-                      </button>
+                    <div className="grid grid-cols-2 gap-1.5">
 
                       <button
                         type="button"
                         disabled={savingId === player.playerId}
                         onClick={() => handleSaveShortlist(player)}
                         title={player.shortlistStatus ? "Atualizar na shortlist" : "Salvar na shortlist"}
-                        className={`inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                        className={`inline-flex min-h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                           player.shortlistStatus
                             ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                             : "text-slate-600 hover:bg-slate-100 hover:text-[#0B0D10]"
@@ -1202,7 +1458,7 @@ export function ScoutingRadarPage({
                         onClick={() => handleToggleH2H(player)}
                         aria-pressed={isSelectedH2H}
                         title={isSelectedH2H ? "Remover do comparador A×B" : "Adicionar ao comparador A×B"}
-                        className={`inline-flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-1 py-1 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                        className={`inline-flex min-h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                           isSelectedH2H
                             ? "bg-red-50 text-[#D91E2A] ring-1 ring-inset ring-red-600/20"
                             : "text-slate-600 hover:bg-slate-100 hover:text-[#0B0D10]"
@@ -1286,7 +1542,7 @@ export function ScoutingRadarPage({
         <div
           role="region"
           aria-label="Seleção de finalistas para comparativo A×B"
-          className="no-print fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-xl lg:left-68"
+          className="no-print fixed right-3 bottom-16 left-3 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-xl lg:right-4 lg:bottom-4 lg:left-68"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">

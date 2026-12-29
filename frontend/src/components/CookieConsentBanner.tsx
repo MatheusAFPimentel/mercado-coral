@@ -21,7 +21,7 @@ export function CookieConsentBanner({
     <aside
       role="region"
       aria-label="Aviso de cookies e privacidade"
-      className="no-print animate-panel-in fixed right-4 bottom-4 left-4 z-40 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:left-auto"
+      className="no-print animate-panel-in fixed right-4 bottom-16 left-4 z-40 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:left-auto lg:bottom-4"
     >
       <div className="flex items-start gap-3">
         <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0B0D10]">
@@ -31,7 +31,7 @@ export function CookieConsentBanner({
           <p className="text-xs font-semibold text-[#0B0D10]">Privacidade &amp; Cookies</p>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
             Usamos cookies opcionais de métricas (GA4) apenas com seu consentimento para melhorar o
-            ScoutCoral.{" "}
+            Mercado Coral.{" "}
             <button
               type="button"
               onClick={onOpenPrivacy}

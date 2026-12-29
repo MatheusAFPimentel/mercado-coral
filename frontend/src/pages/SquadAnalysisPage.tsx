@@ -37,7 +37,6 @@ import {
   MetricLabel,
   MinutesBar,
   PriorityBadge,
-  SalaryTierPips,
   YouthPromotedBadge,
 } from "../components/UiPrimitives";
 import { formatDecimalPtBr } from "../utils/modernKpis";
@@ -237,97 +236,115 @@ export function SquadAnalysisPage({
     { id: "pitch", label: "Campinho & Profundidade" },
     { id: "gaps", label: "Carências por Setor" },
     { id: "players", label: `Elenco Atual (${analysis.squadSize})` },
-    { id: "needs", label: `Metas de Contratação (${analysis.configuredNeeds.length})` },
+    ...(isAdmin
+      ? [{ id: "needs" as const, label: `Metas de Contratação (${analysis.configuredNeeds.length})` }]
+      : []),
   ];
 
   return (
     <div className="space-y-5">
-      {/* Page Title */}
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-[#0B0D10] sm:text-3xl">
+      {/* Page Title + Fan-Friendly Editorial Subtitle */}
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-xl font-extrabold tracking-tight text-[#0B0D10] sm:text-3xl">
           Raio-X do Elenco — {analysis.club.name}
         </h1>
-        <p className="mt-0.5 text-sm text-slate-600">
-          Diagnóstico do elenco para a temporada 2027.
+        <p className="text-xs text-slate-600 sm:text-sm">
+          Como está o grupo para a temporada 2027, onde faltam peças e quem tem ritmo de jogo.
         </p>
       </div>
 
-      {/* 3 Clean KPIs in Barlow Condensed (.font-display) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {/* Compact 3-Column KPI Strip (Compact on Mobile, Spacious on Desktop) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {/* KPI 1: Posições Urgentes */}
         <button
           type="button"
           onClick={() => setActiveSubTab("gaps")}
           aria-label={`Ver ${highGaps} posições urgentes para reforçar`}
-          className={`group rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+          className={`group rounded-2xl p-3 sm:p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
             highGaps > 0
-              ? "bg-red-50/55 ring-1 ring-red-600/20 hover:bg-red-50/90 hover:ring-red-600/35"
+              ? "bg-red-50/70 ring-1 ring-red-600/20 hover:bg-red-50 hover:ring-red-600/35"
               : "bg-white ring-1 ring-black/[0.06] hover:ring-black/[0.12]"
           }`}
         >
           <div className="flex items-center justify-between text-[#D91E2A]">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">
-              Posições Urgentes
+            <span className="text-[10px] font-bold uppercase tracking-wider sm:text-[11px]">
+              <span className="sm:hidden">Carências</span>
+              <span className="hidden sm:inline">Posições Urgentes</span>
             </span>
-            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <ShieldAlert className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
           </div>
-          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#D91E2A]">
+          <p className="font-display mt-1 text-2xl font-extrabold leading-none tabular-nums text-[#D91E2A] sm:mt-1.5 sm:text-3xl">
             {highGaps}
           </p>
-          <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 group-hover:underline">
-            <span>Ver onde reforçar</span>
-            <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 group-hover:underline sm:text-xs">
+            <span className="truncate">Ver setores</span>
+            <ArrowRight className="hidden h-3 w-3 transition-transform group-hover:translate-x-0.5 sm:inline" aria-hidden="true" />
           </p>
         </button>
 
-        {/* KPI 3: Elenco Atual */}
-        <Card className="p-4">
+        {/* KPI 2: Elenco Atual */}
+        <Card className="p-3 sm:p-4">
           <div className="flex items-center justify-between text-slate-600">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Elenco Atual</span>
-            <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <span className="text-[10px] font-bold uppercase tracking-wider sm:text-[11px]">
+              Elenco
+            </span>
+            <Users className="hidden h-4 w-4 text-slate-500 sm:block" aria-hidden="true" />
           </div>
-          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
+          <p className="font-display mt-1 text-2xl font-extrabold leading-none tabular-nums text-[#0B0D10] sm:mt-1.5 sm:text-3xl">
             {analysis.squadSize}
           </p>
-          <p className="mt-1 text-xs font-medium tabular-nums text-slate-600">
-            {proCount} prof. · {youthCount} base
-            {analysis.averageAge != null ? ` · Média ${formatDecimalPtBr(analysis.averageAge, 1)} anos` : ""}
+          <p className="mt-1 truncate text-[11px] font-medium tabular-nums text-slate-600 sm:text-xs">
+            {proCount} prof · {youthCount} base
+            {analysis.averageAge != null ? (
+              <span className="hidden sm:inline">
+                {" "}· Média {formatDecimalPtBr(analysis.averageAge, 1)} anos
+              </span>
+            ) : null}
           </p>
         </Card>
 
         {/* KPI 3: Nota do Elenco */}
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2 text-slate-600">
-            <MetricLabel
-              label="Nota do Elenco"
-              tooltip={`Média oficial (0–10) ponderada por minutos jogados em 2026 (apenas atletas com amostra ≥ 450'). Métricas base da API-Football: ações ofensivas, defensivas, passes e disciplina. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
-              className="text-[11px] font-semibold uppercase tracking-wider"
-            />
-            <Star className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+        <Card className="p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-slate-600">
+            <span className="sm:hidden">
+              <MetricLabel
+                label="Nota"
+                tooltip={`Média oficial (0–10) ponderada por minutos jogados em 2026 (apenas atletas com amostra ≥ 450'). Métricas base da API-Football: ações ofensivas, defensivas, passes e disciplina. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
+                className="text-[10px] font-bold uppercase tracking-wider"
+              />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <MetricLabel
+                label="Nota do Elenco"
+                tooltip={`Média oficial (0–10) ponderada por minutos jogados em 2026 (apenas atletas com amostra ≥ 450'). Métricas base da API-Football: ações ofensivas, defensivas, passes e disciplina. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
+                className="text-[11px] font-bold uppercase tracking-wider"
+              />
+            </span>
+            <Star className="hidden h-4 w-4 shrink-0 text-amber-500 sm:block" aria-hidden="true" />
           </div>
-          <p className="font-display mt-1.5 text-3xl font-bold leading-none tabular-nums text-[#0B0D10]">
+          <p className="font-display mt-1 text-2xl font-extrabold leading-none tabular-nums text-[#0B0D10] sm:mt-1.5 sm:text-3xl">
             {analysis.averageRating != null ? formatDecimalPtBr(analysis.averageRating, 2) : "—"}
           </p>
           {medicalAlertCount > 0 ? (
-            <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-rose-700">
-              <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>
-                DM: {medicalAlertCount} {medicalAlertCount === 1 ? "atleta" : "atletas"} em atenção
+            <p className="mt-1 inline-flex items-center gap-1 truncate text-[11px] font-semibold tabular-nums text-rose-700 sm:text-xs">
+              <Activity className="hidden h-3 w-3 shrink-0 sm:inline" aria-hidden="true" />
+              <span className="truncate">
+                {medicalAlertCount} em atenção DM
               </span>
             </p>
           ) : (
-            <p className="mt-1 text-xs tabular-nums text-slate-600">
-              {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} com amostra ≥ 450&apos;
+            <p className="mt-1 truncate text-[11px] tabular-nums text-slate-600 sm:text-xs">
+              {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} ≥ 450&apos;
             </p>
           )}
         </Card>
       </div>
 
-      {/* 4 Clean Underline Sub-Tabs with Coral Indicator */}
+      {/* Horizontal Scrollable Sub-Tabs (No Awkward Wrapping on Mobile) */}
       <div
         role="tablist"
         aria-label="Seções do Raio-X do Elenco"
-        className="flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-200"
+        className="no-scrollbar flex flex-nowrap gap-x-5 overflow-x-auto border-b border-slate-200 sm:gap-x-6"
       >
         {subTabs.map((tab) => {
           const selected = activeSubTab === tab.id;
@@ -340,7 +357,7 @@ export function SquadAnalysisPage({
               aria-selected={selected}
               aria-controls={`squad-panel-${tab.id}`}
               onClick={() => setActiveSubTab(tab.id)}
-              className={`-mb-px border-b-2 pb-2.5 pt-1 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:text-sm ${
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] sm:text-sm ${
                 selected
                   ? "border-[#D91E2A] text-[#0B0D10]"
                   : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900"
@@ -530,7 +547,7 @@ export function SquadAnalysisPage({
                   <div
                     role="group"
                     aria-label="Filtrar elenco por origem"
-                    className="inline-flex gap-0.5 rounded-xl bg-slate-200/60 p-1"
+                    className="no-scrollbar inline-flex max-w-full flex-nowrap gap-0.5 overflow-x-auto rounded-xl bg-slate-200/60 p-1"
                   >
                     {(
                       [
@@ -546,7 +563,7 @@ export function SquadAnalysisPage({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setOriginFilter(opt.id)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                          className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                             active
                               ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                               : "text-slate-600 hover:text-[#0B0D10]"
@@ -610,7 +627,92 @@ export function SquadAnalysisPage({
                   : "Nenhum atleta encontrado para o filtro selecionado."}
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Mobile Compact Player List (< md) — Zero Horizontal Overflow */}
+                <div className="divide-y divide-slate-100 md:hidden">
+                  {filteredPlayers.map((player) => (
+                    <div key={player.playerId} className="space-y-2.5 p-3.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B0D10] text-xs font-bold tabular-nums text-white">
+                            {player.shirtNumber ?? "–"}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-sm font-bold text-[#0B0D10]">
+                                {player.name}
+                              </span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-800">
+                                {player.primaryPosition}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                              {player.age !== null ? `${player.age} anos · ` : ""}
+                              {player.competitionName}
+                              {player.preferredFoot ? ` · ${player.preferredFoot === "LEFT" ? "Canhoto" : player.preferredFoot === "RIGHT" ? "Destro" : "Ambidestro"}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <DataConfidenceBadge
+                          confidence={player.dataConfidence}
+                          source={player.dataSource}
+                          note={player.sourceNote}
+                          labelOverride={
+                            player.dataConfidence === "OFFICIAL"
+                              ? "Anunciado"
+                              : player.dataConfidence === "NEWS_RUMOR"
+                                ? "Imprensa"
+                                : undefined
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <MinutesBar pct={player.hasOfficialStats ? player.minutesPct : null} />
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3 text-xs tabular-nums text-slate-700">
+                          <span>
+                            <strong className="text-[#0B0D10]">
+                              {player.hasOfficialStats && player.matchesPlayed !== null ? player.matchesPlayed : "—"}
+                            </strong>{" "}
+                            J
+                          </span>
+                          <span>
+                            <strong className="text-[#0B0D10]">
+                              {player.hasOfficialStats && player.goalsPer90 !== null ? formatDecimalPtBr(player.goalsPer90, 2) : "—"}
+                            </strong>{" "}
+                            G/90
+                          </span>
+                          <span>
+                            <strong className="text-[#0B0D10]">
+                              {player.hasOfficialStats && player.assistsPer90 !== null ? formatDecimalPtBr(player.assistsPer90, 2) : "—"}
+                            </strong>{" "}
+                            A/90
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <YouthPromotedBadge youthPromoted={player.youthPromoted} note={player.sourceNote} />
+                        <MedicalRiskBadge
+                          injuryCountRecent={player.injuryCountRecent}
+                          lastInjuryReason={player.lastInjuryReason}
+                          lastInjuryDate={player.lastInjuryDate}
+                        />
+                        {player.contractUntil !== null || player.availabilityStatus !== "ACTIVE" ? (
+                          <>
+                            <AvailabilityBadge status={player.availabilityStatus} />
+                            <ContractExpiryBadge monthsRemaining={player.contractMonthsRemaining} />
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Full Table (md+) */}
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                     <tr>
@@ -635,7 +737,6 @@ export function SquadAnalysisPage({
                           align="right"
                         />
                       </th>
-                      <th className="px-4 py-3">Prateleira</th>
                       <th className="px-4 py-3">Contrato</th>
                     </tr>
                   </thead>
@@ -745,9 +846,6 @@ export function SquadAnalysisPage({
                             : "—"}
                         </td>
                         <td className="px-4 py-3">
-                          <SalaryTierPips tier={player.salaryTierEstimate} />
-                        </td>
-                        <td className="px-4 py-3">
                           {player.contractUntil === null &&
                           player.availabilityStatus === "ACTIVE" ? (
                             <span className="text-xs text-slate-500 whitespace-nowrap">
@@ -766,7 +864,8 @@ export function SquadAnalysisPage({
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </Card>
         </section>

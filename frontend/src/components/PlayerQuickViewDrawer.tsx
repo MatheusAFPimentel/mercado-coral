@@ -160,7 +160,7 @@ export function PlayerQuickViewDrawer({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex justify-end"
+      className="no-print fixed inset-0 z-50 flex items-end justify-end sm:items-stretch"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-view-player-title"
@@ -169,11 +169,11 @@ export function PlayerQuickViewDrawer({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="animate-fade-in fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
+        className="animate-fade-in fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
       />
 
-      {/* Slide-over Panel */}
-      <aside className="animate-drawer-in relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl">
+      {/* Bottom Sheet on Mobile / Slide-over Panel on Desktop */}
+      <aside className="animate-sheet-in sm:animate-drawer-in relative z-10 flex max-h-[90vh] w-full flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl sm:h-full sm:max-h-full sm:max-w-xl sm:rounded-none sm:border-t-0 sm:border-l">
         {/* Sticky Header */}
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
           <div className="flex min-w-0 flex-1 items-start gap-3">
