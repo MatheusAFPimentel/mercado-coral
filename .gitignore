@@ -29,3 +29,5 @@ frontend/.vite/
 *.iml
 .DS_Store
 Thumbs.db
+.neon
+node_modules/

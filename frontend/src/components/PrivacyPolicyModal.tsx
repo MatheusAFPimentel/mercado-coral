@@ -69,7 +69,7 @@ export function PrivacyPolicyModal({
                 Política de Privacidade (LGPD)
               </h2>
               <p className="text-xs text-slate-600">
-                Transparência no tratamento de dados do ScoutCoral
+                Transparência no tratamento de dados do Mercado Coral
               </p>
             </div>
           </div>
@@ -88,7 +88,7 @@ export function PrivacyPolicyModal({
         {/* Scrollable Body */}
         <div className="space-y-4 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-slate-700">
           <p className="text-xs text-slate-600">
-            O <strong>ScoutCoral</strong> é um projeto independente (<em>Building in Public</em>)
+            O <strong>Mercado Coral</strong> é um projeto independente (<em>Building in Public</em>)
             comprometido com a Lei Geral de Proteção de Dados (<strong>LGPD — Lei nº 13.709/2018</strong>).
             Coletamos apenas o mínimo estritamente necessário.
           </p>
@@ -134,7 +134,7 @@ export function PrivacyPolicyModal({
             <p className="text-xs text-slate-600">
               Você tem direito a confirmar, corrigir ou solicitar a exclusão definitiva da sua conta
               e de todos os registros vinculados à sua shortlist a qualquer momento, entrando em
-              contato com o responsável pelo projeto pelo canal oficial do ScoutCoral.
+              contato com o responsável pelo projeto pelo canal oficial do Mercado Coral.
             </p>
           </section>
 

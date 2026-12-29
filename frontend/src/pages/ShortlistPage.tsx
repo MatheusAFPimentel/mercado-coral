@@ -718,7 +718,7 @@ export function ShortlistPage({
               </div>
               <div>
                 <div className="text-base font-bold text-slate-900">
-                  ScoutCoral — Minha Lista de Alvos ({clubName})
+                  Mercado Coral — Minha Lista de Alvos ({clubName})
                 </div>
                 <div className="text-xs text-slate-600">
                   Resumo dos alvos salvos para debate ({filteredItems.length} atletas)
@@ -798,7 +798,7 @@ export function ShortlistPage({
         <p className="border-t border-slate-200 pt-2 text-[10px] text-slate-500">
           {includePrivateInPdf
             ? "Documento confidencial: faixas salariais consultadas e pareceres são campos privados informados pelo usuário."
-            : "Documento executivo gerado pelo ScoutCoral sem exposição de notas privadas ou faixas salariais consultadas."}
+            : "Documento executivo gerado pelo Mercado Coral sem exposição de notas privadas ou faixas salariais consultadas."}
         </p>
       </section>
     </div>

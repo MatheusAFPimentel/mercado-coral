@@ -6,7 +6,7 @@ import type {
 import { POSITION_LABELS, POSITION_PLURAL_LABELS } from "../types/scout";
 import { formatDecimalPtBr } from "./modernKpis";
 
-const SIGNATURE = "ScoutCoral · dados públicos (não oficial)";
+const SIGNATURE = "Mercado Coral · dados públicos (não oficial)";
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {

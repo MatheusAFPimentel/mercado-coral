@@ -938,7 +938,7 @@ export function ScoutingRadarPage({
               Nenhum atleta de mercado sincronizado ainda
             </h2>
             <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-600">
-              No ScoutCoral nenhum dado fictício é exibido. Os atletas de outros clubes e suas
+              No Mercado Coral nenhum dado fictício é exibido. Os atletas de outros clubes e suas
               estatísticas oficiais aparecerão aqui assim que a base da temporada for sincronizada.
             </p>
           </Card>

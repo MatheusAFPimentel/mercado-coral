@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Shield, X } from "lucide-react";
 import { ApiError } from "../api/client";
+import type { AuthUser } from "../types/scout";
 import { useAuth, type AuthModalMode } from "../context/AuthContext";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
 interface Props {
   onSuccess?: (message: string) => void;
+  onAccountCreated?: (user: AuthUser) => void;
 }
 
-export function AuthModal({ onSuccess }: Props) {
+export function AuthModal({ onSuccess, onAccountCreated }: Props) {
   const {
     modalOpen,
     modalMode,
@@ -119,6 +121,7 @@ export function AuthModal({ onSuccess }: Props) {
         setName("");
         setPassword("");
         onSuccess?.(`Conta criada! Bem-vindo, ${createdUser.name}.`);
+        onAccountCreated?.(createdUser);
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -156,7 +159,7 @@ export function AuthModal({ onSuccess }: Props) {
                 id="auth-modal-title"
                 className="text-base font-bold tracking-tight text-slate-900"
               >
-                {modalMode === "login" ? "Entrar no ScoutCoral" : "Criar conta gratuita"}
+                {modalMode === "login" ? "Entrar no Mercado Coral" : "Criar conta gratuita"}
               </h2>
               <p className="text-xs text-slate-600">
                 Santa Cruz FC · Building in Public

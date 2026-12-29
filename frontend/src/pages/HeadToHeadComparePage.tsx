@@ -528,7 +528,7 @@ export function HeadToHeadComparePage({
             </div>
             <div>
               <div className="text-base font-bold text-slate-900">
-                ScoutCoral — Duelo de Números A × B
+                Mercado Coral — Duelo de Números A × B
               </div>
               <div className="text-xs text-slate-600">
                 Clube-alvo: <strong>{targetClub.name}</strong> ({targetClub.state}) · Perfil:{" "}

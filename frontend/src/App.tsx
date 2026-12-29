@@ -19,6 +19,7 @@ import {
 } from "./components/AppShell";
 import { AuthModal } from "./components/AuthModal";
 import { NotFoundPage } from "./components/NotFoundPage";
+import { OnboardingGuideModal } from "./components/OnboardingGuideModal";
 import { PrivacyPolicyModal } from "./components/PrivacyPolicyModal";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { SquadAnalysisPage } from "./pages/SquadAnalysisPage";
@@ -111,6 +112,23 @@ function toAppError(err: unknown): AppErrorState {
 }
 
 const VALID_POSITIONS = new Set<Position>(["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"]);
+const PAGE_GUIDE_STORAGE_PREFIX = "scoutcoral:page-guide-seen:v1:";
+
+function hasSeenPageGuide(tab: AppTab): boolean {
+  try {
+    return window.localStorage.getItem(`${PAGE_GUIDE_STORAGE_PREFIX}${tab}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPageGuideSeen(tab: AppTab): void {
+  try {
+    window.localStorage.setItem(`${PAGE_GUIDE_STORAGE_PREFIX}${tab}`, "1");
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
 const VALID_PROFILES = new Set<ScoutingProfile>([
   "BALANCED",
   "WIN_NOW",
@@ -207,6 +225,10 @@ function AppContent() {
     invalidPath: string;
   }>(() => detectNotFoundRoute());
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState<boolean>(
+    () => !detectNotFoundRoute().isNotFound && !hasSeenPageGuide(initialUrl.tab)
+  );
+  const [guideWelcomeName, setGuideWelcomeName] = useState<string | null>(null);
   const [cookieConsent, setCookieConsentState] = useState<CookieConsentStatus | null>(() =>
     getCookieConsent()
   );
@@ -347,6 +369,15 @@ function AppContent() {
     setNotFoundState({ isNotFound: false, invalidPath: "" });
     setActiveTab("squad");
   }, []);
+
+  // Open page-specific guide on the first visit to each page
+  useEffect(() => {
+    if (notFoundState.isNotFound) return;
+    if (!hasSeenPageGuide(activeTab)) {
+      setGuideWelcomeName(null);
+      setGuideOpen(true);
+    }
+  }, [activeTab, notFoundState.isNotFound]);
 
   // Sync active tab and comparison identifiers with URL query string, preserving Radar params
   useEffect(() => {
@@ -597,6 +628,10 @@ function AppContent() {
         user={user}
         onOpenAuth={() => openAuthModal({ mode: "login" })}
         onLogout={handleLogout}
+        onOpenGuide={() => {
+          setGuideWelcomeName(null);
+          setGuideOpen(true);
+        }}
         onOpenPrivacy={() => setPrivacyModalOpen(true)}
         error={error}
         toast={toast}
@@ -730,7 +765,25 @@ function AppContent() {
         </Suspense>
       </AppShell>
 
-      <AuthModal onSuccess={showToast} />
+      <AuthModal
+        onSuccess={showToast}
+        onAccountCreated={(createdUser) => {
+          setGuideWelcomeName(createdUser.name);
+          setGuideOpen(true);
+        }}
+      />
+      <OnboardingGuideModal
+        open={guideOpen}
+        activeTab={activeTab}
+        welcomeName={guideWelcomeName}
+        isAuthenticated={isAuthenticated}
+        onClose={() => {
+          markPageGuideSeen(activeTab);
+          setGuideOpen(false);
+          setGuideWelcomeName(null);
+        }}
+        onOpenRegister={() => openAuthModal({ mode: "register" })}
+      />
       <PrivacyPolicyModal
         open={privacyModalOpen}
         consentStatus={cookieConsent}

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Compass,
+  HelpCircle,
   LogIn,
   LogOut,
   User as UserIcon,
@@ -29,6 +30,7 @@ interface Props {
   user: AuthUser | null;
   onOpenAuth: () => void;
   onLogout: () => void;
+  onOpenGuide: () => void;
   onOpenPrivacy: () => void;
   error: AppErrorState | null;
   toast: string | null;
@@ -92,6 +94,7 @@ export function AppShell({
   user,
   onOpenAuth,
   onLogout,
+  onOpenGuide,
   onOpenPrivacy,
   error,
   toast,
@@ -123,7 +126,7 @@ export function AppShell({
               <TricolorMonogram size="md" />
               <div className="min-w-0">
                 <span className="font-display block text-xl font-bold tracking-tight text-white leading-none">
-                  ScoutCoral
+                  Mercado Coral
                 </span>
                 <p className="mt-1 truncate text-xs text-slate-400">
                   Raio-X Independente
@@ -260,7 +263,16 @@ export function AppShell({
             <p className="mt-3 text-center text-[10px] leading-snug text-slate-400">
               Projeto independente da torcida · Dados públicos, não oficial.
             </p>
-            <div className="mt-1.5 text-center">
+            <div className="mt-2 flex items-center justify-center gap-3 text-center">
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 underline-offset-2 transition hover:text-white hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded"
+              >
+                <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                Como usar
+              </button>
+              <span className="text-slate-600" aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={onOpenPrivacy}
@@ -296,37 +308,48 @@ export function AppShell({
                 <TricolorMonogram size="sm" />
               </div>
               <span className="truncate text-sm font-bold tracking-tight text-slate-900">
-                <span className="font-display text-base">ScoutCoral</span>{" "}
+                <span className="font-display text-base">Mercado Coral</span>{" "}
                 <span className="font-normal text-slate-400">·</span>{" "}
                 <span className="text-[#D91E2A]">{clubName}</span>
               </span>
             </div>
 
-            {user ? (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className="max-w-[96px] truncate rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800">
-                  {firstName}
-                </span>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  aria-label="Sair da conta"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sair
-                </button>
-              </div>
-            ) : (
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={onOpenAuth}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0B0D10] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                onClick={onOpenGuide}
+                title="Como usar o Mercado Coral"
+                aria-label="Como usar o Mercado Coral"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
               >
-                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                Entrar
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-            )}
+              {user ? (
+                <>
+                  <span className="max-w-[96px] truncate rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800">
+                    {firstName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    aria-label="Sair da conta"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sair
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0B0D10] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  Entrar
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Line 2: 3 Compact Equal Navigation Steps */}
@@ -404,13 +427,23 @@ export function AppShell({
           {/* Mobile-only discreet footer note */}
           <footer className="no-print mt-8 border-t border-slate-200/80 pt-3 text-center text-[11px] text-slate-500 lg:hidden">
             <p>Building in Public · Dados reais (API-Football), nenhuma métrica inventada.</p>
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
-              className="mt-1 font-medium text-slate-600 underline underline-offset-2 hover:text-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] rounded"
-            >
-              Privacidade (LGPD)
-            </button>
+            <div className="mt-1 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="font-medium text-slate-600 underline underline-offset-2 hover:text-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] rounded"
+              >
+                Como usar
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                className="font-medium text-slate-600 underline underline-offset-2 hover:text-[#D91E2A] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] rounded"
+              >
+                Privacidade (LGPD)
+              </button>
+            </div>
           </footer>
         </main>
       </div>

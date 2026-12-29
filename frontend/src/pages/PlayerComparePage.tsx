@@ -289,7 +289,7 @@ export function PlayerComparePage({
             </div>
             <div>
               <div className="text-base font-bold text-slate-900">
-                ScoutCoral — Ficha Completa para Debate
+                Mercado Coral — Ficha Completa para Debate
               </div>
               <div className="text-xs text-slate-600">
                 Clube-alvo: <strong>{targetClub.name}</strong> ({targetClub.state}) · Perfil:{" "}

@@ -27,7 +27,7 @@ export function NotFoundPage({ invalidPath, onGoHome }: Props) {
               />
               <div>
                 <p className="font-display text-2xl font-bold leading-none tracking-tight text-white">
-                  ScoutCoral
+                  Mercado Coral
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
                   Raio-X Independente · Santa Cruz FC

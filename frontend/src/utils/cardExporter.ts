@@ -153,7 +153,7 @@ async function createBaseCanvas(
   ctx.fillRect(0, height - 76, width, 76);
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "700 22px 'Barlow Condensed', system-ui, sans-serif";
-  ctx.fillText("SCOUTCORAL · RAIO-X INDEPENDENTE", pad, height - 30);
+  ctx.fillText("MERCADO CORAL · RAIO-X INDEPENDENTE", pad, height - 30);
 
   ctx.fillStyle = SLATE_400;
   ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
@@ -321,7 +321,7 @@ export async function exportPlayerCardPng(
   }
 
   const slug = candidate.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  await triggerDownload(canvas, `scoutcoral-${slug}-${format.replace(":", "x")}.png`);
+  await triggerDownload(canvas, `mercado-coral-${slug}-${format.replace(":", "x")}.png`);
 }
 
 export async function exportHeadToHeadCardPng(
@@ -414,7 +414,7 @@ export async function exportHeadToHeadCardPng(
 
   await triggerDownload(
     canvas,
-    `scoutcoral-duelo-${candA.playerId}-vs-${candB.playerId}-${format.replace(":", "x")}.png`
+    `mercado-coral-duelo-${candA.playerId}-vs-${candB.playerId}-${format.replace(":", "x")}.png`
   );
 }
 
@@ -486,6 +486,6 @@ export async function exportPositionDiagnosisCardPng(
 
   await triggerDownload(
     canvas,
-    `scoutcoral-setor-${data.position.toLowerCase()}-${format.replace(":", "x")}.png`
+    `mercado-coral-setor-${data.position.toLowerCase()}-${format.replace(":", "x")}.png`
   );
 }
