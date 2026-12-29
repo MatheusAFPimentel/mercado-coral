@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://scoutcoral.com.br/sitemap.xml
+Sitemap: https://mercado-coral.pages.dev/sitemap.xml
