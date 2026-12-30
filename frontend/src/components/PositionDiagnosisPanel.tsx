@@ -486,17 +486,19 @@ export function PositionDiagnosisPanel({
       )}
 
       {/* Main Content */}
-      {!loading && !error && data && (
+      {!loading && !error && data && (() => {
+        const visibleIssues = data.issues.filter((i) => i.code !== "INSUFFICIENT_DATA");
+        return (
         <>
           {/* Multi-Problem Final Diagnosis Block (No artificial score) */}
-          {data.issues.length > 0 ? (
+          {visibleIssues.length > 0 ? (
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Diagnóstico Final ({data.issues.length}{" "}
-                {data.issues.length === 1 ? "ponto detectado" : "pontos detectados"})
+                Diagnóstico Final ({visibleIssues.length}{" "}
+                {visibleIssues.length === 1 ? "ponto detectado" : "pontos detectados"})
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                {data.issues.map((issue) => (
+                {visibleIssues.map((issue) => (
                   <IssueChip key={issue.code} issue={issue} />
                 ))}
               </div>
@@ -505,7 +507,7 @@ export function PositionDiagnosisPanel({
             <div className="flex items-center gap-2 rounded-xl bg-emerald-50/90 px-3 py-2.5 text-xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
               <span>
-                Nenhuma carência crítica detectada nas 5 dimensões de {pluralLabel.toLowerCase()}.
+                Nenhuma carência crítica detectada para {pluralLabel.toLowerCase()}.
               </span>
             </div>
           )}
@@ -795,7 +797,8 @@ export function PositionDiagnosisPanel({
             </div>
           </div>
         </>
-      )}
+        );
+      })()}
     </section>
   );
 }
