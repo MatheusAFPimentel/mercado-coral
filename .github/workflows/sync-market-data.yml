@@ -64,17 +64,13 @@ jobs:
         run: |
           DOW=$(date -u +%u)
           if [ "$INPUT_MODE" = "expansion-2027" ]; then
-            echo "Sincronizando expansão 2027 (Série C, Estaduais MG/PE e Arg/Uru 2ª divisão)..."
-            python -m scout_etl.cli sync-market --league-id 75 --season 2026 --tier 3 || true
-            python -m scout_etl.cli sync-market --league-id 129 --season 2026 --tier 3 || true
-            python -m scout_etl.cli sync-market --lookup-country Uruguay --lookup-name "Segunda" --season 2026 --tier 3 || true
-            python -m scout_etl.cli sync-market --lookup-country Brazil --lookup-name "Mineiro" --season 2026 --tier 3 || true
-            python -m scout_etl.cli sync-market --lookup-country Brazil --lookup-name "Pernambucano" --season 2026 --tier 3 || true
+            echo "Sincronizando expansão 2027 (Série C e Estaduais SP/PE)..."
+            python -m scout_etl.cli sync-market --league-id 75 --season 2026 --tier 3 --min-minutes 90 || true
+            python -m scout_etl.cli sync-market --lookup-country Brazil --lookup-name "Paulist" --season 2026 --tier 3 --min-minutes 90 || true
+            python -m scout_etl.cli sync-market --lookup-country Brazil --lookup-name "Pernambucano" --season 2026 --tier 3 --min-minutes 90 || true
           elif [ "$INPUT_MODE" = "full-market" ] || { [ "$EVENT_NAME" = "schedule" ] && { [ "$DOW" = "1" ] || [ "$DOW" = "3" ] || [ "$DOW" = "5" ]; }; }; then
             python -m scout_etl.cli sync-market --league-id 72 --season 2026 --tier 2
             python -m scout_etl.cli sync-market --league-id 71 --season 2026 --tier 1
-            python -m scout_etl.cli sync-market --league-id 129 --season 2026 --tier 3 || true
-            python -m scout_etl.cli sync-market --lookup-country Uruguay --lookup-name "Segunda" --season 2026 --tier 3 || true
             python -m scout_etl.cli sync-transfers --from-db --days 90
           else
             echo "Sincronização completa ignorada hoje (agenda automática: seg/qua/sex)."

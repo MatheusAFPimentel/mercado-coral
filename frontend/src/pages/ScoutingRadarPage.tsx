@@ -76,8 +76,7 @@ const MARKET_SCOPES: Array<{ id: MarketScope; label: string }> = [
   { id: "SERIE_B", label: "Série B" },
   { id: "SERIE_A_LOAN", label: "Série A" },
   { id: "SERIE_C_STANDOUT", label: "Série C" },
-  { id: "REGIONAL_2026", label: "Estaduais" },
-  { id: "SOUTH_AMERICA", label: "Sul-Americano" },
+  { id: "REGIONAL_2026", label: "Estaduais (SP/PE)" },
 ];
 
 const VALID_MARKET_SCOPES = new Set<MarketScope>([
@@ -86,7 +85,6 @@ const VALID_MARKET_SCOPES = new Set<MarketScope>([
   "SERIE_A_LOAN",
   "SERIE_C_STANDOUT",
   "REGIONAL_2026",
-  "SOUTH_AMERICA",
 ]);
 const VALID_POSITIONS = new Set<Position>(["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA"]);
 const VALID_SORT_BY = new Set<RadarSortBy>([

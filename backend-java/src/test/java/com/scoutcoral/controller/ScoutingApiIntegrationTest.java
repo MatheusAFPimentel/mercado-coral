@@ -1474,7 +1474,7 @@ class ScoutingApiIntegrationTest {
                 .andExpect(jsonPath("$.hasMore").value(true))
                 .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-17"))
                 .andExpect(jsonPath("$.intentCounts.regional2026", greaterThan(0)))
-                .andExpect(jsonPath("$.intentCounts.southAmerica", greaterThan(0)))
+                .andExpect(jsonPath("$.intentCounts.southAmerica").value(0))
                 .andExpect(jsonPath("$.recommendations", hasSize(20)))
                 .andReturn();
 
@@ -1614,33 +1614,20 @@ class ScoutingApiIntegrationTest {
     }
 
     @Test
-    void shouldSupportSouthAmericaMarketScopeAndExposeRealSouthAmericanAthletes() throws Exception {
+    void shouldReturnEmptyForRemovedSouthAmericaMarketScope() throws Exception {
         long santaClubId = getFocusClubId();
 
-        MvcResult saRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+        mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("marketScope", "SOUTH_AMERICA")
                         .param("maxAge", "36")
                         .param("minMinutesPct", "0")
                         .param("limit", "30"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lastDataSyncDate").value("2026-12-17"))
-                .andExpect(jsonPath("$.totalCandidatesEvaluated", greaterThan(150)))
-                .andExpect(jsonPath("$.totalMatched", greaterThan(100)))
-                .andExpect(jsonPath("$.intentCounts.southAmerica", greaterThan(150)))
-                .andExpect(jsonPath("$.recommendations", not(empty())))
-                .andReturn();
-
-        JsonNode recommendations = objectMapper.readTree(saRes.getResponse().getContentAsString()).get("recommendations");
-        for (JsonNode rec : recommendations) {
-            assertThat(rec.get("competitionTier").asInt()).isEqualTo(3);
-            assertThat(rec.get("dataConfidence").asText()).isEqualTo("OFFICIAL");
-            assertThat(rec.get("dataSource").asText()).isEqualTo("API-Football v3");
-            assertThat(rec.get("marketRealism").asText()).isEqualTo("REALISTIC");
-            assertThat(rec.get("salaryTierEstimate").isNull()).isTrue();
-            assertThat(rec.get("contractUntil").isNull()).isTrue();
-            assertThat(rec.get("opportunityTag").asText()).matches("^(Argentina B|Uruguai|Paraguai) (2025|2026)$");
-        }
+                .andExpect(jsonPath("$.totalCandidatesEvaluated").value(0))
+                .andExpect(jsonPath("$.totalMatched").value(0))
+                .andExpect(jsonPath("$.intentCounts.southAmerica").value(0))
+                .andExpect(jsonPath("$.recommendations", empty()));
     }
 
     @Test
@@ -1830,7 +1817,7 @@ class ScoutingApiIntegrationTest {
         MvcResult balRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("profile", "BALANCED")
-                        .param("marketScope", "SOUTH_AMERICA")
+                        .param("marketScope", "SERIE_C_STANDOUT")
                         .param("maxAge", "35")
                         .param("minMinutesPct", "0")
                         .param("limit", "50"))
@@ -1893,10 +1880,7 @@ class ScoutingApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode saRecs = objectMapper.readTree(saRes.getResponse().getContentAsString()).get("recommendations");
-        assertThat(saRecs.size()).isGreaterThan(0);
-        for (JsonNode rec : saRecs) {
-            assertThat(rec.get("competitionName").asText()).doesNotContain("Division Profesional");
-        }
+        assertThat(saRecs).isEmpty();
 
         // 4. SERIE_C_STANDOUT must exclude non-2027 Serie C clubs (CSA, Retrô, Nautico, São Bernardo, Confiança, Itabaiana, Tombense)
         MvcResult serieCRes = mockMvc.perform(get("/api/v1/scouting/recommendations")

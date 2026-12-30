@@ -11,8 +11,7 @@ export type MarketScope =
   | "SERIE_B"
   | "SERIE_A_LOAN"
   | "SERIE_C_STANDOUT"
-  | "REGIONAL_2026"
-  | "SOUTH_AMERICA";
+  | "REGIONAL_2026";
 export type OpportunityTier = "SERIE_A_LOAN" | "SERIE_C_STANDOUT";
 export type MarketRealism = "REALISTIC" | "STRETCH" | "UNREALISTIC";
 export type RadarSortBy =
