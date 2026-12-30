@@ -20,7 +20,7 @@ jobs:
         run: |
           TARGET_URL="${API_HEALTH_URL:-https://scoutcoral-api.onrender.com/api/v1/health}"
           echo "Checking $TARGET_URL"
-          RESULT=$(curl -sS -o /dev/null -w "%{http_code} %{time_total}" --max-time 65 "$TARGET_URL")
+          RESULT=$(curl -sS -o /dev/null -w "%{http_code} %{time_total}" --max-time 180 "$TARGET_URL")
           HTTP_CODE=$(echo "$RESULT" | awk '{print $1}')
           DURATION=$(echo "$RESULT" | awk '{print $2}')
           echo "HTTP_STATUS=$HTTP_CODE DURATION=${DURATION}s"

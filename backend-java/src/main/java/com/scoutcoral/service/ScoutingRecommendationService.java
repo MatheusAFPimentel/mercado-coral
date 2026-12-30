@@ -11,6 +11,8 @@ import com.scoutcoral.exception.ResourceNotFoundException;
 import com.scoutcoral.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,19 @@ import java.util.stream.Collectors;
 public class ScoutingRecommendationService {
 
     private record CachedRecommendation(ScoutingRecommendationResponse response, long expiresAtMillis) {
+        boolean isExpired(long nowMillis) {
+            return nowMillis >= expiresAtMillis;
+        }
+    }
+
+    private record MarketSnapshot(
+            List<PlayerStint> clubSquadStints,
+            List<PlayerStint> allMarketStints,
+            Map<String, PlayerSeasonSummary> summaryIndex,
+            Map<Long, HistoricalBacking> backingByPlayer,
+            Map<Long, List<CareerSeasonDto>> careerByPlayer,
+            long expiresAtMillis
+    ) {
         boolean isExpired(long nowMillis) {
             return nowMillis >= expiresAtMillis;
         }
@@ -61,6 +76,7 @@ public class ScoutingRecommendationService {
     private final SquadAnalysisService squadAnalysisService;
     private final long cacheTtlMillis;
     private final Map<String, CachedRecommendation> recommendationCache = new ConcurrentHashMap<>();
+    private final Map<Long, MarketSnapshot> marketSnapshotCache = new ConcurrentHashMap<>();
 
     public ScoutingRecommendationService(
             ClubRepository clubRepository,
@@ -519,8 +535,9 @@ public class ScoutingRecommendationService {
                 .map(PositionGapDto::position)
                 .collect(Collectors.toSet());
 
-        List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(targetClubId);
-        List<PlayerStint> allMarketStints = loadMarketStints(targetClubId, MarketScope.ALL);
+        MarketSnapshot snapshot = getOrLoadMarketSnapshot(targetClubId, nowMillis);
+        List<PlayerStint> clubSquadStints = snapshot.clubSquadStints();
+        List<PlayerStint> allMarketStints = snapshot.allMarketStints();
         List<PlayerStint> marketStints = effectiveScope == MarketScope.ALL
                 ? allMarketStints
                 : filterByScope(allMarketStints, effectiveScope);
@@ -539,18 +556,7 @@ public class ScoutingRecommendationService {
                         .thenComparing(String.CASE_INSENSITIVE_ORDER))
                 .toList();
 
-        // Fetch summaries for the target club's squad and the full market universe before positional matching
-        // (needed for VOL defensive-midfielder detection, ranking, realism classification, and intentCounts)
-        Set<Long> relevantPlayerIds = new HashSet<>();
-        for (PlayerStint s : clubSquadStints) {
-            relevantPlayerIds.add(s.getPlayer().getId());
-        }
-        for (PlayerStint s : allMarketStints) {
-            relevantPlayerIds.add(s.getPlayer().getId());
-        }
-        Map<String, PlayerSeasonSummary> summaryIndex = relevantPlayerIds.isEmpty()
-                ? Map.of()
-                : PlayerMetricsMapper.indexSummaries(summaryRepository.findByPlayerIdIn(relevantPlayerIds));
+        Map<String, PlayerSeasonSummary> summaryIndex = snapshot.summaryIndex();
 
         List<PlayerStint> positionMatches = marketStints.stream()
                 .filter(stint -> matchesCurrentClub(stint, trimmedClubFilter))
@@ -576,11 +582,7 @@ public class ScoutingRecommendationService {
         Map<String, Integer> intentCounts = computeIntentCounts(allMarketStints, summaryIndex, clubNeedPositions, today);
         int targetClubTier = resolveTargetClubTier(targetClub, clubSquadStints);
         Map<Position, SectorContext> sectorCache = new EnumMap<>(Position.class);
-
-        Set<Long> matchedPlayerIds = positionMatches.stream()
-                .map(s -> s.getPlayer().getId())
-                .collect(Collectors.toSet());
-        Map<Long, HistoricalBacking> backingByPlayer = buildHistoricalBackingMap(matchedPlayerIds);
+        Map<Long, HistoricalBacking> backingByPlayer = snapshot.backingByPlayer();
 
         List<RecommendedPlayerDto> preTransferMatched = positionMatches.stream()
                 .map(stint -> {
@@ -658,23 +660,7 @@ public class ScoutingRecommendationService {
                 .toList();
         boolean hasMore = ((effectivePage + 1L) * effectiveLimit) < totalMatched;
 
-        List<Long> rankedPlayerIds = ranked.stream().map(RecommendedPlayerDto::playerId).toList();
-        Map<Long, List<CareerSeasonDto>> careerByPlayer = rankedPlayerIds.isEmpty()
-                ? Map.of()
-                : careerSeasonRepository.findByPlayerIdInOrderBySeasonYearDesc(rankedPlayerIds).stream()
-                .collect(Collectors.groupingBy(
-                        cs -> cs.getPlayer().getId(),
-                        Collectors.mapping(cs -> new CareerSeasonDto(
-                                cs.getSeasonYear(),
-                                cs.getClubName(),
-                                cs.getCompetitionName(),
-                                cs.getMatchesPlayed(),
-                                cs.getTotalMinutes(),
-                                cs.getGoals(),
-                                cs.getAssists(),
-                                PlayerMetricsMapper.toDouble(cs.getAvgRating())
-                        ), Collectors.toList())
-                ));
+        Map<Long, List<CareerSeasonDto>> careerByPlayer = snapshot.careerByPlayer();
         List<RecommendedPlayerDto> enrichedRanked = ranked.stream()
                 .map(r -> {
                     List<CareerSeasonDto> hist = careerByPlayer.getOrDefault(r.playerId(), List.of());
@@ -807,6 +793,102 @@ public class ScoutingRecommendationService {
                 sectorAvgMinutesPct,
                 sectorAvgProd
         );
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmUpOnStartup() {
+        if (cacheTtlMillis <= 0) {
+            return;
+        }
+        Thread warmupThread = new Thread(() -> {
+            try {
+                var focus = squadAnalysisService.getFocusClub();
+                squadAnalysisService.analyzeClubSquad(focus.id());
+                recommendPlayers(
+                        focus.id(), null, null, null, 30, 30.0,
+                        null, null, ScoutingProfile.BALANCED, false, null, null,
+                        MarketScope.ALL, false, null, true, true, false, null,
+                        RadarSortBy.FIT_SCORE, 20, 0, null
+                );
+            } catch (Exception ignored) {
+                // Warmup é best-effort; falhas transitórias serão resolvidas na primeira requisição real.
+            }
+        }, "market-cache-warmup");
+        warmupThread.setDaemon(true);
+        warmupThread.start();
+    }
+
+    private MarketSnapshot getOrLoadMarketSnapshot(Long targetClubId, long nowMillis) {
+        if (cacheTtlMillis > 0) {
+            MarketSnapshot cached = marketSnapshotCache.get(targetClubId);
+            if (cached != null && !cached.isExpired(nowMillis)) {
+                return cached;
+            }
+        }
+        List<PlayerStint> clubSquadStints = stintRepository.findCurrentSquadByClubId(targetClubId);
+        List<PlayerStint> allMarketStints = loadMarketStints(targetClubId, MarketScope.ALL);
+
+        Set<Long> relevantPlayerIds = new HashSet<>();
+        for (PlayerStint s : clubSquadStints) {
+            relevantPlayerIds.add(s.getPlayer().getId());
+        }
+        for (PlayerStint s : allMarketStints) {
+            relevantPlayerIds.add(s.getPlayer().getId());
+        }
+
+        Map<String, PlayerSeasonSummary> summaryIndex = relevantPlayerIds.isEmpty()
+                ? Map.of()
+                : PlayerMetricsMapper.indexSummaries(summaryRepository.findByPlayerIdIn(relevantPlayerIds));
+
+        Map<Long, List<CareerSeasonDto>> careerByPlayer = new HashMap<>();
+        Map<Long, HistoricalBacking> backingByPlayer = new HashMap<>();
+        if (!relevantPlayerIds.isEmpty()) {
+            Map<Long, List<PlayerCareerSeason>> rawByPlayer = careerSeasonRepository
+                    .findByPlayerIdInOrderBySeasonYearDesc(relevantPlayerIds).stream()
+                    .collect(Collectors.groupingBy(cs -> cs.getPlayer().getId()));
+            rawByPlayer.forEach((pid, seasons) -> {
+                int provenCount = 0;
+                double weightedSum = 0.0;
+                long weightMinutes = 0L;
+                List<CareerSeasonDto> dtos = new ArrayList<>(seasons.size());
+                for (PlayerCareerSeason cs : seasons) {
+                    dtos.add(new CareerSeasonDto(
+                            cs.getSeasonYear(),
+                            cs.getClubName(),
+                            cs.getCompetitionName(),
+                            cs.getMatchesPlayed(),
+                            cs.getTotalMinutes(),
+                            cs.getGoals(),
+                            cs.getAssists(),
+                            PlayerMetricsMapper.toDouble(cs.getAvgRating())
+                    ));
+                    if (cs.getSeasonYear() >= 2022 && cs.getSeasonYear() <= 2025
+                            && cs.getTotalMinutes() >= 900
+                            && cs.getAvgRating() != null
+                            && cs.getAvgRating().doubleValue() >= 6.50) {
+                        provenCount++;
+                        weightedSum += cs.getAvgRating().doubleValue() * cs.getTotalMinutes();
+                        weightMinutes += cs.getTotalMinutes();
+                    }
+                }
+                Double avg = weightMinutes > 0 ? FitScoreCalculator.round2(weightedSum / weightMinutes) : null;
+                backingByPlayer.put(pid, new HistoricalBacking(provenCount, avg));
+                careerByPlayer.put(pid, Collections.unmodifiableList(dtos));
+            });
+        }
+
+        MarketSnapshot snapshot = new MarketSnapshot(
+                clubSquadStints,
+                allMarketStints,
+                summaryIndex,
+                backingByPlayer,
+                careerByPlayer,
+                nowMillis + cacheTtlMillis
+        );
+        if (cacheTtlMillis > 0) {
+            marketSnapshotCache.put(targetClubId, snapshot);
+        }
+        return snapshot;
     }
 
     record HistoricalBacking(int provenSeasons, Double avgRating) {
