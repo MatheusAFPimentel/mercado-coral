@@ -529,27 +529,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "sync-market":
             league_ids, league_seasons = parse_league_specs(args.league_id, args.season)
             if args.lookup_country and args.lookup_name:
-                found = client.list_leagues(
-                    country=args.lookup_country,
-                    search=args.lookup_name,
-                    season=args.season,
-                )
-                if not found:
-                    found = client.list_leagues(
-                        country=args.lookup_country,
-                        search=args.lookup_name,
-                    )
+                # API-Football forbids combining country/season with search in /leagues.
+                found = client.list_leagues(country=args.lookup_country)
+                candidates: list[tuple[bool, int, str]] = []
                 for entry in found:
                     league_obj = entry.get("league") or {}
                     lid = league_obj.get("id")
                     lname = str(league_obj.get("name") or "")
-                    if lid and args.lookup_name.lower() in lname.lower():
-                        lid_int = int(lid)
-                        if lid_int not in league_seasons:
-                            league_ids.append(lid_int)
-                        league_seasons[lid_int] = args.season
-                        print(f"[sync-market] Resolved '{lname}' ({args.lookup_country}) -> league_id={lid_int}")
-                        break
+                    if not (lid and args.lookup_name.lower() in lname.lower()):
+                        continue
+                    seasons_meta = entry.get("seasons") or []
+                    has_players = any(
+                        int(s.get("year") or 0) == args.season
+                        and bool((s.get("coverage") or {}).get("players"))
+                        for s in seasons_meta
+                    )
+                    candidates.append((has_players, int(lid), lname))
+                candidates.sort(key=lambda item: not item[0])
+                if candidates:
+                    _, lid_int, lname = candidates[0]
+                    if lid_int not in league_seasons:
+                        league_ids.append(lid_int)
+                    league_seasons[lid_int] = args.season
+                    print(f"[sync-market] Resolved '{lname}' ({args.lookup_country}) -> league_id={lid_int}")
             if not league_ids:
                 parser.error("At least one valid --league-id or matching --lookup-country/--lookup-name is required.")
             exclude_clubs = tuple(t.strip() for t in args.exclude_clubs.split(",") if t.strip())
