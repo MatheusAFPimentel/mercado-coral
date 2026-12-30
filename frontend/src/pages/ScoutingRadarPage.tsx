@@ -1258,6 +1258,7 @@ export function ScoutingRadarPage({
           onLoadMore={() => setPage((prev) => prev + 1)}
           onOpenQuickView={(pid) => setQuickViewPlayerId(pid)}
           onComparePlayer={(pid) => onComparePlayer(pid, position)}
+          onCompareHeadToHead={(aId, bId) => onCompareHeadToHead(aId, bId, position)}
           onSaveShortlist={handleSaveShortlist}
         />
       )}
