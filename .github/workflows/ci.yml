@@ -3,6 +3,10 @@ name: CI
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -10,8 +14,36 @@ on:
     branches: [main]
 
 jobs:
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      etl: ${{ steps.filter.outputs.etl }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      ci: ${{ steps.filter.outputs.ci }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check modified paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend-java/**'
+            etl:
+              - 'etl-python/**'
+            frontend:
+              - 'frontend/**'
+            ci:
+              - '.github/workflows/ci.yml'
+
   backend-tests:
     name: Backend Tests (Java 21 + Maven)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,6 +64,8 @@ jobs:
 
   etl-tests:
     name: ETL Tests (Python 3.12 + pytest)
+    needs: changes
+    if: needs.changes.outputs.etl == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,6 +87,8 @@ jobs:
 
   frontend-build:
     name: Frontend Build (Node 22 + Vite)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -76,3 +112,39 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+  smoke-test:
+    name: Production Smoke Test
+    needs: [changes, backend-tests, etl-tests, frontend-build]
+    if: |
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for CDN/PaaS rollout
+        run: sleep 45
+
+      - name: Check Backend Health & DB
+        run: |
+          for i in 1 2 3; do
+            CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 "https://scoutcoral-api.onrender.com/api/v1/health?db=true" || echo "000")
+            echo "Attempt $i /api/v1/health?db=true -> HTTP $CODE"
+            if [ "$CODE" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+
+      - name: Check Backend Focus Club
+        run: |
+          CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 "https://scoutcoral-api.onrender.com/api/v1/clubs/focus")
+          echo "/api/v1/clubs/focus -> HTTP $CODE"
+          [ "$CODE" = "200" ]
+
+      - name: Check Frontend Production
+        run: |
+          CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 "https://mercado-coral.pages.dev/")
+          echo "https://mercado-coral.pages.dev/ -> HTTP $CODE"
+          [ "$CODE" = "200" ]
