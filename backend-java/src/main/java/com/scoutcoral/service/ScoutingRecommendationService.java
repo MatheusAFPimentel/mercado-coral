@@ -1077,7 +1077,10 @@ public class ScoutingRecommendationService {
                 deltaProductionScore,
                 minutesPct,
                 scoreResult.totalScore(),
-                modernKpis.avgRating()
+                modernKpis.avgRating(),
+                stint.getSeason().getCompetition().getTierLevel(),
+                totalMinutes,
+                hasOfficialStats ? summary.getMatchesPlayed() : null
         );
 
         Integer contractMonthsRemaining = PlayerMetricsMapper.computeContractMonthsRemaining(stint.getContractUntil());
@@ -1447,6 +1450,9 @@ public class ScoutingRecommendationService {
             return "Argentina";
         }
         if (normCountry.contains("uruguay") || normCountry.contains("uruguai")) {
+            if (normComp.contains("segunda")) {
+                return "Uruguai B";
+            }
             return "Uruguai";
         }
         if (normCountry.contains("paraguay") || normCountry.contains("paraguai")) {
@@ -1498,18 +1504,25 @@ public class ScoutingRecommendationService {
             Double deltaProduction,
             Double minutesPct,
             double fitScore,
-            Double avgRating
+            Double avgRating,
+            Integer competitionTier,
+            Integer totalMinutes,
+            Integer matchesPlayed
     ) {
         if (minutesPct == null) {
             return SquadRoleTag.DEPTH;
         }
+        boolean provenNationalLeague = competitionTier != null && competitionTier <= 2;
+        boolean sufficientSample = (totalMinutes != null && totalMinutes >= 1000)
+                || (matchesPlayed != null && matchesPlayed >= 12);
         boolean solidRating = avgRating == null || avgRating >= 6.80;
         boolean eliteProductionOrFit = (fitScore >= 82.0 && (avgRating == null || avgRating >= 7.00))
                 || (avgRating != null && avgRating >= 7.15 && fitScore >= 76.0);
         boolean clearsIncumbentBar = reliableCount == 0
                 || (deltaProduction != null && deltaProduction >= 0.5)
                 || (eliteProductionOrFit && (deltaProduction == null || deltaProduction >= -0.5));
-        if (minutesPct >= 55.0 && fitScore >= 76.0 && solidRating && clearsIncumbentBar) {
+        if (provenNationalLeague && sufficientSample
+                && minutesPct >= 55.0 && fitScore >= 76.0 && solidRating && clearsIncumbentBar) {
             return SquadRoleTag.STARTER;
         }
         if ((minutesPct >= 40.0 && fitScore >= 65.0)

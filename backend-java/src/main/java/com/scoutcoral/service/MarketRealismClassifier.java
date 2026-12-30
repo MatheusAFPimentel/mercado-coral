@@ -37,6 +37,16 @@ public final class MarketRealismClassifier {
             "fortaleza"
     );
 
+    private static final List<String> FOREIGN_ELITE_CLUB_TOKENS = List.of(
+            "penarol",
+            "club nacional",
+            "boca juniors",
+            "racing club",
+            "independiente",
+            "san lorenzo",
+            "velez sarsfield"
+    );
+
     public record Classification(MarketRealism realism, String reason) {}
 
     private MarketRealismClassifier() {}
@@ -44,6 +54,7 @@ public final class MarketRealismClassifier {
     public static Classification classify(PlayerStint stint, PlayerSeasonSummary summary, Integer age) {
         Integer tierLevel = stint.getSeason().getCompetition().getTierLevel();
         String country = stint.getSeason().getCompetition().getCountry();
+        String competitionName = stint.getSeason().getCompetition().getName();
         String clubName = stint.getClub().getName();
 
         int matchesStarted = summary != null && summary.getMatchesStarted() != null ? summary.getMatchesStarted() : 0;
@@ -52,14 +63,107 @@ public final class MarketRealismClassifier {
         int totalMinutes = summary != null && summary.getTotalMinutes() != null ? summary.getTotalMinutes() : 0;
         Double avgRating = summary != null ? PlayerMetricsMapper.toDouble(summary.getAvgRating()) : null;
 
-        if (isForeignMarket(country) && (tierLevel == null || tierLevel >= 2)) {
+        if (isForeignMarket(country)) {
+            return classifyForeignMarket(
+                    competitionName,
+                    clubName,
+                    age,
+                    matchesStarted,
+                    goals + assists,
+                    totalMinutes,
+                    avgRating
+            );
+        }
+
+        return classify(tierLevel, clubName, age, matchesStarted, goals, assists, totalMinutes, avgRating);
+    }
+
+    public static Classification classifyForeignMarket(
+            String competitionName,
+            String clubName,
+            Integer age,
+            int matchesStarted,
+            int goalContributions,
+            int totalMinutes,
+            Double avgRating
+    ) {
+        boolean eliteClub = isForeignEliteClub(clubName);
+        boolean firstDivision = isForeignFirstDivision(competitionName);
+
+        if (eliteClub) {
+            if (matchesStarted >= 8 || totalMinutes >= 650 || goalContributions >= 4
+                    || (avgRating != null && avgRating >= 7.00 && totalMinutes >= 300)) {
+                return new Classification(
+                        MarketRealism.UNREALISTIC,
+                        "Perfil elite sul-americano — titular ou rotação frequente em gigante do continente (" + clubName + ")."
+                );
+            }
+            if ((age != null && age >= 23) || matchesStarted >= 4 || totalMinutes >= 350) {
+                return new Classification(
+                        MarketRealism.STRETCH,
+                        "Negociação complexa: atleta com vínculo em gigante sul-americano (" + clubName + ")."
+                );
+            }
+            return new Classification(
+                    MarketRealism.REALISTIC,
+                    "Oportunidade viável Sub-22 em gigante sul-americano (" + clubName + ", buscando rodagem)."
+            );
+        }
+
+        if (firstDivision) {
+            if ((avgRating != null && avgRating >= 7.35 && totalMinutes >= 900)
+                    || (goalContributions >= 10 && totalMinutes >= 700)) {
+                return new Classification(
+                        MarketRealism.UNREALISTIC,
+                        "Destaque absoluto em 1ª divisão sul-americana — valorização fora da folha de ~R$ 2M/mês."
+                );
+            }
+            if ((avgRating != null && avgRating >= 7.10 && totalMinutes >= 700) || goalContributions >= 7) {
+                return new Classification(
+                        MarketRealism.STRETCH,
+                        "Negociação complexa: titular de destaque em 1ª divisão sul-americana (" + clubName + ")."
+                );
+            }
             return new Classification(
                     MarketRealism.REALISTIC,
                     "Atleta do mercado sul-americano compatível com a folha do Santa Cruz (~R$ 2M/mês)."
             );
         }
 
-        return classify(tierLevel, clubName, age, matchesStarted, goals, assists, totalMinutes, avgRating);
+        if ((avgRating != null && avgRating >= 7.40 && totalMinutes >= 1200) || goalContributions >= 12) {
+            return new Classification(
+                    MarketRealism.STRETCH,
+                    "Negociação complexa: grande destaque da 2ª divisão sul-americana (" + clubName + "), provável assédio de 1ª divisão."
+            );
+        }
+        return new Classification(
+                MarketRealism.REALISTIC,
+                "Atleta da 2ª divisão sul-americana compatível com a folha do Santa Cruz (~R$ 2M/mês)."
+        );
+    }
+
+    public static boolean isForeignEliteClub(String clubName) {
+        if (clubName == null || clubName.isBlank()) {
+            return false;
+        }
+        String normalized = normalize(clubName);
+        for (String token : FOREIGN_ELITE_CLUB_TOKENS) {
+            if (normalized.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isForeignFirstDivision(String competitionName) {
+        if (competitionName == null || competitionName.isBlank()) {
+            return false;
+        }
+        String normalized = normalize(competitionName);
+        if (normalized.contains("nacional") || normalized.contains("segunda") || normalized.contains("primera b")) {
+            return false;
+        }
+        return normalized.contains("primera division") || normalized.contains("liga profesional");
     }
 
     public static boolean isForeignMarket(String country) {
