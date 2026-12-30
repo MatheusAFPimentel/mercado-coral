@@ -5,7 +5,6 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Check,
-  Crosshair,
   Database,
   GitCompare,
   Info,
@@ -16,6 +15,7 @@ import {
   Scale,
   Search,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from "lucide-react";
 import { scoutApi } from "../api/client";
@@ -49,7 +49,7 @@ import {
   ShortlistBadge,
   SquadRoleBadge,
 } from "../components/UiPrimitives";
-import { RadarScatterChart } from "../components/RadarScatterChart";
+import { RadarDiscoveryDeck } from "../components/RadarDiscoveryDeck";
 import { ClubSearchCombobox } from "../components/ClubSearchCombobox";
 import { PlayerQuickViewDrawer } from "../components/PlayerQuickViewDrawer";
 
@@ -290,7 +290,7 @@ export function ScoutingRadarPage({
   const [currentClubName, setCurrentClubName] = useState<string>(initialUrl.currentClubName);
   const [searchInput, setSearchInput] = useState<string>(initialUrl.search);
   const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrl.search);
-  const [viewMode, setViewMode] = useState<"list" | "chart">("list");
+  const [viewMode, setViewMode] = useState<"list" | "discovery">("list");
   const [selectedForH2H, setSelectedForH2H] = useState<
     Array<{ playerId: number; name: string }>
   >([]);
@@ -1194,16 +1194,16 @@ export function ScoutingRadarPage({
           </button>
           <button
             type="button"
-            aria-pressed={viewMode === "chart"}
-            onClick={() => setViewMode("chart")}
+            aria-pressed={viewMode === "discovery"}
+            onClick={() => setViewMode("discovery")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
-              viewMode === "chart"
+              viewMode === "discovery"
                 ? "bg-white text-[#0B0D10] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : "text-slate-600 hover:text-[#0B0D10]"
             }`}
           >
-            <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-            Gráfico
+            <Sparkles className="h-3.5 w-3.5 text-[#D91E2A]" aria-hidden="true" />
+            Descoberta
           </button>
         </div>
       </div>
@@ -1247,11 +1247,16 @@ export function ScoutingRadarPage({
         )
       )}
 
-      {/* Scatter Chart Mode */}
-      {!loading && data && items.length > 0 && viewMode === "chart" && (
-        <RadarScatterChart
+      {/* Modo Descoberta (1 jogador por vez) */}
+      {!loading && data && items.length > 0 && viewMode === "discovery" && (
+        <RadarDiscoveryDeck
           players={items}
+          totalMatched={typeof data.totalMatched === "number" ? data.totalMatched : items.length}
+          hasMore={data.hasMore}
+          loadingMore={loadingMore}
           savingId={savingId}
+          onLoadMore={() => setPage((prev) => prev + 1)}
+          onOpenQuickView={(pid) => setQuickViewPlayerId(pid)}
           onComparePlayer={(pid) => onComparePlayer(pid, position)}
           onSaveShortlist={handleSaveShortlist}
         />
