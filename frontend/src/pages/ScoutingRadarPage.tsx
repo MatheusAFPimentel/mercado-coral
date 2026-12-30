@@ -1286,7 +1286,7 @@ export function ScoutingRadarPage({
           </p>
           {sortBy === "FIT_SCORE" && (
             <p className="text-[11px] text-slate-500">
-              Ordenado por peso da liga (Série B → Série A → Série C → Estaduais/Sul-Americana) e FitScore · use{" "}
+              Ordenado por peso da liga (Série B → Série A → Série C → Estaduais SP/PE) e FitScore · use{" "}
               <button
                 type="button"
                 onClick={() => setSortBy("FIT_SCORE_PURE")}
