@@ -114,6 +114,15 @@ _IGNORED_TRANSFER_TYPES: frozenset[str] = frozenset({
     "retirement",
 })
 
+_FREE_AGENT_CLUB_TOKENS: frozenset[str] = frozenset({
+    "without club",
+    "free agent",
+    "sem clube",
+    "unattached",
+    "free",
+    "no club",
+})
+
 _NON_MEDICAL_INJURY_KEYWORDS: tuple[str, ...] = (
     "red card",
     "yellow card",
@@ -140,6 +149,7 @@ class TransferRecord:
     transfer_date: str
     transfer_club: str
     transfer_note: str
+    is_free_agent: bool = False
 
 
 @dataclass(frozen=True)
@@ -308,6 +318,8 @@ def extract_recent_transfers(
             if not club_name:
                 continue
 
+            is_free_agent = club_name.lower() in _FREE_AGENT_CLUB_TOKENS
+            normalized_club = "Sem clube" if is_free_agent else club_name
             note = (
                 f"API-Football v3 /transfers ({raw_type})"
                 if raw_type and raw_type.upper() != "N/A"
@@ -316,8 +328,9 @@ def extract_recent_transfers(
             record = TransferRecord(
                 player_external_id=player_ext_id,
                 transfer_date=raw_date,
-                transfer_club=club_name,
+                transfer_club=normalized_club,
                 transfer_note=note,
+                is_free_agent=is_free_agent,
             )
             existing = latest_by_player.get(player_ext_id)
             if existing is None or parsed_date > existing[0]:

@@ -635,3 +635,27 @@ export interface RadarSearchPreset {
   maxAge?: number;
   minMinutesPct?: number;
 }
+
+export type FreeAgentSuggestionStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface FreeAgentSuggestion {
+  id: number;
+  playerName: string;
+  position: Position;
+  lastClubName: string;
+  sourceUrl: string;
+  notes: string | null;
+  status: FreeAgentSuggestionStatus;
+  submittedByName: string;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface SubmitFreeAgentSuggestionPayload {
+  playerName: string;
+  position: Position;
+  lastClubName: string;
+  sourceUrl: string;
+  notes?: string;
+}

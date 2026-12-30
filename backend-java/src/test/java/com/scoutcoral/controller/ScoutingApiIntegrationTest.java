@@ -1867,7 +1867,7 @@ class ScoutingApiIntegrationTest {
         assertThat(youthBd.get("minutesMaxWeight").asDouble()).isEqualTo(20.0);
         assertThat(youthBd.get("ageMaxWeight").asDouble()).isEqualTo(35.0);
 
-        // 3. Real case I. Maggi vs E. Vera: player with better on-pitch production must not lose by 4 pts due to 86% vs 72% minutes
+        // 3. SOUTH_AMERICA must return only Argentina & Uruguay (excluding Paraguay such as I. Maggi)
         MvcResult maggiRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("profile", "BALANCED")
@@ -1878,45 +1878,36 @@ class ScoutingApiIntegrationTest {
                         .param("limit", "10"))
                 .andExpect(status().isOk())
                 .andReturn();
-        MvcResult veraRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+        assertThat(objectMapper.readTree(maggiRes.getResponse().getContentAsString()).get("recommendations"))
+                .isEmpty();
+
+        MvcResult saRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
                         .param("clubId", String.valueOf(santaClubId))
                         .param("profile", "BALANCED")
                         .param("marketScope", "SOUTH_AMERICA")
-                        .param("search", "E. Vera")
                         .param("maxAge", "35")
                         .param("minMinutesPct", "0")
-                        .param("limit", "10"))
+                        .param("limit", "20"))
                 .andExpect(status().isOk())
                 .andReturn();
-
-        JsonNode maggi = null;
-        for (JsonNode rec : objectMapper.readTree(maggiRes.getResponse().getContentAsString()).get("recommendations")) {
-            if ("I. Maggi".equals(rec.get("name").asText())) {
-                maggi = rec;
-                break;
-            }
+        JsonNode saRecs = objectMapper.readTree(saRes.getResponse().getContentAsString()).get("recommendations");
+        assertThat(saRecs.size()).isGreaterThan(0);
+        for (JsonNode rec : saRecs) {
+            assertThat(rec.get("competitionName").asText()).doesNotContain("Division Profesional");
         }
-        JsonNode vera = null;
-        for (JsonNode rec : objectMapper.readTree(veraRes.getResponse().getContentAsString()).get("recommendations")) {
-            if ("E. Vera".equals(rec.get("name").asText())) {
-                vera = rec;
-                break;
-            }
-        }
-        assertThat(maggi).as("I. Maggi must be present in SOUTH_AMERICA radar").isNotNull();
-        assertThat(vera).as("E. Vera must be present in SOUTH_AMERICA radar").isNotNull();
 
-        double maggiFit = maggi.get("fitScore").asDouble();
-        double veraFit = vera.get("fitScore").asDouble();
-        double maggiProd = maggi.get("breakdown").get("productionScore").asDouble();
-        double veraProd = vera.get("breakdown").get("productionScore").asDouble();
-        double maggiMin = maggi.get("breakdown").get("minutesScore").asDouble();
-        double veraMin = vera.get("breakdown").get("minutesScore").asDouble();
-
-        // Minutes gap between two >70% starters must be small (< 2.0 pts), and E. Vera (higher on-pitch production) outranks I. Maggi
-        assertThat(Math.abs(maggiMin - veraMin)).isLessThan(2.0);
-        assertThat(veraProd).isGreaterThan(maggiProd);
-        assertThat(veraFit).isGreaterThan(maggiFit);
+        // 4. SERIE_C_STANDOUT must exclude non-2027 Serie C clubs (CSA, Retrô, Nautico, São Bernardo, Confiança, Itabaiana, Tombense)
+        MvcResult serieCRes = mockMvc.perform(get("/api/v1/scouting/recommendations")
+                        .param("clubId", String.valueOf(santaClubId))
+                        .param("marketScope", "SERIE_C_STANDOUT")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode serieCClubs = objectMapper.readTree(serieCRes.getResponse().getContentAsString()).get("availableClubs");
+        java.util.List<String> serieCClubNames = new java.util.ArrayList<>();
+        serieCClubs.forEach(n -> serieCClubNames.add(n.asText()));
+        assertThat(serieCClubNames).doesNotContain("CSA", "Retrô", "Nautico Recife", "São Bernardo", "Confiança", "AO Itabaiana", "Tombense");
+        assertThat(serieCClubNames).contains("Guarani Campinas", "Volta Redonda");
     }
 
     @Test

@@ -6,6 +6,7 @@ import type {
   ClubNeedPayload,
   ClubSummary,
   Foot,
+  FreeAgentSuggestion,
   HeadToHeadComparisonResponse,
   LoginPayload,
   MarketScope,
@@ -21,6 +22,7 @@ import type {
   ShortlistItem,
   ShortlistUpsertRequest,
   SquadAnalysisResponse,
+  SubmitFreeAgentSuggestionPayload,
 } from "../types/scout";
 
 const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, "");
@@ -335,5 +337,29 @@ export const scoutApi = {
   deleteShortlistEntry: (id: number, clubId: number) =>
     request<void>(`/scouting/shortlists/${id}?clubId=${clubId}`, {
       method: "DELETE",
+    }),
+
+  submitFreeAgentSuggestion: (payload: SubmitFreeAgentSuggestionPayload) =>
+    request<FreeAgentSuggestion>("/scouting/free-agent-suggestions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listMyFreeAgentSuggestions: (signal?: AbortSignal) =>
+    request<FreeAgentSuggestion[]>("/scouting/free-agent-suggestions/mine", { signal }),
+
+  listPendingFreeAgentSuggestions: (signal?: AbortSignal) =>
+    request<FreeAgentSuggestion[]>("/admin/free-agent-suggestions", { signal }),
+
+  approveFreeAgentSuggestion: (id: number, reviewNote?: string) =>
+    request<FreeAgentSuggestion>(`/admin/free-agent-suggestions/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ reviewNote }),
+    }),
+
+  rejectFreeAgentSuggestion: (id: number, reviewNote?: string) =>
+    request<FreeAgentSuggestion>(`/admin/free-agent-suggestions/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reviewNote }),
     }),
 };

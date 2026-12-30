@@ -456,11 +456,13 @@ def export_transfers_sql(
         "",
     ]
     for record in transfers:
+        status_clause = ", availability_status = 'FREE_AGENT'" if record.is_free_agent else ""
         lines.append(
             "UPDATE player_stints "
             f"SET last_transfer_date = {_sql_str(record.transfer_date)}, "
             f"last_transfer_club = {_sql_str(record.transfer_club)}, "
-            f"last_transfer_note = {_sql_str(record.transfer_note)} "
+            f"last_transfer_note = {_sql_str(record.transfer_note)}"
+            f"{status_clause} "
             "WHERE player_id IN ("
             f"SELECT id FROM players WHERE external_id = {_sql_str(record.player_external_id)}"
             ");"
@@ -482,7 +484,11 @@ def upsert_transfers_postgres(dsn: str, transfers: list[TransferRecord]) -> int:
                     UPDATE player_stints
                     SET last_transfer_date = %s,
                         last_transfer_club = %s,
-                        last_transfer_note = %s
+                        last_transfer_note = %s,
+                        availability_status = CASE
+                            WHEN %s THEN 'FREE_AGENT'
+                            ELSE availability_status
+                        END
                     WHERE player_id IN (
                         SELECT id FROM players WHERE external_id = %s
                     )
@@ -491,6 +497,7 @@ def upsert_transfers_postgres(dsn: str, transfers: list[TransferRecord]) -> int:
                         record.transfer_date,
                         record.transfer_club,
                         record.transfer_note,
+                        record.is_free_agent,
                         record.player_external_id,
                     ),
                 )

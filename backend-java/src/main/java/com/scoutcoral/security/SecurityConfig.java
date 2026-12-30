@@ -77,6 +77,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/scouting/shortlists/**").authenticated()
+                        .requestMatchers("/api/v1/scouting/free-agent-suggestions/**").authenticated()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/clubs/*/needs", "/api/v1/clubs/*/needs/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/clubs/*/needs", "/api/v1/clubs/*/needs/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/clubs/*/needs", "/api/v1/clubs/*/needs/**").hasRole("ADMIN")

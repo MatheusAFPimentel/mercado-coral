@@ -69,4 +69,15 @@ public class PlayerStint {
     public LocalDate getLastTransferDate() { return lastTransferDate; }
     public String getLastTransferClub() { return lastTransferClub; }
     public String getLastTransferNote() { return lastTransferNote; }
+
+    public void setPlayer(Player player) { this.player = player; }
+    public void setClub(Club club) { this.club = club; }
+    public void setSeason(Season season) { this.season = season; }
+    public void setAvailabilityStatus(AvailabilityStatus availabilityStatus) { this.availabilityStatus = availabilityStatus; }
+    public void setDataConfidence(DataConfidence dataConfidence) { this.dataConfidence = dataConfidence; }
+    public void setDataSource(String dataSource) { this.dataSource = dataSource; }
+    public void setSourceNote(String sourceNote) { this.sourceNote = sourceNote; }
+    public void setLastTransferDate(LocalDate lastTransferDate) { this.lastTransferDate = lastTransferDate; }
+    public void setLastTransferClub(String lastTransferClub) { this.lastTransferClub = lastTransferClub; }
+    public void setLastTransferNote(String lastTransferNote) { this.lastTransferNote = lastTransferNote; }
 }

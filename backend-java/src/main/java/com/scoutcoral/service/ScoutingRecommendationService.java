@@ -48,6 +48,46 @@ public class ScoutingRecommendationService {
 
     private static final int MAX_RECOMMENDATION_CACHE_ENTRIES = 64;
 
+    /**
+     * Lista oficial dos 24 clubes da Série C 2027 (normalizados sem acento).
+     * Rebaixados B->C (4): América-MG, Avaí, Londrina, Ponte Preta.
+     * Permanecem na C (14): Amazonas, Anápolis, Barra-SC, Botafogo-PB, Brusque, Caxias,
+     *   Figueirense, Floresta, Guarani, Ituano, Maranhão, Paysandu, Volta Redonda, Ypiranga-RS.
+     * Promovidos D->C (6): ABC, ASA, Gama, Goiatuba, Nacional-AM, Uberlândia.
+     */
+    private static final Set<String> SERIE_C_2027_CLUB_NAMES = Set.of(
+            "america mineiro",
+            "america-mg",
+            "avai",
+            "londrina",
+            "ponte preta",
+            "amazonas",
+            "anapolis",
+            "barra",
+            "barra-sc",
+            "botafogo pb",
+            "botafogo-pb",
+            "brusque",
+            "caxias",
+            "figueirense",
+            "floresta",
+            "guarani campinas",
+            "guarani",
+            "ituano",
+            "maranhao",
+            "paysandu",
+            "volta redonda",
+            "ypiranga-rs",
+            "ypiranga",
+            "abc",
+            "asa",
+            "gama",
+            "goiatuba",
+            "nacional-am",
+            "nacional am",
+            "uberlandia"
+    );
+
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
     private static final String LAST_DATA_SYNC_DATE = "2026-12-17";
     private static final int RECENT_TRANSFER_WINDOW_DAYS = 90;
@@ -110,6 +150,11 @@ public class ScoutingRecommendationService {
         this.fitScoreCalculator = fitScoreCalculator;
         this.squadAnalysisService = squadAnalysisService;
         this.cacheTtlMillis = Math.max(0L, cacheTtlSeconds) * 1000L;
+    }
+
+    public void evictMarketCaches() {
+        marketSnapshotCache.clear();
+        recommendationCache.clear();
     }
 
     @Transactional(readOnly = true)
@@ -649,7 +694,7 @@ public class ScoutingRecommendationService {
         enrichedIntentCounts.put("recentlyTransferred", recentlyTransferredInFilter);
 
         List<RecommendedPlayerDto> matched = preTransferMatched.stream()
-                .filter(dto -> !effectiveHideRecentlyTransferred || !dto.recentlyTransferred())
+                .filter(dto -> !effectiveHideRecentlyTransferred || !dto.recentlyTransferred() || dto.availabilityStatus() == AvailabilityStatus.FREE_AGENT)
                 .sorted(buildComparator(sortBy))
                 .toList();
 
@@ -1187,17 +1232,15 @@ public class ScoutingRecommendationService {
                             && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
                     .toList();
             case SERIE_C_STANDOUT -> allMarketStints.stream()
-                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition())
-                            && Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
-                            && Integer.valueOf(2025).equals(s.getSeason().getSeasonYear()))
+                    .filter(s -> isSerieC2027Club(s.getClub()))
                     .toList();
             case REGIONAL_2026 -> allMarketStints.stream()
-                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition())
+                    .filter(s -> isAllowedStateCompetition(s.getSeason().getCompetition())
                             && Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
                             && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
                     .toList();
             case SOUTH_AMERICA -> allMarketStints.stream()
-                    .filter(s -> isSouthAmericaCompetition(s.getSeason().getCompetition()))
+                    .filter(s -> isAllowedSouthAmericaCompetition(s.getSeason().getCompetition()))
                     .toList();
         };
     }
@@ -1271,6 +1314,38 @@ public class ScoutingRecommendationService {
         return MarketRealismClassifier.isForeignMarket(competition.getCountry());
     }
 
+    private boolean isAllowedSouthAmericaCompetition(Competition competition) {
+        if (competition == null || competition.getCountry() == null) {
+            return false;
+        }
+        String normCountry = normalizeSearchTerm(competition.getCountry());
+        return normCountry != null && (normCountry.contains("argentina")
+                || normCountry.contains("uruguay")
+                || normCountry.contains("uruguai"));
+    }
+
+    private boolean isAllowedStateCompetition(Competition competition) {
+        if (competition == null || isSouthAmericaCompetition(competition)) {
+            return false;
+        }
+        String normName = normalizeSearchTerm(competition.getName());
+        if (normName == null) {
+            return false;
+        }
+        return normName.contains("paulist")
+                || normName.contains("carioca")
+                || normName.contains("mineiro")
+                || normName.contains("pernambuc");
+    }
+
+    private boolean isSerieC2027Club(Club club) {
+        if (club == null || "sta".equalsIgnoreCase(club.getExternalId())) {
+            return false;
+        }
+        String normName = normalizeSearchTerm(club.getName());
+        return normName != null && SERIE_C_2027_CLUB_NAMES.contains(normName);
+    }
+
     private boolean matchesClubNeed(Player player, Set<Position> clubNeedPositions) {
         if (clubNeedPositions == null || clubNeedPositions.isEmpty()) {
             return false;
@@ -1283,19 +1358,32 @@ public class ScoutingRecommendationService {
         return switch (scope) {
             case SERIE_B -> stintRepository.findMarketCandidatesExcludingClub(targetClubId);
             case SERIE_A_LOAN -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId);
-            case SERIE_C_STANDOUT -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId);
+            case SERIE_C_STANDOUT -> {
+                Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId)) {
+                    if (isSerieC2027Club(s.getClub())) {
+                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                    }
+                }
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
+                    if (isSerieC2027Club(s.getClub())) {
+                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                    }
+                }
+                yield new ArrayList<>(byPlayerId.values());
+            }
             case REGIONAL_2026 -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId).stream()
-                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition()))
+                    .filter(s -> isAllowedStateCompetition(s.getSeason().getCompetition()))
                     .toList();
             case SOUTH_AMERICA -> {
                 Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
                 for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
-                    if (isSouthAmericaCompetition(s.getSeason().getCompetition())) {
+                    if (isAllowedSouthAmericaCompetition(s.getSeason().getCompetition())) {
                         byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
                     }
                 }
                 for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId)) {
-                    if (isSouthAmericaCompetition(s.getSeason().getCompetition())) {
+                    if (isAllowedSouthAmericaCompetition(s.getSeason().getCompetition())) {
                         byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
                     }
                 }

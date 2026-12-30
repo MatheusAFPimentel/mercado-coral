@@ -98,8 +98,20 @@ def build_parser() -> argparse.ArgumentParser:
     market.add_argument(
         "--league-id",
         action="append",
-        required=True,
+        default=None,
         help="API-Football league ID (repeatable or comma-separated, e.g. --league-id 129 --league-id 268).",
+    )
+    market.add_argument(
+        "--lookup-country",
+        type=str,
+        default=None,
+        help="Optional country name to resolve league ID dynamically via /leagues.",
+    )
+    market.add_argument(
+        "--lookup-name",
+        type=str,
+        default=None,
+        help="Optional competition name substring when using --lookup-country.",
     )
     market.add_argument("--season", type=int, default=2026, help="Season year (default: 2026).")
     market.add_argument(
@@ -159,8 +171,13 @@ def build_parser() -> argparse.ArgumentParser:
     transfers.add_argument(
         "--team-id",
         action="append",
-        required=True,
+        default=None,
         help="API-Football team ID (repeatable or comma-separated).",
+    )
+    transfers.add_argument(
+        "--from-db",
+        action="store_true",
+        help="Load apifb-club-* team IDs from PostgreSQL clubs table.",
     )
     transfers.add_argument(
         "--days",
@@ -511,8 +528,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "sync-market":
             league_ids, league_seasons = parse_league_specs(args.league_id, args.season)
+            if args.lookup_country and args.lookup_name:
+                found = client.list_leagues(
+                    country=args.lookup_country,
+                    search=args.lookup_name,
+                    season=args.season,
+                )
+                if not found:
+                    found = client.list_leagues(
+                        country=args.lookup_country,
+                        search=args.lookup_name,
+                    )
+                for entry in found:
+                    league_obj = entry.get("league") or {}
+                    lid = league_obj.get("id")
+                    lname = str(league_obj.get("name") or "")
+                    if lid and args.lookup_name.lower() in lname.lower():
+                        lid_int = int(lid)
+                        if lid_int not in league_seasons:
+                            league_ids.append(lid_int)
+                        league_seasons[lid_int] = args.season
+                        print(f"[sync-market] Resolved '{lname}' ({args.lookup_country}) -> league_id={lid_int}")
+                        break
             if not league_ids:
-                parser.error("At least one valid --league-id is required.")
+                parser.error("At least one valid --league-id or matching --lookup-country/--lookup-name is required.")
             exclude_clubs = tuple(t.strip() for t in args.exclude_clubs.split(",") if t.strip())
             run_sync_market(
                 client=client,
@@ -530,8 +569,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif args.command == "sync-transfers":
             team_ids = parse_id_list(args.team_id)
+            db_dsn = args.database_url or settings.database_url
+            if args.from_db and not team_ids:
+                import psycopg
+                with psycopg.connect(db_dsn) as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT external_id FROM clubs WHERE external_id LIKE 'apifb-club-%' ORDER BY id LIMIT 45"
+                        )
+                        for (ext_id,) in cur.fetchall():
+                            try:
+                                team_ids.append(int(str(ext_id).replace("apifb-club-", "")))
+                            except ValueError:
+                                continue
             if not team_ids:
-                parser.error("At least one valid --team-id is required.")
+                parser.error("At least one valid --team-id or --from-db is required.")
             ref_date = date.fromisoformat(args.reference_date) if args.reference_date else date.today()
             run_sync_transfers(
                 client=client,
@@ -539,7 +591,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 days=args.days,
                 reference_date=ref_date,
                 export_sql=args.export_sql,
-                database_url=args.database_url or settings.database_url,
+                database_url=db_dsn,
             )
         elif args.command == "sync-injuries":
             league_ids = parse_id_list(args.league_id) if args.league_id else [71, 72]

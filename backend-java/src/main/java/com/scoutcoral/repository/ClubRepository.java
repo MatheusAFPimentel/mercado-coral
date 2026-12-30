@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface ClubRepository extends JpaRepository<Club, Long> {
     Optional<Club> findByExternalId(String externalId);
+    Optional<Club> findFirstByNameIgnoreCase(String name);
     List<Club> findAllByOrderByNameAsc();
 }

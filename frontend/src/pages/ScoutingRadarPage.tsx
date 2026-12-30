@@ -52,6 +52,8 @@ import {
 import { RadarDiscoveryDeck } from "../components/RadarDiscoveryDeck";
 import { ClubSearchCombobox } from "../components/ClubSearchCombobox";
 import { PlayerQuickViewDrawer } from "../components/PlayerQuickViewDrawer";
+import { SuggestFreeAgentModal } from "../components/SuggestFreeAgentModal";
+import { AdminModerationModal } from "../components/AdminModerationModal";
 
 interface Props {
   clubId: number;
@@ -272,8 +274,12 @@ export function ScoutingRadarPage({
   onShortlistChanged,
   onNotify,
 }: Props) {
-  const { isAuthenticated, openAuthModal } = useAuth();
+  const { isAuthenticated, user, openAuthModal } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [suggestModalOpen, setSuggestModalOpen] = useState(false);
+  const [moderationModalOpen, setModerationModalOpen] = useState(false);
+  const [reloadCounter, setReloadCounter] = useState(0);
   const initialUrlRef = useRef<ReturnType<typeof readInitialRadarUrlFilters> | null>(null);
   if (initialUrlRef.current === null) {
     initialUrlRef.current = readInitialRadarUrlFilters(initialPosition, initialPreset);
@@ -453,6 +459,7 @@ export function ScoutingRadarPage({
   }, [searchInput]);
 
   const filterKey = JSON.stringify([
+    reloadCounter,
     clubId,
     position,
     minAge,
@@ -610,6 +617,16 @@ export function ScoutingRadarPage({
     } catch {
       onNotify("Não foi possível copiar o link automaticamente.");
     }
+  }
+
+  function handleOpenSuggestFreeAgent() {
+    if (!isAuthenticated) {
+      openAuthModal({
+        message: "Entre ou crie uma conta gratuita para sugerir atletas sem clube.",
+      });
+      return;
+    }
+    setSuggestModalOpen(true);
   }
 
   function handleToggleH2H(player: RecommendedPlayer) {
@@ -1205,14 +1222,34 @@ export function ScoutingRadarPage({
         <div
           role="note"
           aria-label="Aviso sobre precisão dos dados de atletas sem clube"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950"
+          className="flex flex-col gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-          <p className="leading-relaxed">
-            <strong>Sobre atletas sem clube:</strong> a informação de vínculo livre depende das
-            atualizações da base pública (API-Football) e pode apresentar atraso em relação a
-            rescisões ou contratações recentes. Use como ponto de partida e confirme a situação atual.
-          </p>
+          <div className="flex items-start gap-2.5">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <p className="leading-relaxed">
+              <strong>Sobre atletas sem clube:</strong> a informação de vínculo livre depende das
+              atualizações da base pública (API-Football) e pode apresentar atraso em relação a
+              rescisões ou contratações recentes.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOpenSuggestFreeAgent}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#0B0D10] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#D91E2A] cursor-pointer"
+            >
+              Sugerir atleta sem clube
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setModerationModalOpen(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.1] transition hover:bg-slate-100 cursor-pointer"
+              >
+                Moderar sugestões
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -1314,14 +1351,25 @@ export function ScoutingRadarPage({
                 ? "Nenhum atleta marcado como livre (sem clube) foi encontrado na base atual para esses filtros. Como a atualização de rescisões na API pública pode demorar, tente desativar o filtro Sem clube para ver todo o mercado."
                 : "Nenhum atleta encontrado para a combinação atual de liga, clube, posição ou busca. Tente trocar a liga ou limpar os filtros para visualizar mais opções."}
             </p>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Limpar filtros
-            </button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {freeAgentsOnly && (
+                <button
+                  type="button"
+                  onClick={handleOpenSuggestFreeAgent}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D91E2A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B91C26] cursor-pointer"
+                >
+                  Sugerir atleta sem clube
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Limpar filtros
+              </button>
+            </div>
           </Card>
         )
       )}
@@ -1694,6 +1742,21 @@ export function ScoutingRadarPage({
         onSaveShortlist={handleSaveShortlist}
         onToggleH2H={handleToggleH2H}
       />
+
+      <SuggestFreeAgentModal
+        open={suggestModalOpen}
+        onClose={() => setSuggestModalOpen(false)}
+        onNotify={onNotify}
+      />
+
+      {isAdmin && (
+        <AdminModerationModal
+          open={moderationModalOpen}
+          onClose={() => setModerationModalOpen(false)}
+          onApproved={() => setReloadCounter((c) => c + 1)}
+          onNotify={onNotify}
+        />
+      )}
     </div>
   );
 }

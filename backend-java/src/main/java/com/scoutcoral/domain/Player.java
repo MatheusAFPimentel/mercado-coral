@@ -85,4 +85,13 @@ public class Player {
     public LocalDate getLastInjuryDate() { return lastInjuryDate; }
     public String getLastInjuryReason() { return lastInjuryReason; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+
+    public void setExternalId(String externalId) { this.externalId = externalId; }
+    public void setName(String name) { this.name = name; }
+    public void setNationality(String nationality) { this.nationality = nationality; }
+    public void setPrimaryPosition(Position primaryPosition) { this.primaryPosition = primaryPosition; }
+    public void setDataConfidence(DataConfidence dataConfidence) { this.dataConfidence = dataConfidence; }
+    public void setDataSource(String dataSource) { this.dataSource = dataSource; }
+    public void setSourceNote(String sourceNote) { this.sourceNote = sourceNote; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
