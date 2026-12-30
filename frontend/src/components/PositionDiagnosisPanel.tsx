@@ -364,7 +364,6 @@ function DiagnosedPlayerRow({
 export function PositionDiagnosisPanel({
   clubId,
   position,
-  sectorSeverity,
   isAdmin,
   onClose,
   onOpenNeedPreset,
@@ -429,7 +428,7 @@ export function PositionDiagnosisPanel({
             <h3 className="font-display text-lg font-bold tracking-tight text-[#0B0D10]">
               Diagnóstico de {pluralLabel} ({position})
             </h3>
-            {data && !loading && <PriorityBadge priority={sectorSeverity ?? data.overallSeverity} />}
+            {data && !loading && <PriorityBadge priority={data.overallSeverity} />}
           </div>
           {data && !loading && (
             <p className="text-xs font-medium leading-relaxed text-slate-700">

@@ -408,12 +408,8 @@ public class SectorNarrativeBuilder {
             List<DiagnosedPlayerDto> players
     ) {
         int total = players.size();
-        int officialStatsCount = (int) players.stream()
-                .filter(DiagnosedPlayerDto::hasOfficialStats)
-                .count();
-        int validTechnicalSampleCount = (int) players.stream()
-                .filter(DiagnosedPlayerDto::hasValidTechnicalSample)
-                .count();
+        int officialStatsCount = 0;
+        int validTechnicalSampleCount = 0;
         int officialRosterCount = (int) players.stream()
                 .filter(p -> p.dataConfidence() == DataConfidence.OFFICIAL)
                 .count();
@@ -427,49 +423,83 @@ public class SectorNarrativeBuilder {
         boolean allContractsUnknown = !activeRosterPlayers.isEmpty()
                 && activeRosterPlayers.stream().allMatch(p -> p.contractUntil() == null);
 
-        int withoutValidTech = total - validTechnicalSampleCount;
-        boolean halfOrMoreMissingTech = total > 0 && (withoutValidTech * 2 >= total);
-
-        // Only flag INSUFFICIENT_DATA when >= 50% of players lack technical sample (2026 >= 450' + metrics).
-        // Contract end dates are unavailable for 100% of public rosters and are already surfaced in sections 4 & 5.
-        boolean hasInsufficientDataAlert = halfOrMoreMissingTech;
-
         List<String> missingItems = new ArrayList<>();
         for (DiagnosedPlayerDto p : players) {
-            if (!p.hasOfficialStats()) {
-                missingItems.add(p.youthPromoted()
-                        ? p.name() + ": ainda sem minutos no profissional em 2026 (Base Sub-20)."
-                        : p.name() + ": sem jogos oficiais registrados em 2026 até aqui.");
-            } else {
-                int min2026 = p.totalMinutes() != null ? p.totalMinutes() : 0;
-                List<String> nullKpis = p.metrics().stream()
-                        .filter(m -> m.value() == null)
-                        .map(DiagnosisMetricDto::label)
-                        .toList();
-                if (min2026 < MIN_VALID_SAMPLE_MINUTES && !nullKpis.isEmpty()) {
-                    missingItems.add(String.format(
-                            PT_BR,
-                            "%s: jogou pouco em 2026 (%,d min < 450') e faltam números completos (%s).",
-                            p.name(),
-                            min2026,
-                            String.join(", ", nullKpis)
-                    ));
-                } else if (min2026 < MIN_VALID_SAMPLE_MINUTES) {
-                    missingItems.add(String.format(
-                            PT_BR,
-                            "%s: jogou pouco em 2026 (%,d min — precisa de 450' para avaliação completa).",
-                            p.name(),
-                            min2026
-                    ));
-                } else if (!nullKpis.isEmpty()) {
-                    missingItems.add(String.format(
-                            PT_BR,
-                            "%s: tem %,d min em 2026, mas a fonte não trouxe todos os números (%s).",
-                            p.name(),
-                            min2026,
-                            String.join(", ", nullKpis)
-                    ));
+            boolean hasCareerHistory = p.careerHistory() != null && !p.careerHistory().isEmpty();
+            CareerSeasonDto s2026 = findCareerSeason(p, CURRENT_SEASON_YEAR);
+            CareerSeasonDto s2025 = findCareerSeason(p, PREV_SEASON_YEAR);
+            int matches2026 = hasCareerHistory
+                    ? (s2026 != null ? s2026.matchesPlayed() : 0)
+                    : (p.hasOfficialStats() ? (p.matchesPlayed() != null && p.matchesPlayed() > 0 ? p.matchesPlayed() : 1) : 0);
+            int min2026 = hasCareerHistory
+                    ? (s2026 != null ? s2026.totalMinutes() : 0)
+                    : (p.hasOfficialStats() && p.totalMinutes() != null ? p.totalMinutes() : 0);
+
+            if (matches2026 <= 0) {
+                if (p.youthPromoted()) {
+                    missingItems.add(p.name() + ": ainda sem minutos no profissional em 2026 (Base Sub-20).");
+                } else if (s2025 != null && s2025.matchesPlayed() > 0) {
+                    missingItems.add(p.name() + ": sem jogos registrados em 2026 até aqui (referência no histórico 2025).");
+                } else {
+                    missingItems.add(p.name() + ": sem jogos oficiais registrados em 2026 até aqui.");
                 }
+                continue;
+            }
+
+            if (min2026 <= 0) {
+                String compLabel = s2026.competitionName() != null && !s2026.competitionName().isBlank()
+                        ? s2026.competitionName()
+                        : "competições oficiais";
+                missingItems.add(String.format(
+                        PT_BR,
+                        "%s: %d %s em 2026 (%s) — minutos não divulgados pela fonte.",
+                        p.name(),
+                        matches2026,
+                        matches2026 == 1 ? "jogo" : "jogos",
+                        compLabel
+                ));
+                continue;
+            }
+
+            officialStatsCount++;
+            List<String> nullKpis = p.metrics().stream()
+                    .filter(m -> m.value() == null)
+                    .map(DiagnosisMetricDto::label)
+                    .toList();
+            boolean hasComplete2026Sample = min2026 >= MIN_VALID_SAMPLE_MINUTES && p.hasValidTechnicalSample();
+            if (hasComplete2026Sample) {
+                validTechnicalSampleCount++;
+            }
+
+            if (min2026 < MIN_VALID_SAMPLE_MINUTES && !nullKpis.isEmpty()) {
+                missingItems.add(String.format(
+                        PT_BR,
+                        "%s: jogou pouco em 2026 (%,d min em %d %s < 450') e faltam números completos (%s).",
+                        p.name(),
+                        min2026,
+                        matches2026,
+                        matches2026 == 1 ? "jogo" : "jogos",
+                        String.join(", ", nullKpis)
+                ));
+            } else if (min2026 < MIN_VALID_SAMPLE_MINUTES) {
+                missingItems.add(String.format(
+                        PT_BR,
+                        "%s: jogou pouco em 2026 (%,d min em %d %s — precisa de 450' para avaliação completa).",
+                        p.name(),
+                        min2026,
+                        matches2026,
+                        matches2026 == 1 ? "jogo" : "jogos"
+                ));
+            } else if (!nullKpis.isEmpty()) {
+                missingItems.add(String.format(
+                        PT_BR,
+                        "%s: tem %,d min (%d %s) em 2026, mas a fonte não trouxe todos os números (%s).",
+                        p.name(),
+                        min2026,
+                        matches2026,
+                        matches2026 == 1 ? "jogo" : "jogos",
+                        String.join(", ", nullKpis)
+                ));
             }
         }
         if (allContractsUnknown) {
@@ -486,6 +516,10 @@ public class SectorNarrativeBuilder {
                 ));
             }
         }
+
+        int withoutValidTech = total - validTechnicalSampleCount;
+        boolean halfOrMoreMissingTech = total > 0 && (withoutValidTech * 2 >= total);
+        boolean hasInsufficientDataAlert = halfOrMoreMissingTech;
 
         String summary;
         if (total == 0) {
@@ -574,10 +608,13 @@ public class SectorNarrativeBuilder {
     }
 
     public Priority computeOverallSeverity(List<DiagnosisIssueDto> issues, AvailabilityRiskDto risk) {
-        if (issues.stream().anyMatch(i -> i.severity() == Priority.HIGH)) {
+        List<DiagnosisIssueDto> sportIssues = issues.stream()
+                .filter(i -> i.code() != DiagnosisIssueCode.INSUFFICIENT_DATA)
+                .toList();
+        if (sportIssues.stream().anyMatch(i -> i.severity() == Priority.HIGH)) {
             return Priority.HIGH;
         }
-        if (!issues.isEmpty()) {
+        if (!sportIssues.isEmpty()) {
             return Priority.MEDIUM;
         }
         if (risk.medicalAlertCount() > 0 || risk.expiringContractCount() >= 2) {
@@ -609,16 +646,9 @@ public class SectorNarrativeBuilder {
         );
 
         if (!hasSportGap) {
-            if (!issues.isEmpty()) {
-                return String.format(
-                        PT_BR,
-                        "Setor de %s equilibrado em campo, mas com dados contratuais ou técnicos pendentes de apuração.",
-                        profile.pluralLabel()
-                );
-            }
             return String.format(
                     PT_BR,
-                    "Setor de %s equilibrado em volume, qualidade titular e profundidade para a Série B.",
+                    "Setor de %s equilibrado em campo para a Série B.",
                     profile.pluralLabel()
             );
         }
@@ -782,5 +812,15 @@ public class SectorNarrativeBuilder {
         }
         double scale = Math.pow(10, decimals);
         return Math.round(avg.getAsDouble() * scale) / scale;
+    }
+
+    private static CareerSeasonDto findCareerSeason(DiagnosedPlayerDto player, int seasonYear) {
+        if (player.careerHistory() == null) {
+            return null;
+        }
+        return player.careerHistory().stream()
+                .filter(cs -> cs.seasonYear() == seasonYear)
+                .findFirst()
+                .orElse(null);
     }
 }
