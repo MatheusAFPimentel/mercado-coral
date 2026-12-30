@@ -109,6 +109,40 @@ public class ScoutingRecommendationService {
     /**
      * Clubes oficiais da Série C 2027 (24 clubes).
      */
+    /**
+     * Clubes oficiais dos Estaduais permitidos em 2027:
+     * Paulistão A1 (16) + Pernambucano (9 rivais; Santa Cruz excluído).
+     */
+    private static final Set<String> REGIONAL_2027_CLUB_NAMES = Set.of(
+            // Paulistão 2027 - Série A1 (16)
+            "botafogo-sp", "botafogo sp",
+            "bragantino", "rb bragantino", "red bull bragantino",
+            "capivariano",
+            "corinthians",
+            "ferroviaria",
+            "guarani", "guarani campinas",
+            "juventus-sp", "juventus",
+            "mirassol",
+            "noroeste",
+            "novorizontino",
+            "palmeiras",
+            "portuguesa",
+            "primavera", "primavera sp",
+            "santos",
+            "sao bernardo",
+            "sao paulo",
+            // Campeonato Pernambucano 2027 (9 rivais)
+            "sport", "sport recife",
+            "nautico", "nautico recife",
+            "retro", "retro fc",
+            "decisao",
+            "maguary", "maguary pe",
+            "vitoria das tabocas", "vitoria-pe",
+            "central", "central sc",
+            "ibis",
+            "petrolina"
+    );
+
     private static final Set<String> SERIE_C_2027_CLUB_NAMES = Set.of(
             "abc",
             "america mineiro", "america-mg", "america mg",
@@ -1284,9 +1318,7 @@ public class ScoutingRecommendationService {
                     .filter(s -> isSerieC2027Club(s.getClub()))
                     .toList();
             case REGIONAL_2026 -> allMarketStints.stream()
-                    .filter(s -> isAllowedStateCompetition(s.getSeason().getCompetition())
-                            && Integer.valueOf(3).equals(s.getSeason().getCompetition().getTierLevel())
-                            && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
+                    .filter(s -> isClubInDivisionSet(s.getClub(), REGIONAL_2027_CLUB_NAMES))
                     .toList();
             case SOUTH_AMERICA -> allMarketStints.stream()
                     .filter(s -> isAllowedSouthAmericaCompetition(s.getSeason().getCompetition()))
@@ -1382,8 +1414,6 @@ public class ScoutingRecommendationService {
             return false;
         }
         return normName.contains("paulist")
-                || normName.contains("carioca")
-                || normName.contains("mineiro")
                 || normName.contains("pernambuc");
     }
 
@@ -1418,9 +1448,21 @@ public class ScoutingRecommendationService {
             case SERIE_C_STANDOUT -> loadDeduplicatedAllMarketStints(targetClubId).stream()
                     .filter(s -> isSerieC2027Club(s.getClub()))
                     .toList();
-            case REGIONAL_2026 -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId).stream()
-                    .filter(s -> isAllowedStateCompetition(s.getSeason().getCompetition()))
-                    .toList();
+            case REGIONAL_2026 -> {
+                Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
+                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
+                    if (isAllowedStateCompetition(s.getSeason().getCompetition())
+                            && isClubInDivisionSet(s.getClub(), REGIONAL_2027_CLUB_NAMES)) {
+                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                    }
+                }
+                for (PlayerStint s : loadDeduplicatedAllMarketStints(targetClubId)) {
+                    if (isClubInDivisionSet(s.getClub(), REGIONAL_2027_CLUB_NAMES)) {
+                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+                    }
+                }
+                yield new ArrayList<>(byPlayerId.values());
+            }
             case SOUTH_AMERICA -> {
                 Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
                 for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
