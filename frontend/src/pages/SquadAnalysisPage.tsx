@@ -309,14 +309,16 @@ export function SquadAnalysisPage({
             <span className="sm:hidden">
               <MetricLabel
                 label="Nota"
-                tooltip={`Média oficial (0–10) ponderada por minutos jogados em 2026 (apenas atletas com amostra ≥ 450'). Métricas base da API-Football: ações ofensivas, defensivas, passes e disciplina. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
+                align="right"
+                tooltip={`Média oficial das notas (0–10) ponderada por minutos jogados em 2026 (amostra ≥ 450'), com apoio do histórico recente (2025) para recém-chegados ou atletas sem minutagem completa. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
                 className="text-[10px] font-bold uppercase tracking-wider"
               />
             </span>
             <span className="hidden sm:inline-flex">
               <MetricLabel
                 label="Nota do Elenco"
-                tooltip={`Média oficial (0–10) ponderada por minutos jogados em 2026 (apenas atletas com amostra ≥ 450'). Métricas base da API-Football: ações ofensivas, defensivas, passes e disciplina. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
+                align="right"
+                tooltip={`Média oficial das notas (0–10) ponderada por minutos jogados em 2026 (amostra ≥ 450'), com apoio do histórico recente (2025) para recém-chegados ou atletas sem minutagem completa. Base atual: ${analysis.averageRatingSampleCount ?? analysis.officialStatsCount} atletas qualificados.`}
                 className="text-[11px] font-bold uppercase tracking-wider"
               />
             </span>
@@ -334,7 +336,12 @@ export function SquadAnalysisPage({
             </p>
           ) : (
             <p className="mt-1 truncate text-[11px] tabular-nums text-slate-600 sm:text-xs">
-              {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} ≥ 450&apos;
+              <span className="sm:hidden">
+                {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} · 2026+2025
+              </span>
+              <span className="hidden sm:inline">
+                {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas · média por min (2026 + apoio 2025)
+              </span>
             </p>
           )}
         </Card>

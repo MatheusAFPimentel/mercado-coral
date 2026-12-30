@@ -509,10 +509,11 @@ export function MetricLabel({
       {open && (
         <span
           role="tooltip"
-          className={`no-print absolute top-full z-40 mt-1.5 w-60 max-w-[80vw] rounded-xl bg-[#0B0D10] px-3 py-2 text-left text-[11px] font-normal normal-case leading-relaxed text-slate-100 shadow-lg ring-1 ring-white/10 ${
-            align === "right" ? "right-0" : "left-0"
+          className={`no-print fixed inset-x-4 top-16 z-50 mx-auto max-w-sm rounded-xl bg-[#0B0D10] px-3.5 py-2.5 text-left text-xs font-normal normal-case leading-relaxed text-slate-100 shadow-xl ring-1 ring-white/15 sm:absolute sm:inset-x-auto sm:top-full sm:z-40 sm:mx-0 sm:mt-1.5 sm:w-64 sm:px-3 sm:py-2 sm:text-[11px] ${
+            align === "right" ? "sm:right-0" : "sm:left-0"
           }`}
         >
+          <span className="mb-0.5 block font-bold text-white sm:hidden">{label}</span>
           {tooltip}
         </span>
       )}

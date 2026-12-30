@@ -33,6 +33,7 @@ public class SquadAnalysisService {
     private final PlayerStintRepository stintRepository;
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ClubNeedRepository clubNeedRepository;
+    private final PlayerCareerSeasonRepository careerSeasonRepository;
     private final long cacheTtlMillis;
     private final Map<Long, CachedEntry<SquadAnalysisResponse>> squadCache = new ConcurrentHashMap<>();
     private volatile CachedEntry<ClubSummaryDto> focusClubCache;
@@ -43,7 +44,17 @@ public class SquadAnalysisService {
             PlayerSeasonSummaryRepository summaryRepository,
             ClubNeedRepository clubNeedRepository
     ) {
-        this(clubRepository, stintRepository, summaryRepository, clubNeedRepository, 0L);
+        this(clubRepository, stintRepository, summaryRepository, clubNeedRepository, null, 0L);
+    }
+
+    public SquadAnalysisService(
+            ClubRepository clubRepository,
+            PlayerStintRepository stintRepository,
+            PlayerSeasonSummaryRepository summaryRepository,
+            ClubNeedRepository clubNeedRepository,
+            long cacheTtlSeconds
+    ) {
+        this(clubRepository, stintRepository, summaryRepository, clubNeedRepository, null, cacheTtlSeconds);
     }
 
     @Autowired
@@ -52,12 +63,14 @@ public class SquadAnalysisService {
             PlayerStintRepository stintRepository,
             PlayerSeasonSummaryRepository summaryRepository,
             ClubNeedRepository clubNeedRepository,
+            PlayerCareerSeasonRepository careerSeasonRepository,
             @Value("${app.cache.market-ttl-seconds:0}") long cacheTtlSeconds
     ) {
         this.clubRepository = clubRepository;
         this.stintRepository = stintRepository;
         this.summaryRepository = summaryRepository;
         this.clubNeedRepository = clubNeedRepository;
+        this.careerSeasonRepository = careerSeasonRepository;
         this.cacheTtlMillis = Math.max(0L, cacheTtlSeconds) * 1000L;
     }
 
@@ -135,17 +148,39 @@ public class SquadAnalysisService {
                 .average();
         Double averageAge = avgAgeOpt.isPresent() ? Math.round(avgAgeOpt.getAsDouble() * 10.0) / 10.0 : null;
 
+        Map<Long, List<PlayerCareerSeason>> careerByPlayerId = Map.of();
+        if (careerSeasonRepository != null && !squadPlayers.isEmpty()) {
+            List<Long> playerIds = squadPlayers.stream().map(SquadPlayerDto::playerId).toList();
+            careerByPlayerId = careerSeasonRepository.findByPlayerIdInOrderBySeasonYearDesc(playerIds).stream()
+                    .collect(Collectors.groupingBy(cs -> cs.getPlayer().getId()));
+        }
+
         double weightedRatingSum = 0.0;
         long ratingMinutesWeight = 0L;
         int averageRatingSampleCount = 0;
         for (SquadPlayerDto player : squadPlayers) {
             if (player.hasOfficialStats()
                     && player.avgRating() != null
+                    && player.avgRating() >= 5.0
                     && player.totalMinutes() != null
                     && player.totalMinutes() >= 450) {
                 weightedRatingSum += player.avgRating() * player.totalMinutes();
                 ratingMinutesWeight += player.totalMinutes();
                 averageRatingSampleCount++;
+            } else {
+                PlayerCareerSeason fallbackSeason = careerByPlayerId
+                        .getOrDefault(player.playerId(), List.of())
+                        .stream()
+                        .filter(cs -> cs.getSeasonYear() != null && cs.getSeasonYear() <= 2025)
+                        .filter(cs -> cs.getTotalMinutes() >= 450 && cs.getAvgRating() != null && cs.getAvgRating().doubleValue() >= 5.0)
+                        .findFirst()
+                        .orElse(null);
+                if (fallbackSeason != null) {
+                    long fallbackWeight = Math.max(1L, Math.round(fallbackSeason.getTotalMinutes() * 0.65));
+                    weightedRatingSum += fallbackSeason.getAvgRating().doubleValue() * fallbackWeight;
+                    ratingMinutesWeight += fallbackWeight;
+                    averageRatingSampleCount++;
+                }
             }
         }
         Double averageRating = ratingMinutesWeight > 0
