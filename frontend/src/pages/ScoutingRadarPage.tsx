@@ -182,6 +182,9 @@ function readInitialRadarUrlFilters(
     const urlProfile: ScoutingProfile | null =
       rawProfile && VALID_PROFILES.has(rawProfile) ? rawProfile : null;
 
+    const rawAvailability = params.get("availability")?.trim().toUpperCase();
+    const freeAgentsOnly = rawAvailability === "FREE_AGENT";
+
     return {
       marketScope,
       position,
@@ -193,6 +196,7 @@ function readInitialRadarUrlFilters(
       realisticOnly,
       hideRecentlyTransferred,
       healthyOnly,
+      freeAgentsOnly,
       currentClubName,
       search,
       urlProfile,
@@ -211,6 +215,7 @@ function readInitialRadarUrlFilters(
       realisticOnly: true,
       hideRecentlyTransferred: true,
       healthyOnly: false,
+      freeAgentsOnly: false,
       currentClubName: "",
       search: "",
       urlProfile: null as ScoutingProfile | null,
@@ -287,6 +292,7 @@ export function ScoutingRadarPage({
     initialUrl.hideRecentlyTransferred
   );
   const [healthyOnly, setHealthyOnly] = useState<boolean>(initialUrl.healthyOnly);
+  const [freeAgentsOnly, setFreeAgentsOnly] = useState<boolean>(initialUrl.freeAgentsOnly);
   const [currentClubName, setCurrentClubName] = useState<string>(initialUrl.currentClubName);
   const [searchInput, setSearchInput] = useState<string>(initialUrl.search);
   const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrl.search);
@@ -400,6 +406,9 @@ export function ScoutingRadarPage({
       if (healthyOnly) params.set("healthy", "true");
       else params.delete("healthy");
 
+      if (freeAgentsOnly) params.set("availability", "FREE_AGENT");
+      else params.delete("availability");
+
       if (!realisticOnly) params.set("realistic", "false");
       else params.delete("realistic");
 
@@ -460,6 +469,7 @@ export function ScoutingRadarPage({
     realisticOnly,
     hideRecentlyTransferred,
     healthyOnly,
+    freeAgentsOnly,
   ]);
   const prevFilterKeyRef = useRef<string>(filterKey);
 
@@ -493,6 +503,7 @@ export function ScoutingRadarPage({
           sortBy,
           profile,
           marketScope,
+          availability: freeAgentsOnly ? "FREE_AGENT" : undefined,
           currentClubName: currentClubName || undefined,
           search: debouncedSearch || undefined,
           realisticOnly,
@@ -557,6 +568,7 @@ export function ScoutingRadarPage({
     realisticOnly,
     hideRecentlyTransferred,
     healthyOnly,
+    freeAgentsOnly,
   ]);
 
   function handleResetFilters() {
@@ -571,6 +583,7 @@ export function ScoutingRadarPage({
     setRealisticOnly(true);
     setHideRecentlyTransferred(true);
     setHealthyOnly(false);
+    setFreeAgentsOnly(false);
     setSearchInput("");
     setDebouncedSearch("");
     setPage(0);
@@ -732,7 +745,8 @@ export function ScoutingRadarPage({
               (position !== "" ? 1 : 0) +
               (currentClubName !== "" ? 1 : 0) +
               (profile !== "BALANCED" ? 1 : 0) +
-              (sortBy !== "FIT_SCORE" ? 1 : 0);
+              (sortBy !== "FIT_SCORE" ? 1 : 0) +
+              (freeAgentsOnly ? 1 : 0);
             return (
               <button
                 type="button"
@@ -757,8 +771,19 @@ export function ScoutingRadarPage({
           position !== "" ||
           currentClubName !== "" ||
           profile !== "BALANCED" ||
-          sortBy !== "FIT_SCORE") && (
+          sortBy !== "FIT_SCORE" ||
+          freeAgentsOnly) && (
           <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
+            {freeAgentsOnly && (
+              <button
+                type="button"
+                onClick={() => setFreeAgentsOnly(false)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-600/20"
+              >
+                <span>Sem clube</span>
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
             {marketScope !== "ALL" && (
               <button
                 type="button"
@@ -943,6 +968,31 @@ export function ScoutingRadarPage({
                   <option value="YOUNGEST">Mais Jovem</option>
                 </select>
               </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Situação contratual
+                </label>
+                <button
+                  type="button"
+                  aria-pressed={freeAgentsOnly}
+                  onClick={() => setFreeAgentsOnly((prev) => !prev)}
+                  className={`flex min-h-[42px] w-full items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                    freeAgentsOnly
+                      ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/30"
+                      : "bg-slate-50 text-slate-700 ring-1 ring-black/[0.08] hover:bg-slate-100"
+                  }`}
+                >
+                  <span>Apenas atletas sem clube (livres)</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      freeAgentsOnly ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {freeAgentsOnly ? "Ativo" : "Off"}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-3">
@@ -1050,7 +1100,7 @@ export function ScoutingRadarPage({
       <Card className="p-3.5 sm:p-4">
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center">
           {/* 1. Search by Player Name (Protagonist) */}
-          <div className="relative md:col-span-4">
+          <div className="relative md:col-span-3">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
@@ -1122,8 +1172,21 @@ export function ScoutingRadarPage({
             </select>
           </div>
 
-          {/* 5. Limpar */}
-          <div className="flex items-center justify-end gap-1.5 md:col-span-1">
+          {/* 5. Sem clube + Limpar */}
+          <div className="flex items-center justify-end gap-1.5 md:col-span-2">
+            <button
+              type="button"
+              aria-pressed={freeAgentsOnly}
+              onClick={() => setFreeAgentsOnly((prev) => !prev)}
+              title="Filtrar apenas atletas sem clube (pode haver atraso na atualização da base)"
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
+                freeAgentsOnly
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200/70 hover:text-[#0B0D10]"
+              }`}
+            >
+              Sem clube
+            </button>
             <button
               type="button"
               onClick={handleResetFilters}
@@ -1137,6 +1200,21 @@ export function ScoutingRadarPage({
         </div>
       </Card>
       </div>
+
+      {freeAgentsOnly && (
+        <div
+          role="note"
+          aria-label="Aviso sobre precisão dos dados de atletas sem clube"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>Sobre atletas sem clube:</strong> a informação de vínculo livre depende das
+            atualizações da base pública (API-Football) e pode apresentar atraso em relação a
+            rescisões ou contratações recentes. Use como ponto de partida e confirme a situação atual.
+          </p>
+        </div>
+      )}
 
       {error && (
         <div
@@ -1232,8 +1310,9 @@ export function ScoutingRadarPage({
               Nenhum candidato passou nos filtros atuais
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Nenhum atleta encontrado para a combinação atual de liga, clube, posição ou busca.
-              Tente trocar a liga ou limpar os filtros para visualizar mais opções.
+              {freeAgentsOnly
+                ? "Nenhum atleta marcado como livre (sem clube) foi encontrado na base atual para esses filtros. Como a atualização de rescisões na API pública pode demorar, tente desativar o filtro Sem clube para ver todo o mercado."
+                : "Nenhum atleta encontrado para a combinação atual de liga, clube, posição ou busca. Tente trocar a liga ou limpar os filtros para visualizar mais opções."}
             </p>
             <button
               type="button"
