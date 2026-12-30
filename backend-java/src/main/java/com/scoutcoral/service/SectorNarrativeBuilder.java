@@ -38,24 +38,23 @@ public class SectorNarrativeBuilder {
         boolean hasGap = total < profile.idealCount() || pro < profile.minProCount();
 
         String auxPoliv = versatileCoverCount > 0
-                ? " (+" + versatileCoverCount + " poliv. fora da contagem principal)"
+                ? " (+" + versatileCoverCount + " de outra posição fora dessa conta)"
                 : "";
 
         String summary;
         if (total == 0) {
             summary = String.format(
                     PT_BR,
-                    "Nenhum %s de ofício cadastrado (meta: %d %s sendo ao menos %d profissionais)%s.",
+                    "Nenhum %s cadastrado no elenco (o ideal são %d, com pelo menos %d profissionais)%s.",
                     profile.singularLabel(),
                     profile.idealCount(),
-                    profile.pluralLabel(),
                     profile.minProCount(),
                     auxPoliv
             );
         } else if (hasGap) {
             summary = String.format(
                     PT_BR,
-                    "%d/%d %s cadastrados (%d %s + %d Base Sub-20) — abaixo do mínimo seguro de %d no setor com %d profissionais%s.",
+                    "%d de %d %s no elenco (%d %s + %d da Base) — setor curto, o ideal são %d com pelo menos %d profissionais%s.",
                     total,
                     profile.idealCount(),
                     profile.pluralLabel(),
@@ -69,7 +68,7 @@ public class SectorNarrativeBuilder {
         } else {
             summary = String.format(
                     PT_BR,
-                    "%d/%d na meta numérica (%d %s + %d Base Sub-20)%s.",
+                    "%d/%d no setor (%d %s + %d da Base) — quantidade ideal preenchida%s.",
                     total,
                     profile.idealCount(),
                     pro,
@@ -144,19 +143,19 @@ public class SectorNarrativeBuilder {
         if (players.isEmpty()) {
             summary = String.format(
                     PT_BR,
-                    "Sem %s cadastrados para avaliação técnica em 2026.",
+                    "Sem %s no elenco para avaliar em 2026.",
                     profile.pluralLabel()
             );
         } else if (evaluable.isEmpty() && provenHistoryCount == 0) {
             summary = String.format(
                     PT_BR,
-                    "Nenhum %s possui amostra técnica válida em 2026 (>= 450 min com métricas preenchidas).",
+                    "Nenhum %s atingiu 450 min em 2026 com números completos para avaliar.",
                     profile.singularLabel()
             );
         } else if (hasGap) {
             summary = String.format(
                     PT_BR,
-                    "Apenas %d de %d %s tem pacote técnico comprovado (>= 450 min em 2026 ou lastro sólido 2022–2025) em nível de Série B.",
+                    "Apenas %d de %d %s tem desempenho comprovado (450+ min em 2026 ou bom histórico 2022–2025) para nível de Série B.",
                     solidOrRegularStarterLevelCount,
                     players.size(),
                     profile.pluralLabel()
@@ -164,7 +163,7 @@ public class SectorNarrativeBuilder {
         } else if (provenHistoryCount > 0 && current2026StarterLevelCount < profile.requiredStarters()) {
             summary = String.format(
                     PT_BR,
-                    "%d %s com qualidade comprovada no histórico recente (2022–2025, ≥ 900' e nota ≥ %.2f), pendente de validação de ritmo/amostra em 2026.",
+                    "%d %s com bom histórico recente (2022–2025, 900+ min e nota ≥ %.2f), mas ainda precisa confirmar ritmo em 2026.",
                     solidOrRegularStarterLevelCount,
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
                     profile.ratingSpec().regularThreshold()
@@ -172,7 +171,7 @@ public class SectorNarrativeBuilder {
         } else if (provenHistoryCount > 0) {
             summary = String.format(
                     PT_BR,
-                    "%d %s com nível titular/regular sólido (%d em 2026 >= 450' + %d pelo histórico 2022–2025).",
+                    "%d %s em nível titular/regular (%d jogando bem em 2026 + %d garantidos pelo histórico 2022–2025).",
                     solidOrRegularStarterLevelCount,
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
                     current2026StarterLevelCount,
@@ -181,10 +180,10 @@ public class SectorNarrativeBuilder {
         } else {
             summary = String.format(
                     PT_BR,
-                    "%d %s %s pacote técnico válido (>= 450 min em 2026) em nível titular/regular sólido.",
+                    "%d %s %s em bom nível em 2026 (450+ min em campo).",
                     solidOrRegularStarterLevelCount,
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
-                    solidOrRegularStarterLevelCount == 1 ? "entrega" : "entregam"
+                    solidOrRegularStarterLevelCount == 1 ? "está" : "estão"
             );
         }
 
@@ -233,54 +232,54 @@ public class SectorNarrativeBuilder {
 
         String summary;
         if (players.isEmpty()) {
-            summary = "Setor vazio: 0 titulares e 0 opções de rotação profissional.";
+            summary = "Setor vazio: nenhum titular e nenhum reserva profissional.";
         } else {
             List<String> parts = new ArrayList<>();
             parts.add(starters + (starters == 1 ? " Titular" : " Titulares"));
             if (candidatesPrev > 0) {
-                parts.add(candidatesPrev + (candidatesPrev == 1 ? " Candidato (lastro 2025)" : " Candidatos (lastro 2025)"));
+                parts.add(candidatesPrev + (candidatesPrev == 1 ? " Briga por vaga (2025)" : " Brigam por vaga (2025)"));
             }
-            parts.add(rotation + " Rotação");
+            parts.add(rotation + " Banco útil");
             parts.add(reserveOrYouth + " Reserva/Base");
             String breakdown = String.join(" · ", parts);
 
             if (requiredStarters == 2) {
                 if (effectiveStarters < requiredStarters && readyProDepth < requiredReadyDepth) {
                     summary = requiredReadyDepth >= 3
-                            ? breakdown + " — falta 2º titular comprovado (2026 ou histórico) e 3ª opção pronta de rotação."
-                            : breakdown + " — falta fechar os 2 titulares comprovados (2026 ou histórico) e rotação pronta.";
+                            ? breakdown + " — falta definir o 2º titular e mais uma opção pronta no banco."
+                            : breakdown + " — falta fechar a dupla titular e um reserva pronto.";
                 } else if (effectiveStarters < requiredStarters) {
                     summary = breakdown + " — falta fechar os 2 titulares com rendimento comprovado.";
                 } else if (readyProDepth < requiredReadyDepth) {
                     String starterStatus = starters >= requiredStarters
                             ? "titulares definidos"
-                            : "1 titular em 2026 + 1 respaldado pelo histórico";
+                            : "1 titular em 2026 + 1 garantido pelo histórico";
                     summary = String.format(
                             PT_BR,
-                            "%s — %s, mas falta %dª opção pronta de rotação.",
+                            "%s — %s, mas falta %dª opção pronta no banco.",
                             breakdown,
                             starterStatus,
                             requiredReadyDepth
                     );
                 } else if (starters < requiredStarters) {
-                    summary = breakdown + " — titularidade sustentada por lastro recente (2022–2025); validar ritmo em 2026.";
+                    summary = breakdown + " — titularidade apoiada no histórico recente (2022–2025); falta confirmar ritmo em 2026.";
                 } else {
-                    summary = breakdown + " — hierarquia atendida com titulares e reposição imediata.";
+                    summary = breakdown + " — titulares definidos e banco pronto para entrar.";
                 }
             } else {
                 if (effectiveStarters < requiredStarters && readyProDepth < requiredReadyDepth) {
                     summary = String.format(
                             PT_BR,
-                            "%s — falta titular comprovado e meta de %d opções prontas no setor.",
+                            "%s — falta um titular comprovado e pelo menos %d opções prontas no setor.",
                             breakdown,
                             requiredReadyDepth
                     );
                 } else if (effectiveStarters < requiredStarters) {
-                    summary = breakdown + " — falta titular com rendimento comprovado para assumir a vaga.";
+                    summary = breakdown + " — falta um titular com rendimento comprovado para assumir a camisa.";
                 } else if (readyProDepth < requiredReadyDepth) {
                     String statusPhrase = starters >= requiredStarters
-                            ? "titular definido, mas falta atingir %d opções prontas de rotação."
-                            : "titular projetado pelo lastro, mas falta atingir %d opções prontas de rotação.";
+                            ? "titular definido, mas falta chegar a %d opções prontas no setor."
+                            : "titular projetado pelo histórico, mas falta chegar a %d opções prontas no setor.";
                     summary = String.format(
                             PT_BR,
                             "%s — " + statusPhrase,
@@ -288,9 +287,9 @@ public class SectorNarrativeBuilder {
                             requiredReadyDepth
                     );
                 } else if (starters < requiredStarters) {
-                    summary = breakdown + " — titularidade sustentada por lastro recente (2022–2025); validar ritmo em 2026.";
+                    summary = breakdown + " — titularidade apoiada no histórico recente (2022–2025); falta confirmar ritmo em 2026.";
                 } else {
-                    summary = breakdown + " — hierarquia atendida com titular e reposição imediata.";
+                    summary = breakdown + " — titular definido e reposição imediata no banco.";
                 }
             }
         }
@@ -336,7 +335,7 @@ public class SectorNarrativeBuilder {
 
         List<String> alerts = new ArrayList<>();
         if (averageAge != null && averageAge >= 30.0) {
-            alerts.add(String.format(PT_BR, "Média etária elevada no setor (%.1f anos).", averageAge));
+            alerts.add(String.format(PT_BR, "Grupo experiente no setor (média de %.1f anos).", averageAge));
         }
         for (DiagnosedPlayerDto p : players) {
             if (p.medicalAlert()) {
@@ -345,7 +344,7 @@ public class SectorNarrativeBuilder {
                         : "";
                 alerts.add(String.format(
                         PT_BR,
-                        "%s com alerta médico recente: %d registros no DM%s.",
+                        "%s passou pelo DM recentemente: %d registros%s.",
                         p.name(),
                         p.injuryCountRecent(),
                         reason
@@ -356,7 +355,7 @@ public class SectorNarrativeBuilder {
             if (p.ageLoadMonitor() && p.age() != null) {
                 alerts.add(String.format(
                         PT_BR,
-                        "%s (%d anos): nota de monitoramento de carga física e sucessão.",
+                        "%s (%d anos): atenção ao desgaste físico e reposição.",
                         p.name(),
                         p.age()
                 ));
@@ -364,18 +363,18 @@ public class SectorNarrativeBuilder {
         }
         if (expiringContracts > 0) {
             alerts.add(expiringContracts == 1
-                    ? "1 " + profile.singularLabel() + " em reta final de contrato (<= 6 meses)."
-                    : expiringContracts + " " + profile.pluralLabel() + " em reta final de contrato (<= 6 meses).");
+                    ? "1 " + profile.singularLabel() + " em fim de contrato (<= 6 meses)."
+                    : expiringContracts + " " + profile.pluralLabel() + " em fim de contrato (<= 6 meses).");
         }
         if (unknownContracts > 0) {
             alerts.add(unknownContracts == players.size()
-                    ? "Vigência contratual não informada publicamente para todos os " + profile.pluralLabel() + " ativos."
-                    : String.format(PT_BR, "Contrato não informado para %d de %d %s.", unknownContracts, players.size(), profile.pluralLabel()));
+                    ? "Tempo de contrato não divulgado para os " + profile.pluralLabel() + " do elenco."
+                    : String.format(PT_BR, "Contrato não divulgado para %d de %d %s.", unknownContracts, players.size(), profile.pluralLabel()));
         }
 
         String summary;
         if (players.isEmpty()) {
-            summary = "Sem atletas cadastrados para avaliação contratual ou médica.";
+            summary = "Sem jogadores no elenco para checar contrato ou DM.";
         } else {
             List<String> summaryParts = new ArrayList<>();
             if (averageAge != null) {
@@ -388,7 +387,7 @@ public class SectorNarrativeBuilder {
                 summaryParts.add(ageMonitors + " com 34+ anos (atenção ao fôlego)");
             }
             summaryParts.add(unknownContracts > 0
-                    ? unknownContracts + "/" + players.size() + " sem contrato informado"
+                    ? unknownContracts + "/" + players.size() + " sem contrato divulgado"
                     : "contratos mapeados");
             summary = String.join(" · ", summaryParts) + ".";
         }
@@ -439,8 +438,8 @@ public class SectorNarrativeBuilder {
         for (DiagnosedPlayerDto p : players) {
             if (!p.hasOfficialStats()) {
                 missingItems.add(p.youthPromoted()
-                        ? p.name() + ": sem minutagem profissional oficial em 2026 (Base Sub-20)."
-                        : p.name() + ": sem estatísticas oficiais sincronizadas em 2026.");
+                        ? p.name() + ": ainda sem minutos no profissional em 2026 (Base Sub-20)."
+                        : p.name() + ": sem jogos oficiais registrados em 2026 até aqui.");
             } else {
                 int min2026 = p.totalMinutes() != null ? p.totalMinutes() : 0;
                 List<String> nullKpis = p.metrics().stream()
@@ -450,7 +449,7 @@ public class SectorNarrativeBuilder {
                 if (min2026 < MIN_VALID_SAMPLE_MINUTES && !nullKpis.isEmpty()) {
                     missingItems.add(String.format(
                             PT_BR,
-                            "%s: amostra curta em 2026 (%,d min < 450') e métricas ausentes (%s).",
+                            "%s: jogou pouco em 2026 (%,d min < 450') e faltam números completos (%s).",
                             p.name(),
                             min2026,
                             String.join(", ", nullKpis)
@@ -458,14 +457,14 @@ public class SectorNarrativeBuilder {
                 } else if (min2026 < MIN_VALID_SAMPLE_MINUTES) {
                     missingItems.add(String.format(
                             PT_BR,
-                            "%s: amostra curta em 2026 (%,d min < 450' exigidos para avaliação plena).",
+                            "%s: jogou pouco em 2026 (%,d min — precisa de 450' para avaliação completa).",
                             p.name(),
                             min2026
                     ));
                 } else if (!nullKpis.isEmpty()) {
                     missingItems.add(String.format(
                             PT_BR,
-                            "%s: possui %,d min, mas faltam métricas técnicas na fonte (%s).",
+                            "%s: tem %,d min em 2026, mas a fonte não trouxe todos os números (%s).",
                             p.name(),
                             min2026,
                             String.join(", ", nullKpis)
@@ -474,13 +473,13 @@ public class SectorNarrativeBuilder {
             }
         }
         if (allContractsUnknown) {
-            missingItems.add("Data de término de contrato (contractUntil) não divulgada para 100% dos " + profile.pluralLabel() + " ativos.");
+            missingItems.add("Fim de contrato não divulgado para nenhum dos " + profile.pluralLabel() + " do elenco.");
         } else {
             long missingContractCount = activeRosterPlayers.stream().filter(p -> p.contractUntil() == null).count();
             if (missingContractCount > 0) {
                 missingItems.add(String.format(
                         PT_BR,
-                        "Contrato não informado para %d de %d %s ativos.",
+                        "Fim de contrato não divulgado para %d de %d %s.",
                         missingContractCount,
                         activeRosterPlayers.size(),
                         profile.pluralLabel()
@@ -490,11 +489,11 @@ public class SectorNarrativeBuilder {
 
         String summary;
         if (total == 0) {
-            summary = "Temporada 2026 (lastro 2025): nenhum atleta cadastrado no setor.";
+            summary = "Temporada 2026: nenhum jogador cadastrado no setor.";
         } else {
             summary = String.format(
                     PT_BR,
-                    "Temporada %d + lastro %d: %d/%d com minutagem oficial · %d/%d com pacote técnico válido (>= 450 min).",
+                    "Temporada %d + histórico %d: %d/%d com minutos registrados · %d/%d com dados completos (450+ min).",
                     CURRENT_SEASON_YEAR,
                     PREV_SEASON_YEAR,
                     officialStatsCount,

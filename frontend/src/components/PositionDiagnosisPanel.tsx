@@ -517,7 +517,7 @@ export function PositionDiagnosisPanel({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <Users className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  1. Cobertura Quantitativa
+                  1. Quantidade no Elenco
                 </span>
                 <span className="font-display text-base font-bold tabular-nums text-[#0B0D10]">
                   {data.quantitativeCoverage.totalPrimaryPlayers}/
@@ -526,11 +526,11 @@ export function PositionDiagnosisPanel({
               </div>
               <p className="mt-1 text-xs font-medium text-slate-800 tabular-nums">
                 {data.quantitativeCoverage.professionalCount} Profissionais ·{" "}
-                {data.quantitativeCoverage.youthCount} Base Sub-20
+                {data.quantitativeCoverage.youthCount} da Base Sub-20
                 {data.quantitativeCoverage.versatileCoverCount > 0 && (
                   <span className="text-slate-500">
                     {" "}
-                    (+{data.quantitativeCoverage.versatileCoverCount} poliv.)
+                    (+{data.quantitativeCoverage.versatileCoverCount} de outra posição)
                   </span>
                 )}
               </p>
@@ -545,13 +545,13 @@ export function PositionDiagnosisPanel({
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <ShieldAlert className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                   {data.sportQuality.evaluablePlayersCount > 0
-                    ? "2. Qualidade Esportiva (2026)"
-                    : "2. Qualidade Esportiva (2026 + histórico)"}
+                    ? "2. Desempenho em Campo (2026)"
+                    : "2. Desempenho em Campo (2026 + histórico)"}
                 </span>
                 <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
                   {data.sportQuality.evaluablePlayersCount > 0
-                    ? <>Amostra &ge; {data.sportQuality.minimumMinutesThreshold}&apos;</>
-                    : <>Amostra 2026 &lt; {data.sportQuality.minimumMinutesThreshold}&apos;</>}
+                    ? <>{data.sportQuality.minimumMinutesThreshold}+ min em 2026</>
+                    : <>Poucos minutos em 2026 (&lt; {data.sportQuality.minimumMinutesThreshold}&apos;)</>}
                 </span>
               </div>
               {data.sportQuality.evaluablePlayersCount > 0 ? (
@@ -570,16 +570,16 @@ export function PositionDiagnosisPanel({
                   {data.sportQuality.weightedAvgRating !== null ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                       <span>
-                        Nota Média (histórico 2022–2025):{" "}
+                        Nota Média (2022–2025):{" "}
                         <strong>{formatDecimalPtBr(data.sportQuality.weightedAvgRating, 2)}</strong>
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        Métricas por 90&apos; de 2026 sem amostra &ge; {data.sportQuality.minimumMinutesThreshold}&apos;
+                        Números de 2026 ainda sem {data.sportQuality.minimumMinutesThreshold} min em campo
                       </span>
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-500">
-                      Sem amostra mínima (&ge; {data.sportQuality.minimumMinutesThreshold}&apos;) em 2026 neste setor — consulte o histórico 2022–2025 nos cards abaixo.
+                      Ainda sem jogos suficientes em 2026 (menos de {data.sportQuality.minimumMinutesThreshold} min) — veja o histórico 2022–2025 abaixo.
                     </p>
                   )}
                 </div>
@@ -594,7 +594,7 @@ export function PositionDiagnosisPanel({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <Layers className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  3. Profundidade & Hierarquia
+                  3. Titulares e Reservas
                 </span>
                 <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
                   {data.depthHierarchy.starterCount}/{data.depthHierarchy.requiredStarters}{" "}
@@ -602,11 +602,16 @@ export function PositionDiagnosisPanel({
                 </span>
               </div>
               <p className="mt-1 text-xs font-medium text-slate-800 tabular-nums">
-                {data.depthHierarchy.starterCount} Titular ·{" "}
+                {data.depthHierarchy.starterCount}{" "}
+                {data.depthHierarchy.starterCount === 1 ? "Titular" : "Titulares"} ·{" "}
                 {data.depthHierarchy.starterCandidatePrevSeasonCount > 0
-                  ? `${data.depthHierarchy.starterCandidatePrevSeasonCount} Cand. 2025 · `
+                  ? `${data.depthHierarchy.starterCandidatePrevSeasonCount} ${
+                      data.depthHierarchy.starterCandidatePrevSeasonCount === 1
+                        ? "Briga por vaga (2025)"
+                        : "Brigam por vaga (2025)"
+                    } · `
                   : ""}
-                {data.depthHierarchy.rotationCount} Rotação ·{" "}
+                {data.depthHierarchy.rotationCount} Banco útil ·{" "}
                 {data.depthHierarchy.reserveOrYouthCount} Reserva/Base
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
@@ -619,7 +624,7 @@ export function PositionDiagnosisPanel({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <Activity className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  4. Disponibilidade & Risco
+                  4. Condição Física e Contrato
                 </span>
                 <span className="text-xs font-bold tabular-nums text-[#0B0D10]">
                   {data.availabilityRisk.averageAge !== null
@@ -651,24 +656,24 @@ export function PositionDiagnosisPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <FileWarning className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                5. Confiabilidade dos Dados ({data.dataReliability.currentSeasonYear} + lastro{" "}
+                5. O que já sabemos ({data.dataReliability.currentSeasonYear} + histórico{" "}
                 {data.dataReliability.prevSeasonYear})
               </span>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                  Minutagem: {data.dataReliability.officialStatsCount}/
+                  Minutos em {data.dataReliability.currentSeasonYear}: {data.dataReliability.officialStatsCount}/
                   {data.dataReliability.totalPlayers}
                 </span>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                  Pacote técnico (&ge;450&apos;): {data.dataReliability.validTechnicalSampleCount}/
+                  Dados completos (450+ min): {data.dataReliability.validTechnicalSampleCount}/
                   {data.dataReliability.totalPlayers}
                 </span>
                 {data.dataReliability.newsRumorRosterSourceCount > 0 && (
                   <span
-                    title="Fonte de elenco apurada via imprensa esportiva (informativo — não dispara alerta sozinho)."
+                    title="Jogador listado com base em apuração da imprensa esportiva."
                     className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-inset ring-amber-600/15"
                   >
-                    Vínculo Imprensa: {data.dataReliability.newsRumorRosterSourceCount}
+                    Via imprensa: {data.dataReliability.newsRumorRosterSourceCount}
                   </span>
                 )}
               </div>
