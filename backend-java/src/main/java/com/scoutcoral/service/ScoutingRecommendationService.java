@@ -55,37 +55,85 @@ public class ScoutingRecommendationService {
      *   Figueirense, Floresta, Guarani, Ituano, Maranhão, Paysandu, Volta Redonda, Ypiranga-RS.
      * Promovidos D->C (6): ABC, ASA, Gama, Goiatuba, Nacional-AM, Uberlândia.
      */
+    /**
+     * Clubes oficiais da Série A 2027 (20 clubes).
+     */
+    private static final Set<String> SERIE_A_2027_CLUB_NAMES = Set.of(
+            "athletico paranaense", "atletico paranaense", "athletico-pr", "atletico-pr",
+            "atletico-mg", "atletico mineiro", "atletico mg",
+            "bahia",
+            "corinthians",
+            "coritiba",
+            "cruzeiro",
+            "flamengo",
+            "fluminense",
+            "fortaleza", "fortaleza ec",
+            "gremio",
+            "juventude",
+            "mirassol",
+            "novorizontino",
+            "palmeiras",
+            "red bull bragantino", "rb bragantino", "bragantino",
+            "santos",
+            "sao paulo",
+            "vasco da gama", "vasco",
+            "vila nova",
+            "vitoria"
+    );
+
+    /**
+     * Clubes oficiais da Série B 2027 (19 rivais; Santa Cruz é o clube-alvo).
+     */
+    private static final Set<String> SERIE_B_2027_CLUB_NAMES = Set.of(
+            "athletic club",
+            "atletico-go", "atletico goianiense", "atletico go",
+            "botafogo",
+            "botafogo-sp", "botafogo sp",
+            "ceara",
+            "chapecoense", "chapecoense-sc",
+            "crb",
+            "criciuma",
+            "cuiaba",
+            "ferroviaria",
+            "goias",
+            "internacional",
+            "inter de limeira",
+            "maringa",
+            "nautico", "nautico recife",
+            "operario-pr", "operario pr", "operario",
+            "remo",
+            "sao bernardo",
+            "sport", "sport recife"
+    );
+
+    /**
+     * Clubes oficiais da Série C 2027 (24 clubes).
+     */
     private static final Set<String> SERIE_C_2027_CLUB_NAMES = Set.of(
-            "america mineiro",
-            "america-mg",
-            "avai",
-            "londrina",
-            "ponte preta",
-            "amazonas",
+            "abc",
+            "america mineiro", "america-mg", "america mg",
             "anapolis",
-            "barra",
-            "barra-sc",
-            "botafogo pb",
-            "botafogo-pb",
+            "amazonas",
+            "asa",
+            "avai",
+            "barra", "barra-sc",
+            "botafogo pb", "botafogo-pb",
             "brusque",
             "caxias",
             "figueirense",
             "floresta",
-            "guarani campinas",
-            "guarani",
-            "ituano",
-            "maranhao",
-            "paysandu",
-            "volta redonda",
-            "ypiranga-rs",
-            "ypiranga",
-            "abc",
-            "asa",
             "gama",
-            "goiatuba",
-            "nacional-am",
-            "nacional am",
-            "uberlandia"
+            "goiatuba", "goiatuba ec",
+            "guarani campinas", "guarani",
+            "ituano",
+            "londrina",
+            "maranhao",
+            "nacional-am", "nacional am",
+            "paysandu",
+            "ponte preta",
+            "uberlandia",
+            "volta redonda",
+            "ypiranga-rs", "ypiranga"
     );
 
     private static final double RELIABLE_MINUTES_THRESHOLD = 45.0;
@@ -1227,12 +1275,10 @@ public class ScoutingRecommendationService {
         return switch (scope) {
             case ALL -> allMarketStints;
             case SERIE_B -> allMarketStints.stream()
-                    .filter(s -> Boolean.TRUE.equals(s.getSeason().getIsCurrent()))
+                    .filter(s -> isClubInDivisionSet(s.getClub(), SERIE_B_2027_CLUB_NAMES))
                     .toList();
             case SERIE_A_LOAN -> allMarketStints.stream()
-                    .filter(s -> !isSouthAmericaCompetition(s.getSeason().getCompetition())
-                            && Integer.valueOf(1).equals(s.getSeason().getCompetition().getTierLevel())
-                            && Integer.valueOf(2026).equals(s.getSeason().getSeasonYear()))
+                    .filter(s -> isClubInDivisionSet(s.getClub(), SERIE_A_2027_CLUB_NAMES))
                     .toList();
             case SERIE_C_STANDOUT -> allMarketStints.stream()
                     .filter(s -> isSerieC2027Club(s.getClub()))
@@ -1342,11 +1388,15 @@ public class ScoutingRecommendationService {
     }
 
     private boolean isSerieC2027Club(Club club) {
+        return isClubInDivisionSet(club, SERIE_C_2027_CLUB_NAMES);
+    }
+
+    private boolean isClubInDivisionSet(Club club, Set<String> allowedNames) {
         if (club == null || "sta".equalsIgnoreCase(club.getExternalId())) {
             return false;
         }
         String normName = normalizeSearchTerm(club.getName());
-        return normName != null && SERIE_C_2027_CLUB_NAMES.contains(normName);
+        return normName != null && allowedNames.contains(normName);
     }
 
     private boolean matchesClubNeed(Player player, Set<Position> clubNeedPositions) {
@@ -1359,22 +1409,15 @@ public class ScoutingRecommendationService {
 
     private List<PlayerStint> loadMarketStints(Long targetClubId, MarketScope scope) {
         return switch (scope) {
-            case SERIE_B -> stintRepository.findMarketCandidatesExcludingClub(targetClubId);
-            case SERIE_A_LOAN -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId);
-            case SERIE_C_STANDOUT -> {
-                Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
-                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId)) {
-                    if (isSerieC2027Club(s.getClub())) {
-                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
-                    }
-                }
-                for (PlayerStint s : stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId)) {
-                    if (isSerieC2027Club(s.getClub())) {
-                        byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
-                    }
-                }
-                yield new ArrayList<>(byPlayerId.values());
-            }
+            case SERIE_B -> loadDeduplicatedAllMarketStints(targetClubId).stream()
+                    .filter(s -> isClubInDivisionSet(s.getClub(), SERIE_B_2027_CLUB_NAMES))
+                    .toList();
+            case SERIE_A_LOAN -> loadDeduplicatedAllMarketStints(targetClubId).stream()
+                    .filter(s -> isClubInDivisionSet(s.getClub(), SERIE_A_2027_CLUB_NAMES))
+                    .toList();
+            case SERIE_C_STANDOUT -> loadDeduplicatedAllMarketStints(targetClubId).stream()
+                    .filter(s -> isSerieC2027Club(s.getClub()))
+                    .toList();
             case REGIONAL_2026 -> stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId).stream()
                     .filter(s -> isAllowedStateCompetition(s.getSeason().getCompetition()))
                     .toList();
@@ -1392,25 +1435,27 @@ public class ScoutingRecommendationService {
                 }
                 yield new ArrayList<>(byPlayerId.values());
             }
-            case ALL -> {
-                // Deduplica por playerId priorizando transferência mais recente, temporada mais recente (2026 > 2025) e tier (1 > 2 > 3)
-                List<PlayerStint> combined = new ArrayList<>();
-                combined.addAll(stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId));
-                combined.addAll(stintRepository.findMarketCandidatesExcludingClub(targetClubId));
-                combined.addAll(stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId));
-                combined.addAll(stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId));
-                combined.sort(Comparator
-                        .comparing((PlayerStint s) -> s.getLastTransferDate(), Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing((PlayerStint s) -> s.getSeason().getSeasonYear(), Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing((PlayerStint s) -> s.getSeason().getCompetition().getTierLevel(), Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(PlayerStint::getId, Comparator.nullsLast(Comparator.reverseOrder())));
-                Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
-                for (PlayerStint s : combined) {
-                    byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
-                }
-                yield new ArrayList<>(byPlayerId.values());
-            }
+            case ALL -> loadDeduplicatedAllMarketStints(targetClubId);
         };
+    }
+
+    private List<PlayerStint> loadDeduplicatedAllMarketStints(Long targetClubId) {
+        // Deduplica por playerId priorizando transferência mais recente, temporada mais recente (2026 > 2025) e tier (1 > 2 > 3)
+        List<PlayerStint> combined = new ArrayList<>();
+        combined.addAll(stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(1, 2026, targetClubId));
+        combined.addAll(stintRepository.findMarketCandidatesExcludingClub(targetClubId));
+        combined.addAll(stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2026, targetClubId));
+        combined.addAll(stintRepository.findByCompetitionTierAndSeasonYearExcludingClub(3, 2025, targetClubId));
+        combined.sort(Comparator
+                .comparing((PlayerStint s) -> s.getLastTransferDate(), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing((PlayerStint s) -> s.getSeason().getSeasonYear(), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing((PlayerStint s) -> s.getSeason().getCompetition().getTierLevel(), Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(PlayerStint::getId, Comparator.nullsLast(Comparator.reverseOrder())));
+        Map<Long, PlayerStint> byPlayerId = new LinkedHashMap<>();
+        for (PlayerStint s : combined) {
+            byPlayerId.putIfAbsent(s.getPlayer().getId(), s);
+        }
+        return new ArrayList<>(byPlayerId.values());
     }
 
     private String resolveOpportunityTag(

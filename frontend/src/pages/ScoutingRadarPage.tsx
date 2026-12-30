@@ -993,7 +993,13 @@ export function ScoutingRadarPage({
                 <button
                   type="button"
                   aria-pressed={freeAgentsOnly}
-                  onClick={() => setFreeAgentsOnly((prev) => !prev)}
+                  onClick={() => {
+                setFreeAgentsOnly((prev) => {
+                  const next = !prev;
+                  if (next) setCurrentClubName("");
+                  return next;
+                });
+              }}
                   className={`flex min-h-[42px] w-full items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                     freeAgentsOnly
                       ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/30"
@@ -1178,9 +1184,9 @@ export function ScoutingRadarPage({
               aria-label="Ordenar resultados por"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as RadarSortBy)}
-              className="w-full rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
+              className="h-9 w-full truncate rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
-              <option value="FIT_SCORE">Ord.: Relevância (liga + Fit)</option>
+              <option value="FIT_SCORE">Ord.: Relevância</option>
               <option value="FIT_SCORE_PURE">Ord.: FitScore puro</option>
               <option value="AVG_RATING">Ord.: Maior Nota</option>
               <option value="MINUTES">Ord.: Minutagem</option>
@@ -1194,7 +1200,13 @@ export function ScoutingRadarPage({
             <button
               type="button"
               aria-pressed={freeAgentsOnly}
-              onClick={() => setFreeAgentsOnly((prev) => !prev)}
+              onClick={() => {
+                setFreeAgentsOnly((prev) => {
+                  const next = !prev;
+                  if (next) setCurrentClubName("");
+                  return next;
+                });
+              }}
               title="Filtrar apenas atletas sem clube (pode haver atraso na atualização da base)"
               className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A] ${
                 freeAgentsOnly
@@ -1329,6 +1341,7 @@ export function ScoutingRadarPage({
         !debouncedSearch &&
         !currentClubName &&
         !position &&
+        !freeAgentsOnly &&
         marketScope === "ALL" ? (
           <Card className="p-8 sm:p-10 text-center">
             <Database className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
