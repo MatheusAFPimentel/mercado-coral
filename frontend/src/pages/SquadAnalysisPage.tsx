@@ -337,7 +337,7 @@ export function SquadAnalysisPage({
           ) : (
             <p className="mt-1 truncate text-[11px] tabular-nums text-slate-600 sm:text-xs">
               <span className="sm:hidden">
-                {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} · 2026+2025
+                {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas
               </span>
               <span className="hidden sm:inline">
                 {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas · média por min (2026 + apoio 2025)
@@ -351,7 +351,7 @@ export function SquadAnalysisPage({
       <div
         role="tablist"
         aria-label="Seções do Raio-X do Elenco"
-        className="no-scrollbar flex flex-nowrap gap-x-5 overflow-x-auto border-b border-slate-200 sm:gap-x-6"
+        className="no-scrollbar flex flex-nowrap gap-x-4 overflow-x-auto border-b border-slate-200 sm:gap-x-6"
       >
         {subTabs.map((tab) => {
           const selected = activeSubTab === tab.id;

@@ -45,7 +45,7 @@ app:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://scoutcoral.pages.dev}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://mercado-coral.pages.dev}
   jwt:
     secret: ${JWT_SECRET:}
   security:

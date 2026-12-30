@@ -1023,7 +1023,7 @@ export function SquadPitchView({
                     {deficitPositionsCount}{" "}
                     {deficitPositionsCount === 1 ? "setor abaixo" : "setores abaixo"}
                   </strong>{" "}
-                  do mínimo recomendado para a Série B. Clique em um setor para abrir o diagnóstico.
+                  do mínimo numérico para a Série B. Clique em um setor para abrir o diagnóstico.
                 </span>
               ) : (
                 <span className="font-medium text-emerald-800">

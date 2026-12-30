@@ -61,3 +61,10 @@ Como o Render Free hiberna após 15 minutos sem tráfego, o backend expõe um en
   - **UptimeRobot (Free):** Monitor tipo `HTTP(s)`, URL `https://scoutcoral-api.onrender.com/api/v1/health`, intervalo **5 min**, timeout **60s**, alerta por e-mail.
   - **cron-job.org (Free):** `GET https://scoutcoral-api.onrender.com/api/v1/health`, intervalo **10 min** (`*/10 * * * *`), timeout **60s**.
 - **Monitor interno opcional:** `.github/workflows/keep-alive-api.yml` (executa a cada 10 min; em repositórios privados recomenda-se desativá-lo e usar apenas o UptimeRobot/cron-job.org para não consumir a cota de 2.000 min/mês).
+
+## Checklist Obrigatório Pós-Deploy (Antes da Divulgação)
+1. **Sincronizar expansões 2027 no banco Neon:**
+   - Acessar **GitHub → Actions → `Sync Market & Squad Data (Auto)` → `Run workflow`** e selecionar o modo **`expansion-2027`**.
+   - Esse disparo popula Série C 2026 (`75`), Argentina 2ª Divisão (`129`), Uruguai 2ª Divisão (`Segunda División`), Mineiro 2026 e Pernambucano 2026 diretamente no PostgreSQL de produção.
+2. **Monitor de disponibilidade (evitar cold start no Render Free):**
+   - Configurar UptimeRobot / cron-job.org com método **`GET`** (não `HEAD`) em `https://scoutcoral-api.onrender.com/api/v1/health` (sem `?db=true`) a cada 10 minutos.

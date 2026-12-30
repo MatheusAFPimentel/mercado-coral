@@ -50,7 +50,7 @@ export function NotFoundPage({ invalidPath, onGoHome }: Props) {
               404 — Bola fora de campo
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              Essa página não foi encontrada no ScoutCoral. O endereço pode ter mudado ou não
+              Essa página não foi encontrada no Mercado Coral. O endereço pode ter mudado ou não
               existe nesta temporada.
             </p>
 

@@ -139,7 +139,7 @@ const PAGE_GUIDES: Record<AppTab, PageGuideConfig> = {
       {
         title: "Critério de Análise",
         description:
-          "Alterne o perfil de scouting (Equilibrado, Pronto Agora, Custo-Benefício ou Potencial).",
+          "Alterne o perfil de scouting (Equilibrado, Titular Imediato ou Revenda / Juventude).",
       },
       {
         title: "Histórico Completo",
