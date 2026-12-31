@@ -9,6 +9,7 @@ import com.scoutcoral.exception.BusinessRuleException;
 import com.scoutcoral.exception.ResourceNotFoundException;
 import com.scoutcoral.exception.UnauthorizedException;
 import com.scoutcoral.repository.*;
+import com.scoutcoral.security.CurrentUserProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class ShortlistService {
     private final ScoutingShortlistRepository shortlistRepository;
     private final UserRepository userRepository;
     private final ScoutingRecommendationService recommendationService;
+    private final CurrentUserProvider currentUserProvider;
 
     public ShortlistService(
             ClubRepository clubRepository,
@@ -46,7 +48,8 @@ public class ShortlistService {
             ClubNeedRepository clubNeedRepository,
             ScoutingShortlistRepository shortlistRepository,
             UserRepository userRepository,
-            ScoutingRecommendationService recommendationService
+            ScoutingRecommendationService recommendationService,
+            CurrentUserProvider currentUserProvider
     ) {
         this.clubRepository = clubRepository;
         this.seasonRepository = seasonRepository;
@@ -57,6 +60,7 @@ public class ShortlistService {
         this.shortlistRepository = shortlistRepository;
         this.userRepository = userRepository;
         this.recommendationService = recommendationService;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Transactional
@@ -224,9 +228,7 @@ public class ShortlistService {
                 .filter(n -> n.getPosition() == targetPosition)
                 .findFirst()
                 .orElseGet(() -> {
-                    var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-                    boolean isAdmin = auth != null && auth.getAuthorities().stream()
-                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+                    boolean isAdmin = currentUserProvider.hasRole("ROLE_ADMIN");
                     if (!isAdmin) {
                         throw new BusinessRuleException(
                                 "Nenhuma carência oficial cadastrada para " + targetPosition.name()

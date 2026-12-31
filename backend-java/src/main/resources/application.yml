@@ -49,3 +49,7 @@ app:
       auth-max-requests: 10
       window-seconds: 60
       max-tracked-ips: 10000
+
+scout:
+  season:
+    current-year: ${SCOUT_CURRENT_SEASON_YEAR:2026}

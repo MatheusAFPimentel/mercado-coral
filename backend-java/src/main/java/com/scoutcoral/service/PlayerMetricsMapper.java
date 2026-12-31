@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
  */
 public final class PlayerMetricsMapper {
 
+    public static final int DEFAULT_CURRENT_SEASON_YEAR = 2026;
     private static final LocalDate SEASON_2027_START = LocalDate.of(2027, 1, 1);
     private static final LocalDate SEASON_2027_DEFAULT_REF = LocalDate.of(2027, 2, 1);
 
@@ -117,6 +118,15 @@ public final class PlayerMetricsMapper {
             PlayerSeasonSummary summary,
             LocalDate referenceDate
     ) {
+        return toSquadPlayerDto(stint, summary, referenceDate, DEFAULT_CURRENT_SEASON_YEAR);
+    }
+
+    public static SquadPlayerDto toSquadPlayerDto(
+            PlayerStint stint,
+            PlayerSeasonSummary summary,
+            LocalDate referenceDate,
+            int currentSeasonYear
+    ) {
         Player p = stint.getPlayer();
         Integer age = computeAge(p.getBirthDate(), referenceDate);
         Integer contractMonthsRemaining = computeContractMonthsRemaining(stint.getContractUntil());
@@ -129,7 +139,7 @@ public final class PlayerMetricsMapper {
         if (hasOfficialStats) {
             resolvedStatsYear = summary.getStatsSeasonYear() != null
                     ? summary.getStatsSeasonYear()
-                    : (rosterSeasonYear != null && rosterSeasonYear == 2027 ? 2026 : rosterSeasonYear);
+                    : (rosterSeasonYear != null && rosterSeasonYear == currentSeasonYear + 1 ? currentSeasonYear : rosterSeasonYear);
             resolvedStatsComp = summary.getStatsCompetitionName() != null && !summary.getStatsCompetitionName().isBlank()
                     ? summary.getStatsCompetitionName()
                     : stint.getSeason().getCompetition().getName();

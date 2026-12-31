@@ -6,6 +6,8 @@ import com.scoutcoral.domain.Priority;
 import com.scoutcoral.dto.CareerSeasonDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse.*;
 import com.scoutcoral.service.PositionDiagnosisProfile.MetricSpec;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -21,11 +23,27 @@ import java.util.OptionalDouble;
 @Component
 public class SectorNarrativeBuilder {
 
-    public static final int CURRENT_SEASON_YEAR = 2026;
-    public static final int PREV_SEASON_YEAR = PlayerDiagnosisEvaluator.PREV_SEASON_YEAR;
+    public static final int DEFAULT_CURRENT_SEASON_YEAR = PlayerDiagnosisEvaluator.DEFAULT_CURRENT_SEASON_YEAR;
     public static final int MIN_VALID_SAMPLE_MINUTES = PlayerDiagnosisEvaluator.MIN_VALID_SAMPLE_MINUTES;
 
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
+
+    private final int currentSeasonYear;
+    private final int previousSeasonYear;
+    private final int historyWindowStartYear;
+    private final String historyWindowLabel;
+
+    public SectorNarrativeBuilder() {
+        this(DEFAULT_CURRENT_SEASON_YEAR);
+    }
+
+    @Autowired
+    public SectorNarrativeBuilder(@Value("${scout.season.current-year:2026}") int currentSeasonYear) {
+        this.currentSeasonYear = currentSeasonYear;
+        this.previousSeasonYear = currentSeasonYear - 1;
+        this.historyWindowStartYear = currentSeasonYear - 4;
+        this.historyWindowLabel = this.historyWindowStartYear + "–" + this.previousSeasonYear;
+    }
 
     public QuantitativeCoverageDto buildQuantitativeCoverage(
             PositionDiagnosisProfile profile,
@@ -143,47 +161,56 @@ public class SectorNarrativeBuilder {
         if (players.isEmpty()) {
             summary = String.format(
                     PT_BR,
-                    "Sem %s no elenco para avaliar em 2026.",
-                    profile.pluralLabel()
+                    "Sem %s no elenco para avaliar em %d.",
+                    profile.pluralLabel(),
+                    currentSeasonYear
             );
         } else if (evaluable.isEmpty() && provenHistoryCount == 0) {
             summary = String.format(
                     PT_BR,
-                    "Nenhum %s atingiu 450 min em 2026 com números completos para avaliar.",
-                    profile.singularLabel()
+                    "Nenhum %s atingiu 450 min em %d com números completos para avaliar.",
+                    profile.singularLabel(),
+                    currentSeasonYear
             );
         } else if (hasGap) {
             summary = String.format(
                     PT_BR,
-                    "Apenas %d de %d %s tem desempenho comprovado (450+ min em 2026 ou bom histórico 2022–2025) para nível de Série B.",
+                    "Apenas %d de %d %s tem desempenho comprovado (450+ min em %d ou bom histórico %s) para nível de Série B.",
                     solidOrRegularStarterLevelCount,
                     players.size(),
-                    profile.pluralLabel()
+                    profile.pluralLabel(),
+                    currentSeasonYear,
+                    historyWindowLabel
             );
         } else if (provenHistoryCount > 0 && current2026StarterLevelCount < profile.requiredStarters()) {
             summary = String.format(
                     PT_BR,
-                    "%d %s com bom histórico recente (2022–2025, 900+ min e nota ≥ %.2f), mas ainda precisa confirmar ritmo em 2026.",
+                    "%d %s com bom histórico recente (%s, 900+ min e nota ≥ %.2f), mas ainda precisa confirmar ritmo em %d.",
                     solidOrRegularStarterLevelCount,
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
-                    profile.ratingSpec().regularThreshold()
+                    historyWindowLabel,
+                    profile.ratingSpec().regularThreshold(),
+                    currentSeasonYear
             );
         } else if (provenHistoryCount > 0) {
             summary = String.format(
                     PT_BR,
-                    "%d %s em nível titular/regular (%d jogando bem em 2026 + %d garantidos pelo histórico 2022–2025).",
+                    "%d %s em nível titular/regular (%d jogando bem em %d + %d garantidos pelo histórico %s).",
                     solidOrRegularStarterLevelCount,
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
                     current2026StarterLevelCount,
-                    provenHistoryCount
+                    currentSeasonYear,
+                    provenHistoryCount,
+                    historyWindowLabel
             );
         } else {
             summary = String.format(
                     PT_BR,
-                    "%d %s %s em bom nível em 2026 (450+ min em campo).",
+                    "%d %s %s em bom nível em %d (450+ min em campo).",
                     solidOrRegularStarterLevelCount,
                     solidOrRegularStarterLevelCount == 1 ? profile.singularLabel() : profile.pluralLabel(),
-                    solidOrRegularStarterLevelCount == 1 ? "está" : "estão"
+                    solidOrRegularStarterLevelCount == 1 ? "está" : "estão",
+                    currentSeasonYear
             );
         }
 
@@ -237,7 +264,9 @@ public class SectorNarrativeBuilder {
             List<String> parts = new ArrayList<>();
             parts.add(starters + (starters == 1 ? " Titular" : " Titulares"));
             if (candidatesPrev > 0) {
-                parts.add(candidatesPrev + (candidatesPrev == 1 ? " Briga por vaga (2025)" : " Brigam por vaga (2025)"));
+                parts.add(candidatesPrev + (candidatesPrev == 1
+                        ? " Briga por vaga (" + previousSeasonYear + ")"
+                        : " Brigam por vaga (" + previousSeasonYear + ")"));
             }
             parts.add(rotation + " Banco útil");
             parts.add(reserveOrYouth + " Reserva/Base");
@@ -253,7 +282,7 @@ public class SectorNarrativeBuilder {
                 } else if (readyProDepth < requiredReadyDepth) {
                     String starterStatus = starters >= requiredStarters
                             ? "titulares definidos"
-                            : "1 titular em 2026 + 1 garantido pelo histórico";
+                            : "1 titular em " + currentSeasonYear + " + 1 garantido pelo histórico";
                     summary = String.format(
                             PT_BR,
                             "%s — %s, mas falta %dª opção pronta no banco.",
@@ -262,7 +291,8 @@ public class SectorNarrativeBuilder {
                             requiredReadyDepth
                     );
                 } else if (starters < requiredStarters) {
-                    summary = breakdown + " — titularidade apoiada no histórico recente (2022–2025); falta confirmar ritmo em 2026.";
+                    summary = breakdown + " — titularidade apoiada no histórico recente (" + historyWindowLabel
+                            + "); falta confirmar ritmo em " + currentSeasonYear + ".";
                 } else {
                     summary = breakdown + " — titulares definidos e banco pronto para entrar.";
                 }
@@ -287,7 +317,8 @@ public class SectorNarrativeBuilder {
                             requiredReadyDepth
                     );
                 } else if (starters < requiredStarters) {
-                    summary = breakdown + " — titularidade apoiada no histórico recente (2022–2025); falta confirmar ritmo em 2026.";
+                    summary = breakdown + " — titularidade apoiada no histórico recente (" + historyWindowLabel
+                            + "); falta confirmar ritmo em " + currentSeasonYear + ".";
                 } else {
                     summary = breakdown + " — titular definido e reposição imediata no banco.";
                 }
@@ -426,36 +457,38 @@ public class SectorNarrativeBuilder {
         List<String> missingItems = new ArrayList<>();
         for (DiagnosedPlayerDto p : players) {
             boolean hasCareerHistory = p.careerHistory() != null && !p.careerHistory().isEmpty();
-            CareerSeasonDto s2026 = findCareerSeason(p, CURRENT_SEASON_YEAR);
-            CareerSeasonDto s2025 = findCareerSeason(p, PREV_SEASON_YEAR);
-            int matches2026 = hasCareerHistory
-                    ? (s2026 != null ? s2026.matchesPlayed() : 0)
+            CareerSeasonDto currentSeasonDto = findCareerSeason(p, currentSeasonYear);
+            CareerSeasonDto prevSeasonDto = findCareerSeason(p, previousSeasonYear);
+            int matchesCurrent = hasCareerHistory
+                    ? (currentSeasonDto != null ? currentSeasonDto.matchesPlayed() : 0)
                     : (p.hasOfficialStats() ? (p.matchesPlayed() != null && p.matchesPlayed() > 0 ? p.matchesPlayed() : 1) : 0);
-            int min2026 = hasCareerHistory
-                    ? (s2026 != null ? s2026.totalMinutes() : 0)
+            int minCurrent = hasCareerHistory
+                    ? (currentSeasonDto != null ? currentSeasonDto.totalMinutes() : 0)
                     : (p.hasOfficialStats() && p.totalMinutes() != null ? p.totalMinutes() : 0);
 
-            if (matches2026 <= 0) {
+            if (matchesCurrent <= 0) {
                 if (p.youthPromoted()) {
-                    missingItems.add(p.name() + ": ainda sem minutos no profissional em 2026 (Base Sub-20).");
-                } else if (s2025 != null && s2025.matchesPlayed() > 0) {
-                    missingItems.add(p.name() + ": sem jogos registrados em 2026 até aqui (referência no histórico 2025).");
+                    missingItems.add(p.name() + ": ainda sem minutos no profissional em " + currentSeasonYear + " (Base Sub-20).");
+                } else if (prevSeasonDto != null && prevSeasonDto.matchesPlayed() > 0) {
+                    missingItems.add(p.name() + ": sem jogos registrados em " + currentSeasonYear
+                            + " até aqui (referência no histórico " + previousSeasonYear + ").");
                 } else {
-                    missingItems.add(p.name() + ": sem jogos oficiais registrados em 2026 até aqui.");
+                    missingItems.add(p.name() + ": sem jogos oficiais registrados em " + currentSeasonYear + " até aqui.");
                 }
                 continue;
             }
 
-            if (min2026 <= 0) {
-                String compLabel = s2026.competitionName() != null && !s2026.competitionName().isBlank()
-                        ? s2026.competitionName()
+            if (minCurrent <= 0) {
+                String compLabel = currentSeasonDto.competitionName() != null && !currentSeasonDto.competitionName().isBlank()
+                        ? currentSeasonDto.competitionName()
                         : "competições oficiais";
                 missingItems.add(String.format(
                         PT_BR,
-                        "%s: %d %s em 2026 (%s) — minutos não divulgados pela fonte.",
+                        "%s: %d %s em %d (%s) — minutos não divulgados pela fonte.",
                         p.name(),
-                        matches2026,
-                        matches2026 == 1 ? "jogo" : "jogos",
+                        matchesCurrent,
+                        matchesCurrent == 1 ? "jogo" : "jogos",
+                        currentSeasonYear,
                         compLabel
                 ));
                 continue;
@@ -466,38 +499,41 @@ public class SectorNarrativeBuilder {
                     .filter(m -> m.value() == null)
                     .map(DiagnosisMetricDto::label)
                     .toList();
-            boolean hasComplete2026Sample = min2026 >= MIN_VALID_SAMPLE_MINUTES && p.hasValidTechnicalSample();
-            if (hasComplete2026Sample) {
+            boolean hasCompleteCurrentSample = minCurrent >= MIN_VALID_SAMPLE_MINUTES && p.hasValidTechnicalSample();
+            if (hasCompleteCurrentSample) {
                 validTechnicalSampleCount++;
             }
 
-            if (min2026 < MIN_VALID_SAMPLE_MINUTES && !nullKpis.isEmpty()) {
+            if (minCurrent < MIN_VALID_SAMPLE_MINUTES && !nullKpis.isEmpty()) {
                 missingItems.add(String.format(
                         PT_BR,
-                        "%s: jogou pouco em 2026 (%,d min em %d %s < 450') e faltam números completos (%s).",
+                        "%s: jogou pouco em %d (%,d min em %d %s < 450') e faltam números completos (%s).",
                         p.name(),
-                        min2026,
-                        matches2026,
-                        matches2026 == 1 ? "jogo" : "jogos",
+                        currentSeasonYear,
+                        minCurrent,
+                        matchesCurrent,
+                        matchesCurrent == 1 ? "jogo" : "jogos",
                         String.join(", ", nullKpis)
                 ));
-            } else if (min2026 < MIN_VALID_SAMPLE_MINUTES) {
+            } else if (minCurrent < MIN_VALID_SAMPLE_MINUTES) {
                 missingItems.add(String.format(
                         PT_BR,
-                        "%s: jogou pouco em 2026 (%,d min em %d %s — precisa de 450' para avaliação completa).",
+                        "%s: jogou pouco em %d (%,d min em %d %s — precisa de 450' para avaliação completa).",
                         p.name(),
-                        min2026,
-                        matches2026,
-                        matches2026 == 1 ? "jogo" : "jogos"
+                        currentSeasonYear,
+                        minCurrent,
+                        matchesCurrent,
+                        matchesCurrent == 1 ? "jogo" : "jogos"
                 ));
             } else if (!nullKpis.isEmpty()) {
                 missingItems.add(String.format(
                         PT_BR,
-                        "%s: tem %,d min (%d %s) em 2026, mas a fonte não trouxe todos os números (%s).",
+                        "%s: tem %,d min (%d %s) em %d, mas a fonte não trouxe todos os números (%s).",
                         p.name(),
-                        min2026,
-                        matches2026,
-                        matches2026 == 1 ? "jogo" : "jogos",
+                        minCurrent,
+                        matchesCurrent,
+                        matchesCurrent == 1 ? "jogo" : "jogos",
+                        currentSeasonYear,
                         String.join(", ", nullKpis)
                 ));
             }
@@ -523,13 +559,13 @@ public class SectorNarrativeBuilder {
 
         String summary;
         if (total == 0) {
-            summary = "Temporada 2026: nenhum jogador cadastrado no setor.";
+            summary = "Temporada " + currentSeasonYear + ": nenhum jogador cadastrado no setor.";
         } else {
             summary = String.format(
                     PT_BR,
                     "Temporada %d + histórico %d: %d/%d com minutos registrados · %d/%d com dados completos (450+ min).",
-                    CURRENT_SEASON_YEAR,
-                    PREV_SEASON_YEAR,
+                    currentSeasonYear,
+                    previousSeasonYear,
                     officialStatsCount,
                     total,
                     validTechnicalSampleCount,
@@ -538,8 +574,8 @@ public class SectorNarrativeBuilder {
         }
 
         return new DataReliabilityDto(
-                CURRENT_SEASON_YEAR,
-                PREV_SEASON_YEAR,
+                currentSeasonYear,
+                previousSeasonYear,
                 total,
                 officialStatsCount,
                 validTechnicalSampleCount,
@@ -618,8 +654,9 @@ public class SectorNarrativeBuilder {
                     Priority.MEDIUM,
                     String.format(
                             PT_BR,
-                            "Média de %.1f anos no setor e nenhum titular com ritmo consolidado em 2026 — pede reposição.",
-                            availabilityRisk.averageAge()
+                            "Média de %.1f anos no setor e nenhum titular com ritmo consolidado em %d — pede reposição.",
+                            availabilityRisk.averageAge(),
+                            currentSeasonYear
                     )
             ));
         }
@@ -687,19 +724,21 @@ public class SectorNarrativeBuilder {
             if (depth.starterCount() == 0) {
                 sb.append(String.format(
                         PT_BR,
-                        "Meta numérica atingida (%d/%d), mas nenhum %s sustenta nível e minutagem de titular em 2026",
+                        "Meta numérica atingida (%d/%d), mas nenhum %s sustenta nível e minutagem de titular em %d",
                         quantitative.totalPrimaryPlayers(),
                         quantitative.idealCount(),
-                        profile.singularLabel()
+                        profile.singularLabel(),
+                        currentSeasonYear
                 ));
             } else {
                 sb.append(String.format(
                         PT_BR,
-                        "Meta numérica atingida (%d/%d), mas só %d %s sustenta nível e minutagem de titular em 2026",
+                        "Meta numérica atingida (%d/%d), mas só %d %s sustenta nível e minutagem de titular em %d",
                         quantitative.totalPrimaryPlayers(),
                         quantitative.idealCount(),
                         depth.starterCount(),
-                        profile.singularLabel()
+                        profile.singularLabel(),
+                        currentSeasonYear
                 ));
             }
         } else if (quantitative.hasGap()) {
@@ -734,16 +773,17 @@ public class SectorNarrativeBuilder {
         return sb.toString();
     }
 
-    private static String buildInsufficientDataDetail(PositionDiagnosisProfile profile, DataReliabilityDto rel) {
+    private String buildInsufficientDataDetail(PositionDiagnosisProfile profile, DataReliabilityDto rel) {
         List<String> causes = new ArrayList<>();
         int missingTech = rel.totalPlayers() - rel.validTechnicalSampleCount();
         if (rel.totalPlayers() > 0 && missingTech * 2 >= rel.totalPlayers()) {
             causes.add(String.format(
                     PT_BR,
-                    "%d de %d %s sem pacote técnico completo (>= 450 min + métricas em 2026)",
+                    "%d de %d %s sem pacote técnico completo (>= 450 min + métricas em %d)",
                     missingTech,
                     rel.totalPlayers(),
-                    profile.pluralLabel()
+                    profile.pluralLabel(),
+                    currentSeasonYear
             ));
         }
         return "Lacunas de apuração: " + String.join("; ", causes) + ".";
@@ -771,7 +811,7 @@ public class SectorNarrativeBuilder {
                 || (p.avgRating() != null && p.avgRating() >= (ratingSpec.regularThreshold() + 0.15) && solidOrRegular >= 2 && belowCount == 0);
     }
 
-    static boolean hasProvenMultiSeasonHistory(
+    boolean hasProvenMultiSeasonHistory(
             PositionDiagnosisProfile profile,
             DiagnosedPlayerDto p
     ) {
@@ -780,14 +820,14 @@ public class SectorNarrativeBuilder {
         }
         double ratingFloor = profile.ratingSpec().regularThreshold();
         long provenSeasons = p.careerHistory().stream()
-                .filter(cs -> cs.seasonYear() >= 2022 && cs.seasonYear() <= 2025)
+                .filter(cs -> cs.seasonYear() >= historyWindowStartYear && cs.seasonYear() <= previousSeasonYear)
                 .filter(cs -> cs.totalMinutes() >= 900)
                 .filter(cs -> cs.avgRating() != null && cs.avgRating() >= ratingFloor)
                 .count();
         return provenSeasons >= 2;
     }
 
-    private static Double computeHistoricalWeightedAverageRating(List<DiagnosedPlayerDto> players) {
+    private Double computeHistoricalWeightedAverageRating(List<DiagnosedPlayerDto> players) {
         double weightedSum = 0.0;
         long totalWeight = 0L;
         for (DiagnosedPlayerDto p : players) {
@@ -795,7 +835,7 @@ public class SectorNarrativeBuilder {
                 continue;
             }
             for (CareerSeasonDto cs : p.careerHistory()) {
-                if (cs.seasonYear() >= 2022 && cs.seasonYear() <= 2025
+                if (cs.seasonYear() >= historyWindowStartYear && cs.seasonYear() <= previousSeasonYear
                         && cs.totalMinutes() >= MIN_VALID_SAMPLE_MINUTES
                         && cs.avgRating() != null) {
                     weightedSum += cs.avgRating() * cs.totalMinutes();

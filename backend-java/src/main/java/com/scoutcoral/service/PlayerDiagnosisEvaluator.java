@@ -6,6 +6,8 @@ import com.scoutcoral.domain.Position;
 import com.scoutcoral.dto.PositionDiagnosisResponse.*;
 import com.scoutcoral.dto.SquadPlayerDto;
 import com.scoutcoral.service.PositionDiagnosisProfile.MetricSpec;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -29,17 +31,30 @@ import java.util.Locale;
 @Component
 public class PlayerDiagnosisEvaluator {
 
+    public static final int DEFAULT_CURRENT_SEASON_YEAR = 2026;
     public static final int MIN_VALID_SAMPLE_MINUTES = 450;
-    public static final int STARTER_MIN_MINUTES_2026 = 900;
-    public static final double STARTER_MIN_MINUTES_PCT_2026 = 50.0;
+    public static final int STARTER_MIN_MINUTES_CURRENT_SEASON = 900;
+    public static final double STARTER_MIN_MINUTES_PCT_CURRENT_SEASON = 50.0;
     public static final int STARTER_CANDIDATE_PREV_SEASON_MINUTES = 1800;
     public static final int ROTATION_PREV_SEASON_MINUTES = 700;
     public static final int MEDICAL_ALERT_THRESHOLD = 2;
     public static final int AGE_LOAD_MONITOR_THRESHOLD = 34;
-    public static final int PREV_SEASON_YEAR = 2025;
 
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
     private static final DateTimeFormatter CONTRACT_DATE_FMT = DateTimeFormatter.ofPattern("MM/yyyy");
+
+    private final int currentSeasonYear;
+    private final int previousSeasonYear;
+
+    public PlayerDiagnosisEvaluator() {
+        this(DEFAULT_CURRENT_SEASON_YEAR);
+    }
+
+    @Autowired
+    public PlayerDiagnosisEvaluator(@Value("${scout.season.current-year:2026}") int currentSeasonYear) {
+        this.currentSeasonYear = currentSeasonYear;
+        this.previousSeasonYear = currentSeasonYear - 1;
+    }
 
     public List<DiagnosedPlayerDto> evaluatePlayers(
             PositionDiagnosisProfile profile,
@@ -82,10 +97,10 @@ public class PlayerDiagnosisEvaluator {
 
     public DiagnosedPlayerDto evaluatePlayer(PositionDiagnosisProfile profile, SquadPlayerDto p) {
         boolean hasOfficialStats = p.hasOfficialStats();
-        boolean isStatsFrom2026 = hasOfficialStats && (p.statsSeasonYear() == null || p.statsSeasonYear() >= 2026);
+        boolean isStatsFromCurrentSeason = hasOfficialStats && (p.statsSeasonYear() == null || p.statsSeasonYear() >= currentSeasonYear);
         Integer totalMin = hasOfficialStats ? p.totalMinutes() : null;
         Double minPct = hasOfficialStats ? p.minutesPct() : null;
-        boolean meetsSampleMinutes = isStatsFrom2026 && totalMin != null && totalMin >= MIN_VALID_SAMPLE_MINUTES;
+        boolean meetsSampleMinutes = isStatsFromCurrentSeason && totalMin != null && totalMin >= MIN_VALID_SAMPLE_MINUTES;
 
         Double avgRating = hasOfficialStats ? p.avgRating() : null;
 
@@ -206,7 +221,7 @@ public class PlayerDiagnosisEvaluator {
 
     private record HierarchyClassification(HierarchyRole role, String label, String reason) {}
 
-    private static HierarchyClassification classifyHierarchy(
+    private HierarchyClassification classifyHierarchy(
             SquadPlayerDto p,
             Integer totalMin,
             Double minPct,
@@ -222,23 +237,23 @@ public class PlayerDiagnosisEvaluator {
 
         int rawMin = totalMin != null ? totalMin : 0;
         double rawPct = minPct != null ? minPct : 0.0;
-        boolean isStats2026 = p.statsSeasonYear() == null || p.statsSeasonYear() >= 2026;
-        int min2026 = isStats2026 ? rawMin : 0;
-        double pct2026 = isStats2026 ? rawPct : 0.0;
+        boolean isStatsCurrentSeason = p.statsSeasonYear() == null || p.statsSeasonYear() >= currentSeasonYear;
+        int minCurrentSeason = isStatsCurrentSeason ? rawMin : 0;
+        double pctCurrentSeason = isStatsCurrentSeason ? rawPct : 0.0;
         int prevMin = p.hasOfficialStats() && p.prevSeasonMinutes() != null ? p.prevSeasonMinutes() : 0;
-        if (!isStats2026 && Integer.valueOf(PREV_SEASON_YEAR).equals(p.statsSeasonYear())) {
+        if (!isStatsCurrentSeason && Integer.valueOf(previousSeasonYear).equals(p.statsSeasonYear())) {
             prevMin = Math.max(prevMin, rawMin);
         }
-        int prevYear = p.hasOfficialStats() && p.prevSeasonYear() != null ? p.prevSeasonYear() : PREV_SEASON_YEAR;
+        int prevYear = p.hasOfficialStats() && p.prevSeasonYear() != null ? p.prevSeasonYear() : previousSeasonYear;
 
-        boolean strong2026StarterRate = p.matchesPlayed() != null
+        boolean strongCurrentStarterRate = p.matchesPlayed() != null
                 && p.matchesPlayed() >= 10
                 && p.matchesStarted() != null
                 && ((double) p.matchesStarted() / p.matchesPlayed()) >= 0.70;
-        boolean meetsStarterMinutesPct = pct2026 >= STARTER_MIN_MINUTES_PCT_2026
-                || (pct2026 >= 45.0 && (strong2026StarterRate || prevMin >= STARTER_CANDIDATE_PREV_SEASON_MINUTES));
+        boolean meetsStarterMinutesPct = pctCurrentSeason >= STARTER_MIN_MINUTES_PCT_CURRENT_SEASON
+                || (pctCurrentSeason >= 45.0 && (strongCurrentStarterRate || prevMin >= STARTER_CANDIDATE_PREV_SEASON_MINUTES));
 
-        if (min2026 >= STARTER_MIN_MINUTES_2026
+        if (minCurrentSeason >= STARTER_MIN_MINUTES_CURRENT_SEASON
                 && meetsStarterMinutesPct
                 && meetsStarterTech) {
             return new HierarchyClassification(
@@ -246,26 +261,29 @@ public class PlayerDiagnosisEvaluator {
                     "Titular",
                     String.format(
                             PT_BR,
-                            "Titular em 2026 (%,d min · %.0f%%) com entrega técnica validada.",
-                            min2026,
-                            pct2026
+                            "Titular em %d (%,d min · %.0f%%) com entrega técnica validada.",
+                            currentSeasonYear,
+                            minCurrentSeason,
+                            pctCurrentSeason
                     )
             );
         }
 
         if (prevMin >= STARTER_CANDIDATE_PREV_SEASON_MINUTES) {
-            String reason = min2026 >= MIN_VALID_SAMPLE_MINUTES
+            String reason = minCurrentSeason >= MIN_VALID_SAMPLE_MINUTES
                     ? String.format(
                             PT_BR,
-                            "Minutagem parcial em 2026 (%,d min), com lastro alto em %d (%,d min).",
-                            min2026,
+                            "Minutagem parcial em %d (%,d min), com lastro alto em %d (%,d min).",
+                            currentSeasonYear,
+                            minCurrentSeason,
                             prevYear,
                             prevMin
                     )
                     : String.format(
                             PT_BR,
-                            "Amostra curta em 2026 (%,d min), mas lastro alto em %d (%,d min).",
-                            min2026,
+                            "Amostra curta em %d (%,d min), mas lastro alto em %d (%,d min).",
+                            currentSeasonYear,
+                            minCurrentSeason,
                             prevYear,
                             prevMin
                     );
@@ -276,9 +294,9 @@ public class PlayerDiagnosisEvaluator {
             );
         }
 
-        if (min2026 >= MIN_VALID_SAMPLE_MINUTES || prevMin >= ROTATION_PREV_SEASON_MINUTES) {
-            String reason = min2026 >= MIN_VALID_SAMPLE_MINUTES
-                    ? String.format(PT_BR, "Opção de rotação profissional (%,d min em 2026).", min2026)
+        if (minCurrentSeason >= MIN_VALID_SAMPLE_MINUTES || prevMin >= ROTATION_PREV_SEASON_MINUTES) {
+            String reason = minCurrentSeason >= MIN_VALID_SAMPLE_MINUTES
+                    ? String.format(PT_BR, "Opção de rotação profissional (%,d min em %d).", minCurrentSeason, currentSeasonYear)
                     : String.format(PT_BR, "Opção de rotação pelo lastro de %d (%,d min).", prevYear, prevMin);
             return new HierarchyClassification(
                     HierarchyRole.ROTATION,
@@ -290,9 +308,9 @@ public class PlayerDiagnosisEvaluator {
         return new HierarchyClassification(
                 HierarchyRole.RESERVE_OR_YOUTH,
                 "Reserva (baixa minutagem)",
-                min2026 > 0
-                        ? String.format(PT_BR, "Amostra curta em 2026 (%,d min < 450') e sem lastro forte em %d.", min2026, prevYear)
-                        : "Sem minutagem oficial suficiente em 2025/2026 para sustentar rotação imediata."
+                minCurrentSeason > 0
+                        ? String.format(PT_BR, "Amostra curta em %d (%,d min < 450') e sem lastro forte em %d.", currentSeasonYear, minCurrentSeason, prevYear)
+                        : String.format(PT_BR, "Sem minutagem oficial suficiente em %d/%d para sustentar rotação imediata.", previousSeasonYear, currentSeasonYear)
         );
     }
 
