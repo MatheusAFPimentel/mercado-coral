@@ -7,6 +7,7 @@ import com.scoutcoral.dto.ClubSummaryDto;
 import com.scoutcoral.dto.PositionDiagnosisResponse;
 import com.scoutcoral.dto.SquadAnalysisResponse;
 import com.scoutcoral.service.PositionDiagnosisService;
+import com.scoutcoral.service.ScoutingRecommendationService;
 import com.scoutcoral.service.ShortlistService;
 import com.scoutcoral.service.SquadAnalysisService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,15 +29,18 @@ public class ClubController {
     private final SquadAnalysisService squadAnalysisService;
     private final PositionDiagnosisService positionDiagnosisService;
     private final ShortlistService shortlistService;
+    private final ScoutingRecommendationService recommendationService;
 
     public ClubController(
             SquadAnalysisService squadAnalysisService,
             PositionDiagnosisService positionDiagnosisService,
-            ShortlistService shortlistService
+            ShortlistService shortlistService,
+            ScoutingRecommendationService recommendationService
     ) {
         this.squadAnalysisService = squadAnalysisService;
         this.positionDiagnosisService = positionDiagnosisService;
         this.shortlistService = shortlistService;
+        this.recommendationService = recommendationService;
     }
 
     @GetMapping
@@ -75,6 +79,7 @@ public class ClubController {
     ) {
         ClubNeedDto created = shortlistService.createClubNeed(clubId, request);
         squadAnalysisService.evictClubCache(clubId);
+        recommendationService.evictMarketCaches();
         return created;
     }
 
@@ -87,6 +92,7 @@ public class ClubController {
     ) {
         ClubNeedDto updated = shortlistService.updateClubNeed(clubId, needId, request);
         squadAnalysisService.evictClubCache(clubId);
+        recommendationService.evictMarketCaches();
         return updated;
     }
 
@@ -99,5 +105,6 @@ public class ClubController {
     ) {
         shortlistService.deleteClubNeed(clubId, needId);
         squadAnalysisService.evictClubCache(clubId);
+        recommendationService.evictMarketCaches();
     }
 }

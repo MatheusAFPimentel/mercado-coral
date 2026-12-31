@@ -1212,12 +1212,12 @@ public class ScoutingRecommendationService {
                 if (lastInjuryDate != null) {
                     updatedRiskAlerts.add(
                             "Histórico recente de DM: " + injuryCountRecent
-                                    + " registros na API-Football (último: " + reasonLabel
+                                    + " registros na base oficial (último: " + reasonLabel
                                     + " em " + lastInjuryDate.format(BR_DATE_FORMAT) + ")"
                     );
                 } else {
                     updatedRiskAlerts.add(
-                            "Histórico recente de DM: " + injuryCountRecent + " registros na API-Football"
+                            "Histórico recente de DM: " + injuryCountRecent + " registros na base oficial"
                     );
                 }
             }

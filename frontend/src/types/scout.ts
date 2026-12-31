@@ -160,6 +160,8 @@ export interface SquadPlayer {
   salaryTierEstimate: number | null;
   competitionName: string;
   seasonYear?: number | null;
+  statsSeasonYear?: number | null;
+  statsCompetitionName?: string | null;
   hasOfficialStats: boolean;
   matchesPlayed: number | null;
   matchesStarted: number | null;
@@ -566,6 +568,8 @@ export interface DiagnosedPlayer {
   hierarchyReason: string;
   competitionName: string | null;
   seasonYear: number | null;
+  statsSeasonYear?: number | null;
+  statsCompetitionName?: string | null;
   hasOfficialStats: boolean;
   hasValidTechnicalSample: boolean;
   matchesPlayed: number | null;

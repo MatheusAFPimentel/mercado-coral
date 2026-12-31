@@ -559,6 +559,17 @@ public class SectorNarrativeBuilder {
             DepthHierarchyDto depthHierarchy,
             DataReliabilityDto dataReliability
     ) {
+        return buildDiagnosisIssues(profile, quantitative, sportQuality, depthHierarchy, dataReliability, null);
+    }
+
+    public List<DiagnosisIssueDto> buildDiagnosisIssues(
+            PositionDiagnosisProfile profile,
+            QuantitativeCoverageDto quantitative,
+            SportQualityDto sportQuality,
+            DepthHierarchyDto depthHierarchy,
+            DataReliabilityDto dataReliability,
+            AvailabilityRiskDto availabilityRisk
+    ) {
         List<DiagnosisIssueDto> issues = new ArrayList<>();
 
         if (quantitative.hasGap()) {
@@ -592,6 +603,24 @@ public class SectorNarrativeBuilder {
                     "Carência qualitativa",
                     sev,
                     sportQuality.summary()
+            ));
+        }
+
+        if (availabilityRisk != null
+                && availabilityRisk.averageAge() != null
+                && availabilityRisk.averageAge() >= 32.0
+                && depthHierarchy.starterCount() == 0
+                && !depthHierarchy.hasGap()
+                && !quantitative.hasGap()) {
+            issues.add(new DiagnosisIssueDto(
+                    DiagnosisIssueCode.DEPTH_GAP,
+                    "Atenção à idade e ritmo no setor",
+                    Priority.MEDIUM,
+                    String.format(
+                            PT_BR,
+                            "Média de %.1f anos no setor e nenhum titular com ritmo consolidado em 2026 — pede reposição.",
+                            availabilityRisk.averageAge()
+                    )
             ));
         }
 

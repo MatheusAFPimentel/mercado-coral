@@ -658,7 +658,7 @@ export function ScoutingRadarPage({
         clubId,
         playerId: candidate.playerId,
         status: candidate.shortlistStatus ?? "WATCHING",
-        analystNotes: `FitScore ${candidate.fitScore.toFixed(1)} · ${candidate.breakdown.explanation}`,
+        analystNotes: "",
       });
 
       setItems((prev) =>
@@ -911,7 +911,7 @@ export function ScoutingRadarPage({
 
               <div>
                 <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Perfil de busca (FitScore)
+                  Critério de busca
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {PROFILES.map((p) => {
@@ -976,7 +976,7 @@ export function ScoutingRadarPage({
                   className="min-h-[42px] w-full rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08]"
                 >
                   <option value="FIT_SCORE">Relevância (liga + Fit)</option>
-                  <option value="FIT_SCORE_PURE">FitScore puro</option>
+                  <option value="FIT_SCORE_PURE">Encaixe puro</option>
                   <option value="AVG_RATING">Maior Nota</option>
                   <option value="MINUTES">Minutagem</option>
                   <option value="GOAL_CONTRIBUTIONS">G + A</option>
@@ -1081,7 +1081,7 @@ export function ScoutingRadarPage({
         <div className="flex items-center gap-2">
           <div
             role="group"
-            aria-label="Perfil de busca do FitScore"
+            aria-label="Critério de busca do Radar"
             className="inline-flex rounded-xl bg-slate-200/60 p-1"
           >
             {PROFILES.map((p) => {
@@ -1185,7 +1185,7 @@ export function ScoutingRadarPage({
               className="h-9 w-full truncate rounded-xl bg-slate-50/80 px-3 py-2 text-xs font-semibold text-[#0B0D10] ring-1 ring-black/[0.08] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91E2A]"
             >
               <option value="FIT_SCORE">Ord.: Relevância</option>
-              <option value="FIT_SCORE_PURE">Ord.: FitScore puro</option>
+              <option value="FIT_SCORE_PURE">Ord.: Encaixe puro</option>
               <option value="AVG_RATING">Ord.: Maior Nota</option>
               <option value="MINUTES">Ord.: Minutagem</option>
               <option value="GOAL_CONTRIBUTIONS">Ord.: G + A</option>
@@ -1238,7 +1238,7 @@ export function ScoutingRadarPage({
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
             <p className="leading-relaxed">
               <strong>Sobre atletas sem clube:</strong> a informação de vínculo livre depende das
-              atualizações da base pública (API-Football) e pode apresentar atraso em relação a
+              atualizações da base oficial e pode apresentar atraso em relação a
               rescisões ou contratações recentes.
             </p>
           </div>
@@ -1277,25 +1277,51 @@ export function ScoutingRadarPage({
         <div className="space-y-0.5">
           <p className="text-sm text-slate-600 tabular-nums">
             {loading
-              ? "Calculando FitScore..."
+              ? "Calculando encaixe..."
               : data
                 ? `Mostrando ${items.length} de ${
                     typeof data.totalMatched === "number" ? data.totalMatched : items.length
-                  } atletas encontrados · Perfil: ${SCOUTING_PROFILE_META[data.profile].label}`
+                  } ${
+                    (typeof data.totalMatched === "number" ? data.totalMatched : items.length) === 1
+                      ? "atleta encontrado"
+                      : "atletas encontrados"
+                  } · Critério: ${SCOUTING_PROFILE_META[data.profile].label}`
                 : ""}
           </p>
           {sortBy === "FIT_SCORE" && (
             <p className="text-[11px] text-slate-500">
-              Ordenado por peso da liga (Série B → Série A → Série C → Estaduais SP/PE) e FitScore · use{" "}
+              Ordenado por peso da liga (Série B → Série A → Série C → Estaduais SP/PE) e Encaixe · use{" "}
               <button
                 type="button"
                 onClick={() => setSortBy("FIT_SCORE_PURE")}
                 className="font-semibold text-[#D91E2A] underline-offset-2 hover:underline cursor-pointer"
               >
-                FitScore puro
+                Encaixe puro
               </button>{" "}
               para ranking geral sem filtro de liga.
             </p>
+          )}
+          {((maxAge !== undefined && maxAge < 40) || (minMinutesPct !== undefined && minMinutesPct > 0)) && (
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {maxAge !== undefined && maxAge < 40 && (
+                <button
+                  type="button"
+                  onClick={() => setMaxAge(undefined)}
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
+                >
+                  Idade &le; {maxAge} anos ×
+                </button>
+              )}
+              {minMinutesPct !== undefined && minMinutesPct > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMinMinutesPct(undefined)}
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
+                >
+                  Minutagem &ge; {minMinutesPct}% ×
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -1363,15 +1389,6 @@ export function ScoutingRadarPage({
                 : "Nenhum atleta encontrado para a combinação atual de liga, clube, posição ou busca. Tente trocar a liga ou limpar os filtros para visualizar mais opções."}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {freeAgentsOnly && (
-                <button
-                  type="button"
-                  onClick={handleOpenSuggestFreeAgent}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D91E2A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B91C26] cursor-pointer"
-                >
-                  Sugerir atleta sem clube
-                </button>
-              )}
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -1561,7 +1578,7 @@ export function ScoutingRadarPage({
                   <div className="flex flex-col items-center">
                     <FitScoreBadge
                       score={player.fitScore}
-                      label="FIT"
+                      label="Encaixe"
                       tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
                     />
                   </div>

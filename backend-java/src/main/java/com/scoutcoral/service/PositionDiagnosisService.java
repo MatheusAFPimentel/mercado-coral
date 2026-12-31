@@ -102,15 +102,7 @@ public class PositionDiagnosisService {
                 ))
                 .orElse(null);
 
-        PositionDiagnosisResponse raw = positionDiagnosisCalculator.calculate(
-                PlayerMetricsMapper.toClubSummary(club),
-                position,
-                primaryPlayers,
-                secondaryPlayers,
-                existingNeed
-        );
-
-        List<Long> playerIds = raw.players().stream().map(DiagnosedPlayerDto::playerId).toList();
+        List<Long> playerIds = primaryPlayers.stream().map(SquadPlayerDto::playerId).toList();
         Map<Long, List<CareerSeasonDto>> historyByPlayer = playerIds.isEmpty()
                 ? Map.of()
                 : careerSeasonRepository.findByPlayerIdInOrderBySeasonYearDesc(playerIds).stream()

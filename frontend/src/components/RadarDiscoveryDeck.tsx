@@ -352,7 +352,7 @@ export function RadarDiscoveryDeck({
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-[#0B0D10]">{fav.name}</p>
                         <p className="truncate text-[11px] text-slate-500">
-                          {fav.currentClubName} · FIT {fav.fitScore.toFixed(1).replace(".", ",")}
+                          {fav.currentClubName} · Encaixe {fav.fitScore.toFixed(1).replace(".", ",")}
                         </p>
                       </div>
                     </button>
@@ -504,7 +504,7 @@ export function RadarDiscoveryDeck({
                 <div className="shrink-0 rounded-2xl bg-white p-1">
                   <FitScoreBadge
                     score={player.fitScore}
-                    label="FIT"
+                    label="Encaixe"
                     tooltip="Nota de 0 a 100 combinando ritmo em campo, produção na função e idade."
                   />
                 </div>

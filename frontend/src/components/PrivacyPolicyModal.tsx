@@ -88,7 +88,7 @@ export function PrivacyPolicyModal({
         {/* Scrollable Body */}
         <div className="space-y-4 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-slate-700">
           <p className="text-xs text-slate-600">
-            O <strong>Mercado Coral</strong> é um projeto independente (<em>Building in Public</em>)
+            O <strong>Mercado Coral</strong> é um projeto independente aberto com a torcida
             comprometido com a Lei Geral de Proteção de Dados (<strong>LGPD — Lei nº 13.709/2018</strong>).
             Coletamos apenas o mínimo estritamente necessário.
           </p>

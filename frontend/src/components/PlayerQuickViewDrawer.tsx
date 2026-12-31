@@ -246,12 +246,12 @@ export function PlayerQuickViewDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {/* Immediate FitScore + Reason */}
-          <section aria-label="Resumo do FitScore" className="space-y-3">
+          {/* Immediate Encaixe + Reason */}
+          <section aria-label="Resumo do Encaixe" className="space-y-3">
             <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5">
               <FitScoreBadge
                 score={player.fitScore}
-                label="FIT"
+                label="Encaixe"
                 tooltip="Nota de 0 a 100 que combina ritmo em campo, produção na função e faixa etária para o perfil escolhido."
               />
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -366,7 +366,7 @@ export function PlayerQuickViewDrawer({
                   <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-slate-800">
-                        Arquétipo: {tacticalArchetype.primaryLabel}
+                        Estilo de jogo: {tacticalArchetype.primaryLabel}
                       </span>
                       <span className="font-bold tabular-nums text-red-700">
                         {Math.round(tacticalArchetype.primaryScore)}/100

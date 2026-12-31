@@ -162,7 +162,7 @@ export function AuthModal({ onSuccess, onAccountCreated }: Props) {
                 {modalMode === "login" ? "Entrar no Mercado Coral" : "Criar conta gratuita"}
               </h2>
               <p className="text-xs text-slate-600">
-                Santa Cruz FC · Building in Public
+                Santa Cruz FC · Projeto aberto com a torcida
               </p>
             </div>
           </div>

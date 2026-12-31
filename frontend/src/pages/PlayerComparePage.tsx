@@ -501,7 +501,7 @@ export function PlayerComparePage({
               aria-hidden="true"
             />
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800">
-              Histórico Médico (DM — API-Football)
+              Histórico Médico (DM)
             </h3>
           </div>
 
@@ -535,7 +535,7 @@ export function PlayerComparePage({
             </div>
           ) : (
             <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-              Sem lesões registradas na API-Football
+              Sem lesões registradas na base oficial
             </span>
           )}
         </div>
@@ -547,7 +547,7 @@ export function PlayerComparePage({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">
-              KPIs Modernos na Função (Série B 2026)
+              Números principais da posição ({candidate.competitionName} {candidate.seasonYear})
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
               Indicadores-chave e percentis (0–99) para {POSITION_LABELS[evaluatedPosition]} (
@@ -657,7 +657,7 @@ export function PlayerComparePage({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                Perfil Tático (Arquétipo na Função)
+                Estilo de jogo na posição
               </h3>
               <p className="mt-0.5 text-xs text-slate-600">
                 Tendência estilística entre atletas de {POSITION_LABELS[evaluatedPosition]} (
@@ -828,43 +828,43 @@ export function PlayerComparePage({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+          <table className="w-full text-left text-[11px]">
+            <thead className="bg-slate-50 text-[10px] uppercase text-slate-600">
               <tr>
-                <th className="px-3 py-3">Atleta</th>
-                <th className="px-3 py-3">Posição</th>
-                <th className="px-3 py-3">Clube</th>
-                <th className="px-3 py-3 text-right">Idade</th>
-                <th className="px-3 py-3">Minutagem</th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">
+                <th className="px-1.5 py-2">Atleta</th>
+                <th className="hidden xl:table-cell px-1.5 py-2">Pos.</th>
+                <th className="hidden xl:table-cell px-1.5 py-2">Clube</th>
+                <th className="px-1.5 py-2 text-right">Idade</th>
+                <th className="px-1.5 py-2">Minutagem</th>
+                <th className="px-1.5 py-2 text-right whitespace-nowrap">
                   <MetricLabel
-                    label="Gols / jogo"
+                    label="Gols/90"
                     tooltip="Média de gols marcados a cada 90 minutos em campo."
                     align="right"
                   />
                 </th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">
+                <th className="px-1.5 py-2 text-right whitespace-nowrap">
                   <MetricLabel
-                    label="Assist. / jogo"
+                    label="Assist/90"
                     tooltip="Média de assistências a cada 90 minutos em campo."
                     align="right"
                   />
                 </th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">
+                <th className="hidden xl:table-cell px-1.5 py-2 text-right whitespace-nowrap">
                   <MetricLabel
                     label="Cartões / jogo"
                     tooltip="Média de cartões recebidos a cada 90 minutos em campo."
                     align="right"
                   />
                 </th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">
+                <th className="px-1.5 py-2 text-right whitespace-nowrap">
                   <MetricLabel
-                    label="Regularidade"
+                    label="Regul."
                     tooltip="Índice de regularidade e presença constante em campo na temporada (0 a 100)."
                     align="right"
                   />
                 </th>
-                <th className="px-3 py-3 whitespace-nowrap">Prateleira</th>
+                <th className="px-1.5 py-2 whitespace-nowrap">Prateleira</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -882,12 +882,12 @@ export function PlayerComparePage({
                     />
                   </div>
                 </td>
-                <td className="px-3 py-3">
+                <td className="hidden xl:table-cell px-1.5 py-2">
                   <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-semibold text-white">
                     {candidate.primaryPosition}
                   </span>
                 </td>
-                <td className="px-3 py-3 text-slate-700">{candidate.currentClubShortName}</td>
+                <td className="hidden xl:table-cell px-2 py-2.5 text-slate-700">{candidate.currentClubShortName}</td>
                 <td className="px-3 py-3 text-right tabular-nums">
                   <div>{candidate.age !== null ? candidate.age : "—"}</div>
                   {benchmark && candidate.age !== null && benchmark.age !== null && (
@@ -957,7 +957,7 @@ export function PlayerComparePage({
                       </div>
                     )}
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">
+                <td className="hidden xl:table-cell px-2 py-2.5 text-right tabular-nums">
                   <div>
                     {candidate.hasOfficialStats && candidate.cardsPer90 !== null
                       ? formatDecimalPtBr(candidate.cardsPer90, 2)
@@ -1030,7 +1030,7 @@ export function PlayerComparePage({
                           />
                         </div>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <td className="hidden xl:table-cell px-1.5 py-2 whitespace-nowrap">
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">
                           {inc.primaryPosition}
                         </span>
@@ -1040,7 +1040,7 @@ export function PlayerComparePage({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-slate-700">{targetClub.shortName}</td>
+                      <td className="hidden xl:table-cell px-2 py-2.5 text-slate-700">{targetClub.shortName}</td>
                       <td className="px-3 py-3 text-right tabular-nums">
                         {inc.age !== null ? inc.age : "—"}
                       </td>
@@ -1057,7 +1057,7 @@ export function PlayerComparePage({
                           ? formatDecimalPtBr(inc.assistsPer90, 2)
                           : "—"}
                       </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
+                      <td className="hidden xl:table-cell px-2 py-2.5 text-right tabular-nums">
                         {inc.hasOfficialStats && inc.cardsPer90 !== null
                           ? formatDecimalPtBr(inc.cardsPer90, 2)
                           : "—"}
@@ -1082,7 +1082,7 @@ export function PlayerComparePage({
       {/* Print-only Analyst Verdict Summary */}
       <Card className="print-only print-avoid-break p-4">
         <h3 className="text-sm font-semibold text-slate-900">
-          Parecer do Departamento de Futebol
+          Minha Opinião sobre o Atleta
         </h3>
         <p className="mt-1 text-xs text-slate-700">
           <strong>Status:</strong> {SHORTLIST_STATUS_LABELS[status]}
@@ -1096,7 +1096,7 @@ export function PlayerComparePage({
       {/* Screen-only Shortlist Action Panel */}
       <Card className="no-print p-5">
         <h3 className="text-base font-semibold text-slate-900">
-          Decisão do Departamento de Futebol
+          Sua Análise (Meus Alvos)
         </h3>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <label className="block text-xs font-medium text-slate-700">

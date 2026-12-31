@@ -207,8 +207,12 @@ public class ShortlistService {
 
     private ClubNeed resolveClubNeedForUpsert(ShortlistUpsertRequest request, Player player) {
         if (request.clubNeedId() != null) {
-            return clubNeedRepository.findById(request.clubNeedId())
+            ClubNeed found = clubNeedRepository.findById(request.clubNeedId())
                     .orElseThrow(() -> new ResourceNotFoundException("Carência não encontrada com id: " + request.clubNeedId()));
+            if (request.clubId() != null && !found.getClub().getId().equals(request.clubId())) {
+                throw new BusinessRuleException("A carência informada não pertence ao clube selecionado.");
+            }
+            return found;
         }
         if (request.clubId() == null) {
             throw new BusinessRuleException("Informe clubNeedId ou clubId para salvar na shortlist.");
@@ -220,6 +224,15 @@ public class ShortlistService {
                 .filter(n -> n.getPosition() == targetPosition)
                 .findFirst()
                 .orElseGet(() -> {
+                    var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                    boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+                    if (!isAdmin) {
+                        throw new BusinessRuleException(
+                                "Nenhuma carência oficial cadastrada para " + targetPosition.name()
+                                        + ". Escolha um alvo de posição com carência ativa ou solicite ao administrador."
+                        );
+                    }
                     Season currentSeason = seasonRepository.findCurrentSeasonsWithCompetition().stream()
                             .findFirst()
                             .orElseThrow(() -> new ResourceNotFoundException("Nenhuma temporada ativa encontrada."));

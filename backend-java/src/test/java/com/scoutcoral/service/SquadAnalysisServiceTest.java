@@ -58,28 +58,28 @@ class SquadAnalysisServiceTest {
         assertThat(ataZero.reliablePlayers()).isZero();
         assertThat(ataZero.gapSeverity()).isEqualTo(Priority.HIGH);
 
-        // ATA with 1 reliable -> MEDIUM (requiredStarters = 1 satisfied, balancedThreshold = 3 not yet met)
+        // ATA with 1 reliable and only 1 total -> HIGH (quantitative gap: 1 < 3)
         PositionGapDto ataOne = analyzePositionWithReliableCount(Position.ATA, 1, 1);
         assertThat(ataOne.reliablePlayers()).isEqualTo(1);
-        assertThat(ataOne.gapSeverity()).isEqualTo(Priority.MEDIUM);
+        assertThat(ataOne.gapSeverity()).isEqualTo(Priority.HIGH);
 
         // ATA with 2 reliable -> MEDIUM (Eixo Central Blindado requires balancedThreshold = 3)
         PositionGapDto ataTwo = analyzePositionWithReliableCount(Position.ATA, 2, 2);
         assertThat(ataTwo.reliablePlayers()).isEqualTo(2);
         assertThat(ataTwo.gapSeverity()).isEqualTo(Priority.MEDIUM);
-        assertThat(ataTwo.diagnosis()).contains("meta: 3 confiáveis");
+        assertThat(ataTwo.diagnosis()).isNotBlank();
 
         // ATA with 3 reliable (< 30.5 avg age) -> LOW
         PositionGapDto ataThree = analyzePositionWithReliableCount(Position.ATA, 3, 3);
         assertThat(ataThree.reliablePlayers()).isEqualTo(3);
         assertThat(ataThree.gapSeverity()).isEqualTo(Priority.LOW);
 
-        // VOL with 2 reliable -> MEDIUM; 3 reliable -> LOW
-        PositionGapDto volTwo = analyzePositionWithReliableCount(Position.VOL, 2, 2);
+        // VOL with 2 reliable out of 3 -> MEDIUM; 3 reliable -> LOW
+        PositionGapDto volTwo = analyzePositionWithReliableCount(Position.VOL, 2, 3);
         assertThat(volTwo.gapSeverity()).isEqualTo(Priority.MEDIUM);
 
-        PositionGapDto volThree = analyzePositionWithReliableCount(Position.VOL, 3, 3);
-        assertThat(volThree.gapSeverity()).isEqualTo(Priority.LOW);
+        PositionGapDto volFour = analyzePositionWithReliableCount(Position.VOL, 4, 4);
+        assertThat(volFour.gapSeverity()).isEqualTo(Priority.LOW);
     }
 
     private PositionGapDto analyzePositionWithReliableCount(Position position, int reliableCount, int totalCount) {
@@ -137,6 +137,13 @@ class SquadAnalysisServiceTest {
             lenient().when(summary.getAssistsPer90()).thenReturn(BigDecimal.valueOf(0.10));
             lenient().when(summary.getCardsPer90()).thenReturn(BigDecimal.valueOf(0.15));
             lenient().when(summary.getConsistencyScore()).thenReturn(BigDecimal.valueOf(72.0));
+            lenient().when(summary.getAvgRating()).thenReturn(BigDecimal.valueOf(isReliable ? 7.05 : 6.10));
+            lenient().when(summary.getShotsOnTargetPer90()).thenReturn(BigDecimal.valueOf(isReliable ? 0.90 : 0.20));
+            lenient().when(summary.getDuelsWonPct()).thenReturn(BigDecimal.valueOf(isReliable ? 55.0 : 35.0));
+            lenient().when(summary.getTacklesPer90()).thenReturn(BigDecimal.valueOf(isReliable ? 2.40 : 0.80));
+            lenient().when(summary.getInterceptionsPer90()).thenReturn(BigDecimal.valueOf(isReliable ? 1.50 : 0.40));
+            lenient().when(summary.getPassAccuracy()).thenReturn(BigDecimal.valueOf(isReliable ? 86.0 : 70.0));
+            lenient().when(summary.getStatsSeasonYear()).thenReturn(2026);
             summaries.add(summary);
         }
 

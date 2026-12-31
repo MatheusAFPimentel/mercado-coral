@@ -387,7 +387,7 @@ export function ShortlistPage({
                   </th>
                   <th scope="col" className="px-3 py-3 text-right whitespace-nowrap">
                     <MetricLabel
-                      label="FitScore"
+                      label="Encaixe"
                       tooltip="Nota de 0 a 100 de aderência ao clube considerando ritmo, desempenho na função e faixa etária."
                       align="right"
                     />
@@ -740,7 +740,7 @@ export function ShortlistPage({
             <tr className="border-b border-slate-300 bg-slate-100 text-[11px] uppercase text-slate-700">
               <th className="px-2.5 py-2">Atleta</th>
               <th className="px-2.5 py-2">Pos.</th>
-              <th className="px-2.5 py-2 text-right">FitScore</th>
+              <th className="px-2.5 py-2 text-right">Encaixe</th>
               <th className="px-2.5 py-2">Status</th>
               <th className="px-2.5 py-2">Estágio</th>
               <th className="px-2.5 py-2">Vídeo</th>

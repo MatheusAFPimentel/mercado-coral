@@ -170,7 +170,10 @@ function DiagnosedPlayerRow({
   minimumMinutesThreshold: number;
 }) {
   const hierarchyClass = HIERARCHY_BADGE_STYLES[player.hierarchyRole];
-  const statsSeasonYear = 2026;
+  const statsSeasonYear =
+    player.statsSeasonYear ??
+    (player.seasonYear === 2027 ? 2026 : (player.seasonYear ?? 2026));
+  const statsCompName = player.statsCompetitionName || player.competitionName;
   const min2026Text =
     player.hasOfficialStats && player.totalMinutes !== null
       ? `${player.totalMinutes.toLocaleString("pt-BR")}'${
@@ -242,12 +245,15 @@ function DiagnosedPlayerRow({
         />
       </div>
 
-      {/* Minutes Row (2026 + Competitive Context + 2025 Lastro) */}
+      {/* Minutes Row (Stats Season + Competitive Context + 2025 History) */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700 tabular-nums">
         <span className="flex flex-wrap items-center gap-1.5">
           <span>
-            <strong className="font-semibold text-slate-900">Minutagem {statsSeasonYear}:</strong> {min2026Text}
-            {player.matchesPlayed !== null ? ` · ${player.matchesPlayed}J` : ""}
+            <strong className="font-semibold text-slate-900">
+              {player.hasOfficialStats ? `Minutagem ${statsSeasonYear}:` : "Minutagem 2026:"}
+            </strong>{" "}
+            {min2026Text}
+            {player.hasOfficialStats && player.matchesPlayed !== null ? ` · ${player.matchesPlayed}J` : ""}
           </span>
           {player.competitionName && (
             <span
@@ -261,18 +267,18 @@ function DiagnosedPlayerRow({
         </span>
         <span className="text-slate-600">
           <strong className="font-medium text-slate-800">
-            Lastro {player.prevSeasonYear ?? 2025}:
+            Em {player.prevSeasonYear ?? 2025}:
           </strong>{" "}
           {min2025Text}
         </span>
       </div>
 
-      {/* Short-Sample Honest Warning (< 450 min in 2026) */}
+      {/* Short-Sample Honest Warning (< 450 min) */}
       {isShortSample && (
         <div className="flex items-center gap-1.5 rounded-lg bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 ring-1 ring-inset ring-amber-600/20">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
           <span>
-            Amostra curta ({player.totalMinutes ?? 0}&apos; &lt; {minimumMinutesThreshold}&apos; em 2026) — números abaixo são atenuados e não equivalem a titular de temporada cheia.
+            Poucos minutos ({player.totalMinutes ?? 0}&apos; &lt; {minimumMinutesThreshold}&apos; em {statsSeasonYear}) — avalie com cautela, pois ainda não equivale a titular de temporada cheia.
           </span>
         </div>
       )}
@@ -282,7 +288,7 @@ function DiagnosedPlayerRow({
         <div className="flex items-center gap-1.5 rounded-lg bg-slate-100/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-400/20">
           <Database className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <span>
-            Minutagem oficial registrada ({(player.totalMinutes ?? 0).toLocaleString("pt-BR")}&apos; em 2026), mas a fonte não disponibiliza KPIs técnicos detalhados desta competição.
+            Minutagem oficial registrada ({(player.totalMinutes ?? 0).toLocaleString("pt-BR")}&apos; em {statsSeasonYear}), mas a fonte não disponibiliza números detalhados desta competição.
           </span>
         </div>
       )}
@@ -291,7 +297,7 @@ function DiagnosedPlayerRow({
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
           <span>
-            {player.competitionName ? `${player.competitionName} ${statsSeasonYear}` : `Desempenho em ${statsSeasonYear}`}
+            {statsCompName ? `${statsCompName} ${statsSeasonYear}` : `Desempenho em ${statsSeasonYear}`}
             {player.hasOfficialStats && player.matchesPlayed !== null
               ? ` (por 90' · ${player.matchesPlayed} ${player.matchesPlayed === 1 ? "jogo" : "jogos"})`
               : " (por 90')"}

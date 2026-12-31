@@ -126,7 +126,7 @@ function FinalistCard({
 
           <FitScoreBadge
             score={candidate.fitScore}
-            label="FIT"
+            label="Encaixe"
             tooltip="Nota de 0 a 100 para o perfil de busca selecionado."
           />
         </div>
@@ -170,7 +170,7 @@ function FinalistCard({
         {tacticalArchetype && (
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Arquétipo Tático
+              Estilo de Jogo
             </p>
             <div className="mt-2 space-y-2">
               {[
@@ -379,7 +379,7 @@ export function HeadToHeadComparePage({
   const rows: ComparisonRow[] = [
     {
       key: "fitScore",
-      label: "FitScore",
+      label: "Encaixe",
       tooltip: "Nota de aderência ao perfil selecionado (0 a 100).",
       valueA: candA.fitScore,
       formattedA: formatDecimalPtBr(candA.fitScore, 1),

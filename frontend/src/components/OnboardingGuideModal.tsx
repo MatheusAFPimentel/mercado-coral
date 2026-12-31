@@ -109,7 +109,7 @@ const PAGE_GUIDES: Record<AppTab, PageGuideConfig> = {
     icon: FileText,
     tips: [
       {
-        title: "Fit no Elenco",
+        title: "Encaixe no Elenco",
         description:
           "Confira como o jogador se compara à média da posição no elenco atual.",
       },
@@ -139,7 +139,7 @@ const PAGE_GUIDES: Record<AppTab, PageGuideConfig> = {
       {
         title: "Critério de Análise",
         description:
-          "Alterne o perfil de scouting (Equilibrado, Titular Imediato ou Revenda / Juventude).",
+          "Alterne o critério de busca (Equilibrado, Titular Imediato ou Revenda / Juventude).",
       },
       {
         title: "Histórico Completo",

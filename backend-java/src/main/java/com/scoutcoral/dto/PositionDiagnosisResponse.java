@@ -139,6 +139,8 @@ public record PositionDiagnosisResponse(
             String hierarchyReason,
             String competitionName,
             Integer seasonYear,
+            Integer statsSeasonYear,
+            String statsCompetitionName,
             boolean hasOfficialStats,
             boolean hasValidTechnicalSample,
             Integer matchesPlayed,
@@ -168,7 +170,7 @@ public record PositionDiagnosisResponse(
             return new DiagnosedPlayerDto(
                     playerId, name, photoUrl, shirtNumber, age, preferredFoot, heightCm,
                     secondaryPosition, youthPromoted, hierarchyRole, hierarchyLabel, hierarchyReason,
-                    competitionName, seasonYear, hasOfficialStats, hasValidTechnicalSample,
+                    competitionName, seasonYear, statsSeasonYear, statsCompetitionName, hasOfficialStats, hasValidTechnicalSample,
                     matchesPlayed, matchesStarted, totalMinutes, minutesPct,
                     prevSeasonYear, prevSeasonMatches, prevSeasonMinutes, avgRating, metrics,
                     availabilityStatus, contractUntil, contractMonthsRemaining, contractDisplayLabel,

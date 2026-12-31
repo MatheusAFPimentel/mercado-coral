@@ -123,6 +123,17 @@ public final class PlayerMetricsMapper {
         boolean preContractEligible = isPreContractEligible(stint.getAvailabilityStatus(), contractMonthsRemaining);
         boolean hasOfficialStats = summary != null;
 
+        Integer rosterSeasonYear = stint.getSeason().getSeasonYear();
+        Integer resolvedStatsYear = null;
+        String resolvedStatsComp = null;
+        if (hasOfficialStats) {
+            resolvedStatsYear = summary.getStatsSeasonYear() != null
+                    ? summary.getStatsSeasonYear()
+                    : (rosterSeasonYear != null && rosterSeasonYear == 2027 ? 2026 : rosterSeasonYear);
+            resolvedStatsComp = summary.getStatsCompetitionName() != null && !summary.getStatsCompetitionName().isBlank()
+                    ? summary.getStatsCompetitionName()
+                    : stint.getSeason().getCompetition().getName();
+        }
         return new SquadPlayerDto(
                 p.getId(),
                 p.getName(),
@@ -138,7 +149,9 @@ public final class PlayerMetricsMapper {
                 stint.getAvailabilityStatus(),
                 stint.getSalaryTierEstimate(),
                 stint.getSeason().getCompetition().getName(),
-                stint.getSeason().getSeasonYear(),
+                rosterSeasonYear,
+                resolvedStatsYear,
+                resolvedStatsComp,
                 hasOfficialStats,
                 hasOfficialStats ? summary.getMatchesPlayed() : null,
                 hasOfficialStats ? summary.getMatchesStarted() : null,

@@ -523,7 +523,7 @@ export function MetricLabel({
 
 export function FitScoreBadge({
   score,
-  label = "Fit",
+  label = "Encaixe",
   tooltip,
 }: {
   score: number;
@@ -659,7 +659,7 @@ export function DataSourceLegend({
         />
         <span>
           <strong className="font-semibold text-slate-900">
-            Oficial (API-Football):
+            Oficial (base oficial):
           </strong>{" "}
           {officialSeasonText}
         </span>
@@ -699,7 +699,7 @@ export function MinutesBar({ pct }: { pct: number | null }) {
         title="Estatísticas oficiais ainda não sincronizadas para este atleta"
         className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 whitespace-nowrap"
       >
-        Aguardando API-Football
+        Aguardando base oficial
       </span>
     );
   }

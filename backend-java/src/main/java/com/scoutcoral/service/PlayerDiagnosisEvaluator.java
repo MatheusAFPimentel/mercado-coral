@@ -82,9 +82,10 @@ public class PlayerDiagnosisEvaluator {
 
     public DiagnosedPlayerDto evaluatePlayer(PositionDiagnosisProfile profile, SquadPlayerDto p) {
         boolean hasOfficialStats = p.hasOfficialStats();
+        boolean isStatsFrom2026 = hasOfficialStats && (p.statsSeasonYear() == null || p.statsSeasonYear() >= 2026);
         Integer totalMin = hasOfficialStats ? p.totalMinutes() : null;
         Double minPct = hasOfficialStats ? p.minutesPct() : null;
-        boolean meetsSampleMinutes = totalMin != null && totalMin >= MIN_VALID_SAMPLE_MINUTES;
+        boolean meetsSampleMinutes = isStatsFrom2026 && totalMin != null && totalMin >= MIN_VALID_SAMPLE_MINUTES;
 
         Double avgRating = hasOfficialStats ? p.avgRating() : null;
 
@@ -139,6 +140,8 @@ public class PlayerDiagnosisEvaluator {
                 hierarchy.reason(),
                 p.competitionName(),
                 p.seasonYear(),
+                p.statsSeasonYear(),
+                p.statsCompetitionName(),
                 hasOfficialStats,
                 hasValidTechnicalSample,
                 hasOfficialStats ? p.matchesPlayed() : null,
@@ -217,9 +220,15 @@ public class PlayerDiagnosisEvaluator {
             );
         }
 
-        int min2026 = totalMin != null ? totalMin : 0;
-        double pct2026 = minPct != null ? minPct : 0.0;
+        int rawMin = totalMin != null ? totalMin : 0;
+        double rawPct = minPct != null ? minPct : 0.0;
+        boolean isStats2026 = p.statsSeasonYear() == null || p.statsSeasonYear() >= 2026;
+        int min2026 = isStats2026 ? rawMin : 0;
+        double pct2026 = isStats2026 ? rawPct : 0.0;
         int prevMin = p.hasOfficialStats() && p.prevSeasonMinutes() != null ? p.prevSeasonMinutes() : 0;
+        if (!isStats2026 && Integer.valueOf(PREV_SEASON_YEAR).equals(p.statsSeasonYear())) {
+            prevMin = Math.max(prevMin, rawMin);
+        }
         int prevYear = p.hasOfficialStats() && p.prevSeasonYear() != null ? p.prevSeasonYear() : PREV_SEASON_YEAR;
 
         boolean strong2026StarterRate = p.matchesPlayed() != null

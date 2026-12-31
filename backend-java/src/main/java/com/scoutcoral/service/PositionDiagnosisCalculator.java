@@ -84,7 +84,8 @@ public class PositionDiagnosisCalculator {
                 quantitative,
                 sportQuality,
                 depthHierarchy,
-                dataReliability
+                dataReliability,
+                availabilityRisk
         );
 
         Priority overallSeverity = narrativeBuilder.computeOverallSeverity(issues, availabilityRisk);

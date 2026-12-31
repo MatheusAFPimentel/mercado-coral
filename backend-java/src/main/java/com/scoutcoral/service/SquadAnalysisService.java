@@ -34,6 +34,7 @@ public class SquadAnalysisService {
     private final PlayerSeasonSummaryRepository summaryRepository;
     private final ClubNeedRepository clubNeedRepository;
     private final PlayerCareerSeasonRepository careerSeasonRepository;
+    private final PositionDiagnosisCalculator positionDiagnosisCalculator = new PositionDiagnosisCalculator();
     private final long cacheTtlMillis;
     private final Map<Long, CachedEntry<SquadAnalysisResponse>> squadCache = new ConcurrentHashMap<>();
     private volatile CachedEntry<ClubSummaryDto> focusClubCache;
@@ -206,18 +207,29 @@ public class SquadAnalysisService {
         Map<Position, List<SquadPlayerDto>> byPosition = squadPlayers.stream()
                 .collect(Collectors.groupingBy(SquadPlayerDto::primaryPosition));
 
-        int readyXiCount = 0;
-        for (Position pos : Position.values()) {
-            int slots = slotsIn433(pos);
-            int readyInPos = (int) byPosition.getOrDefault(pos, List.of()).stream()
-                    .filter(this::isReadyXiStarter)
-                    .count();
-            readyXiCount += Math.min(slots, readyInPos);
-        }
+        ClubSummaryDto clubSummary = PlayerMetricsMapper.toClubSummary(club);
+        Map<Long, List<CareerSeasonDto>> historyByPlayer = loadCareerHistoryMap(squadPlayers);
 
-        List<PositionGapDto> positionGaps = Arrays.stream(Position.values())
-                .map(pos -> buildPositionGap(pos, byPosition.getOrDefault(pos, List.of())))
-                .toList();
+        int readyXiCount = 0;
+        List<PositionGapDto> positionGaps = new ArrayList<>();
+        for (Position pos : Position.values()) {
+            List<SquadPlayerDto> posPlayers = byPosition.getOrDefault(pos, List.of());
+            List<SquadPlayerDto> secondaryPlayers = squadPlayers.stream()
+                    .filter(p -> p.primaryPosition() != pos && p.secondaryPosition() == pos)
+                    .toList();
+            PositionDiagnosisResponse diag = positionDiagnosisCalculator.calculate(
+                    clubSummary,
+                    pos,
+                    posPlayers,
+                    secondaryPlayers,
+                    null,
+                    historyByPlayer
+            );
+            int readyInPos = diag.depthHierarchy().starterCount()
+                    + diag.depthHierarchy().starterCandidatePrevSeasonCount();
+            readyXiCount += Math.min(slotsIn433(pos), readyInPos);
+            positionGaps.add(toPositionGapDto(pos, posPlayers, diag));
+        }
 
         List<ClubNeedDto> needs = clubNeedRepository.findByClubIdOrdered(clubId).stream()
                 .map(cn -> new ClubNeedDto(
@@ -234,7 +246,7 @@ public class SquadAnalysisService {
                 .toList();
 
         return new SquadAnalysisResponse(
-                PlayerMetricsMapper.toClubSummary(club),
+                clubSummary,
                 squadPlayers.size(),
                 averageAge,
                 averageRating,
@@ -247,6 +259,61 @@ public class SquadAnalysisService {
                 readyXiCount,
                 youthCount,
                 medicalAlertCount
+        );
+    }
+
+    private Map<Long, List<CareerSeasonDto>> loadCareerHistoryMap(List<SquadPlayerDto> squadPlayers) {
+        if (careerSeasonRepository == null || squadPlayers.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> playerIds = squadPlayers.stream().map(SquadPlayerDto::playerId).toList();
+        return careerSeasonRepository.findByPlayerIdInOrderBySeasonYearDesc(playerIds).stream()
+                .collect(Collectors.groupingBy(
+                        cs -> cs.getPlayer().getId(),
+                        Collectors.mapping(cs -> new CareerSeasonDto(
+                                cs.getSeasonYear(),
+                                cs.getClubName(),
+                                cs.getCompetitionName(),
+                                cs.getMatchesPlayed(),
+                                cs.getTotalMinutes(),
+                                cs.getGoals(),
+                                cs.getAssists(),
+                                PlayerMetricsMapper.toDouble(cs.getAvgRating())
+                        ), Collectors.toList())
+                ));
+    }
+
+    private PositionGapDto toPositionGapDto(
+            Position position,
+            List<SquadPlayerDto> players,
+            PositionDiagnosisResponse diag
+    ) {
+        int total = players.size();
+        int expiring = (int) players.stream()
+                .filter(p -> p.availabilityStatus() == AvailabilityStatus.EXPIRING)
+                .count();
+        List<SquadPlayerDto> playersWithStats = players.stream()
+                .filter(p -> p.hasOfficialStats() && !isUnprovenYouth(p))
+                .toList();
+        OptionalDouble avgMinOpt = playersWithStats.stream()
+                .map(SquadPlayerDto::minutesPct)
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .average();
+        Double avgMinutes = avgMinOpt.isPresent() ? Math.round(avgMinOpt.getAsDouble() * 10.0) / 10.0 : null;
+        int reliable = diag.depthHierarchy().starterCount()
+                + diag.depthHierarchy().starterCandidatePrevSeasonCount();
+        int recommended = diag.quantitativeCoverage().idealCount();
+        return new PositionGapDto(
+                position,
+                PositionDiagnosisProfile.forPosition(position).pluralLabel(),
+                total,
+                reliable,
+                expiring,
+                diag.availabilityRisk().averageAge(),
+                avgMinutes,
+                diag.overallSeverity(),
+                diag.headlineVerdict()
         );
     }
 

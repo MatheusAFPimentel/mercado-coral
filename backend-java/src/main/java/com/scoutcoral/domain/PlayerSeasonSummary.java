@@ -93,6 +93,12 @@ public class PlayerSeasonSummary {
     @Column(name = "goals_conceded_per_90", precision = 5, scale = 2)
     private BigDecimal goalsConcededPer90;
 
+    @Column(name = "stats_season_year")
+    private Integer statsSeasonYear;
+
+    @Column(name = "stats_competition_name", length = 120)
+    private String statsCompetitionName;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "data_confidence", nullable = false, length = 20)
     private DataConfidence dataConfidence = DataConfidence.UNAVAILABLE;
@@ -133,6 +139,8 @@ public class PlayerSeasonSummary {
     public BigDecimal getDribblesPer90() { return dribblesPer90; }
     public BigDecimal getSavesPer90() { return savesPer90; }
     public BigDecimal getGoalsConcededPer90() { return goalsConcededPer90; }
+    public Integer getStatsSeasonYear() { return statsSeasonYear; }
+    public String getStatsCompetitionName() { return statsCompetitionName; }
     public DataConfidence getDataConfidence() { return dataConfidence; }
     public String getDataSource() { return dataSource; }
     public String getSourceNote() { return sourceNote; }

@@ -327,21 +327,18 @@ export function SquadAnalysisPage({
           <p className="font-display mt-1 text-2xl font-extrabold leading-none tabular-nums text-[#0B0D10] sm:mt-1.5 sm:text-3xl">
             {analysis.averageRating != null ? formatDecimalPtBr(analysis.averageRating, 2) : "—"}
           </p>
-          {medicalAlertCount > 0 ? (
-            <p className="mt-1 inline-flex items-center gap-1 truncate text-[11px] font-semibold tabular-nums text-rose-700 sm:text-xs">
-              <Activity className="hidden h-3 w-3 shrink-0 sm:inline" aria-hidden="true" />
-              <span className="truncate">
-                {medicalAlertCount} em atenção DM
-              </span>
-            </p>
-          ) : (
-            <p className="mt-1 truncate text-[11px] tabular-nums text-slate-600 sm:text-xs">
-              <span className="sm:hidden">
-                {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas
-              </span>
-              <span className="hidden sm:inline">
-                {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas · média por min (2026 + apoio 2025)
-              </span>
+          <p className="mt-1 text-[11px] tabular-nums text-slate-600 sm:text-xs">
+            <span className="sm:hidden">
+              {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas
+            </span>
+            <span className="hidden sm:inline">
+              {analysis.averageRatingSampleCount ?? analysis.officialStatsCount}/{analysis.squadSize} atletas · nível competitivo de Série B
+            </span>
+          </p>
+          {medicalAlertCount > 0 && (
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-rose-700">
+              <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{medicalAlertCount} em atenção DM</span>
             </p>
           )}
         </Card>
@@ -351,7 +348,7 @@ export function SquadAnalysisPage({
       <div
         role="tablist"
         aria-label="Seções do Raio-X do Elenco"
-        className="no-scrollbar flex flex-nowrap gap-x-4 overflow-x-auto border-b border-slate-200 sm:gap-x-6"
+        className="flex flex-wrap gap-x-3 gap-y-1 border-b border-slate-200 sm:gap-x-6"
       >
         {subTabs.map((tab) => {
           const selected = activeSubTab === tab.id;
@@ -806,10 +803,10 @@ export function SquadAnalysisPage({
                               }`}
                             >
                               {player.hasOfficialStats
-                                ? "Stats 2026: API-Football"
+                                ? `Em ${player.statsSeasonYear ?? 2026}${player.statsCompetitionName ? ` · ${player.statsCompetitionName}` : ""}`
                                 : player.youthPromoted
-                                  ? "Base Sub-20 (rotação)"
-                                  : "Sem stats 2026"}
+                                  ? "Base Sub-20"
+                                  : "Sem jogos oficiais"}
                             </span>
                           </div>
                         </td>
